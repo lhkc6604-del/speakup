@@ -25,16 +25,16 @@
 .nav-chev {
   width: 20rpx;
   height: 20rpx;
-  border-left: 4rpx solid var(--text);
-  border-bottom: 4rpx solid var(--text);
+  border-left: 4rpx solid var(--text-primary);
+  border-bottom: 4rpx solid var(--text-primary);
   transform: rotate(45deg);
   margin-left: 8rpx;
 }
 
 .nav-title {
-  font-size: 32rpx;
+  font-size: var(--fs-body);
   font-weight: 700;
-  color: var(--text);
+  color: var(--text-primary);
 }
 
 .nav-ph {
@@ -42,8 +42,8 @@
 }
 
 .pill-live {
-  background: var(--green);
-  color: var(--on-green);
+  background: var(--brand);
+  color: var(--on-brand);
 }
 
 .topic-card {
@@ -58,34 +58,34 @@
 
 .topic-tag {
   padding: 6rpx 18rpx;
-  border-radius: 10rpx;
-  background: var(--green-soft);
-  color: var(--green-text);
-  font-size: 23rpx;
+  border-radius: var(--radius-ctl);
+  background: var(--brand-soft);
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
 }
 
 .topic-switch {
   /* 热区外扩到 ~88rpx 高（视觉尺寸不变）：24rpx 的灰字不像能点 */
   padding: 16rpx 8rpx;
   margin: -16rpx -8rpx;
-  font-size: 24rpx;
+  font-size: var(--fs-caption);
   font-weight: 600;
-  color: var(--green-text);
+  color: var(--brand-strong);
 }
 
 .topic-title {
   margin-top: 20rpx;
-  font-size: 34rpx;
+  font-size: var(--fs-body);
   line-height: 1.6;
   font-weight: 700;
-  color: var(--text);
+  color: var(--text-primary);
 }
 
 .topic-hint {
   margin-top: 12rpx;
-  font-size: 24rpx;
+  font-size: var(--fs-caption);
   line-height: 1.6;
-  color: var(--muted);
+  color: var(--text-secondary);
 }
 
 /* 进度点 / 波形 */
@@ -105,34 +105,36 @@
 .dot {
   width: 18rpx;
   height: 18rpx;
-  border-radius: 4rpx;
-  background: var(--green-soft);
+  border-radius: var(--radius-ctl);
+  background: var(--brand-soft);
 }
 
 .dot-on {
-  background: var(--green);
+  background: var(--brand);
 }
 
 .wave {
   display: flex;
   align-items: center;
   gap: 10rpx;
-  height: 80rpx;
+  height: 96rpx;
 }
 
 /* 波形由录音帧心跳驱动（recorder onFrame ≈120ms 一格）：高亮条游走，停录即静止。
-   不用 CSS infinite 动画——那是「麦克风没开它也在跳」的假波形。 */
+   不用 CSS infinite 动画——那是「麦克风没开它也在跳」的假波形。
+   2026-12-13 视觉 v2：底条改淡品牌色，高亮条用品牌绿 ——
+   底条不再是「另一半音量」，而是未激活的轨道，视觉上才读得出「正在走」。 */
 .wave-i {
   width: 14rpx;
   height: 78rpx;
-  border-radius: 8rpx;
-  background: var(--green-line);
-  transition: background 0.12s ease, transform 0.12s ease;
+  border-radius: var(--radius-ctl);
+  background: var(--brand-soft);
+  transition: background var(--dur-fast) ease-out, transform var(--dur-fast) ease-out;
 }
 
 .wave-on {
-  background: var(--green);
-  transform: scaleY(1.08);
+  background: var(--brand);
+  transform: scaleY(1.12);
 }
 
 /* 计时 */
@@ -144,59 +146,87 @@
 }
 
 .timer-cur {
-  font-size: 100rpx;
+  font-size: var(--fs-display);
   line-height: 1.1;
-  font-weight: 800;
-  letter-spacing: 2rpx;
-  color: var(--green-text);
+  font-weight: 700;
+  letter-spacing: 0;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
 }
 
 .timer-max {
-  font-size: 34rpx;
-  color: var(--muted);
+  font-size: var(--fs-body);
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
 }
 
 /* 距可提交时长提示 */
 .rec-hint {
   margin-top: 10rpx;
   text-align: center;
-  font-size: 24rpx;
-  color: var(--muted);
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
 }
 
 .rec-hint-ok {
-  color: var(--green-text);
+  color: var(--brand-strong);
   font-weight: 600;
 }
 
-/* 麦克风 */
-.mic-wrap {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  margin-top: 18rpx;
+/* 录音中：提示文字改用危险色（正在采集 = 活跃态） */
+.rec-hint-live {
+  color: var(--danger);
+  font-weight: 600;
 }
 
+/* 麦克风球 · 三态（2026-12-13 视觉 v2）
+   mic-idle  待机：中性浅底 + 淡图标（不是品牌绿，避免误读「在录」）
+   mic-on    录音中：品牌绿渐变 + 琥珀脉冲环
+   mic-ready 已录待提交：琥珀渐变 + ✓  */
 .mic {
   position: relative;
   width: 260rpx;
   height: 260rpx;
   border-radius: 50%;
-  background: radial-gradient(circle at 50% 35%, var(--green) 0%, var(--brand) 62%, var(--green-deep) 100%);
+  background: radial-gradient(circle at 50% 35%, var(--surface-3) 0%, var(--surface-2) 70%, var(--surface-3) 100%);
+  border: 2rpx solid var(--line);
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 18rpx 40rpx rgba(44, 99, 80, 0.26);
+  box-shadow: 0 8rpx 24rpx var(--shadow);
+  transition: background var(--dur-base) ease-out, transform var(--dur-fast) ease-out;
 }
 
+/* 录音中：深绿球 + 反白图标（三主题统一，保证图标对比度） */
 .mic-on {
-  background: radial-gradient(circle at 50% 35%, var(--green) 0%, var(--green-deep) 62%, var(--brand) 100%);
+  background: var(--mic-live-bg);
+  border-color: transparent;
+  box-shadow: 0 12rpx 32rpx var(--brand-shadow);
+}
+
+/* 已录待提交：琥珀球（时间/状态语义 ≠ 品牌绿），图标用墨色而非白色 */
+.mic-ready {
+  background: radial-gradient(circle at 50% 35%, var(--accent) 0%, var(--accent-deep) 100%);
+  border-color: transparent;
+  box-shadow: 0 12rpx 32rpx var(--brand-shadow);
 }
 
 .mic-ico {
-  font-size: 92rpx;
+  font-size: var(--fs-display);
   line-height: 1;
   filter: saturate(0.6);
+}
+
+.mic-ready .mic-ico {
+  filter: none;
+  font-weight: 700;
+  color: #FFFFFF;
+}
+
+/* 录音中的麦克风图标：反白 */
+.mic-on .mic-ico {
+  filter: none;
+  color: #FFFFFF;
 }
 
 .mic-ring {
@@ -206,8 +236,16 @@
   right: -18rpx;
   bottom: -18rpx;
   border-radius: 50%;
-  border: 4rpx solid rgba(232, 163, 61, 0.6);
+  border: 4rpx solid var(--accent);
   animation: ring 1.6s ease-out infinite;
+}
+
+/* 麦克风球容器（.mic 的样式在上方，这里只管排布） */
+.mic-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: var(--sp-3);
 }
 
 @keyframes ring {
@@ -216,13 +254,13 @@
 }
 
 .mic-tip {
-  margin-top: 24rpx;
-  font-size: 26rpx;
-  color: var(--muted);
+  margin-top: var(--sp-3);
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
 }
 
 /* 识别结果 */
-.transcript-card { margin-top: 28rpx; }
+.transcript-card { margin-top: var(--sp-4); }
 
 .transcript {
   max-height: 420rpx;
@@ -231,14 +269,14 @@
 
 .transcript-empty {
   padding: 20rpx 0;
-  font-size: 26rpx;
-  color: var(--muted);
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
 }
 
 .segment-note {
   margin-top: 16rpx;
-  font-size: 23rpx;
-  color: var(--muted);
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
 }
 
 /* ---------- 左上角返回确认弹窗（PRD v2 附录 I：左深绿主按钮 + 右浅灰绿次按钮） ---------- */
@@ -253,27 +291,28 @@
   align-items: center;
   justify-content: center;
   padding: 0 64rpx;
-  background: var(--muted);
+  background: var(--scrim);
 }
 
 .exit-card {
   width: 100%;
-  padding: 44rpx 36rpx 36rpx;
-  border-radius: var(--radius);
-  background: var(--card);
+  padding: var(--sp-5) var(--sp-4) var(--sp-4);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: 0 24rpx 64rpx rgba(0, 0, 0, 0.18);
 }
 
 .exit-title {
-  font-size: 36rpx;
-  font-weight: 800;
-  color: var(--text);
+  font-size: var(--fs-body);
+  font-weight: 700;
+  color: var(--text-primary);
   text-align: center;
 }
 
 .exit-text {
   margin-top: 14rpx;
-  font-size: 27rpx;
-  color: var(--muted);
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
   text-align: center;
 }
 
@@ -283,18 +322,18 @@
   gap: 20rpx;
 }
 
+/* 继续录音 = 主操作；退出 = 破坏性操作（丢弃录音），层级不能反 */
 .exit-keep {
   flex: 1;
-  background: var(--deep-bg);
-  color: var(--on-deep);
-  border: 1px solid var(--deep-border);
+  background: var(--brand);
+  color: var(--on-brand);
   font-weight: 600;
 }
 
 .exit-leave {
   flex: 1;
-  background: var(--mint-2);
-  color: var(--green-deep);
+  background: var(--danger-soft);
+  color: var(--danger);
   font-weight: 600;
 }
 
@@ -310,32 +349,33 @@
   align-items: center;
   justify-content: center;
   padding: 0 64rpx;
-  background: var(--muted);
+  background: var(--scrim);
 }
 
 .privacy-card {
   width: 100%;
-  padding: 44rpx 36rpx 36rpx;
-  border-radius: var(--radius);
-  background: var(--card);
+  padding: var(--sp-5) var(--sp-4) var(--sp-4);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: 0 24rpx 64rpx rgba(0, 0, 0, 0.18);
 }
 
 .privacy-title {
-  font-size: 36rpx;
-  font-weight: 800;
-  color: var(--green-text);
+  font-size: var(--fs-body);
+  font-weight: 700;
+  color: var(--text-primary);
 }
 
 .privacy-text {
   margin-top: 18rpx;
-  font-size: 27rpx;
+  font-size: var(--fs-caption);
   line-height: 1.75;
-  color: var(--text);
+  color: var(--text-primary);
 }
 
 .privacy-link {
   margin: 16rpx 0 30rpx;
-  font-size: 25rpx;
-  color: var(--green-text);
+  font-size: var(--fs-caption);
+  color: var(--brand-strong);
   text-decoration: underline;
 }

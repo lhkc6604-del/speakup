@@ -41,12 +41,42 @@ const PAGES = [
     return chunks.join('\n');
   });
 
+  // 冻结页面自动跳转（2026-12-13 修截图竞态）：
+  // prep 倒计时结束会 redirectTo 录音页、record 提交后 redirectTo report-load，
+  // 这些链式跳转会把 shots.js 的 page.goto 打断（Navigation ... interrupted）。
+  // 办法：每个页面加载后立刻劫持 wx 的跳转 API，截图期间一律不跳。
+  // 注：wx 可能在运行时才挂到 window 上，所以用轮询反复打补丁。
+  const FREEZE_NAV = () => {
+    const w = window.wx;
+    if (!w) return false;
+    if (w.__jyNavFrozen) return true;
+    ['redirectTo', 'navigateTo', 'reLaunch', 'switchTab', 'navigateBack'].forEach((k) => {
+      if (typeof w[k] !== 'function') return;
+      w[k] = function (opts) {
+        const cb = opts && opts.success;
+        if (typeof cb === 'function') cb({ errMsg: 'navigateTo:ok' });
+      };
+    });
+    w.__jyNavFrozen = true;
+    return true;
+  };
+  const freezeNav = async (pg) => {
+    for (let i = 0; i < 20; i++) {
+      const ok = await pg.evaluate(FREEZE_NAV).catch(() => false);
+      if (ok) return true;
+      await pg.waitForTimeout(250);
+    }
+    return false;
+  };
+
   const results = [];
   for (const p of PAGES) {
     const url = `${BASE}/?path=${p.path}${p.q}`;
     try {
       await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
+      await freezeNav(page);
       await page.waitForTimeout(5000); // 等渲染 + 夹具应答 + 图表 canvas
+      await freezeNav(page);
       const texts = [await collect(page)];
       for (const f of page.frames()) {
         if (f !== page.mainFrame()) { try { texts.push(await collect(f)); } catch (e) { /* 跨域帧忽略 */ } }

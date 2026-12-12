@@ -47,12 +47,16 @@
     <text class="timer-max">/ {{maxText}}</text>
   </view>
   <!-- PRD v2：固定建议文案（旧「距可提交还差 X 秒」倒计时口径已删） -->
-  <view class="rec-hint">{{remainText}}</view>
+  <view class="rec-hint {{recording ? 'rec-hint-live' : (hasRecord ? 'rec-hint-ok' : '')}}">{{remainText}}</view>
 
-  <!-- 装饰麦克风（PRD v2：圆形麦克风只是装饰，不是暂停/结束按钮；录音中点击不响应） -->
+  <!-- 装饰麦克风（PRD v2：圆形麦克风只是装饰，不是暂停/结束按钮；录音中点击不响应）
+       2026-12-13 视觉 v2：球分三态，一眼可辨——
+         mic-idle   待机（中性浅底，不是品牌绿，避免「像在录」的误读）
+         mic-on     录音中（品牌绿渐变 + 琥珀脉冲环）
+         mic-ready  已录待提交（琥珀渐变 + ✓） -->
   <view class="mic-wrap">
-    <view class="mic {{recording ? 'mic-on' : ''}}" bindtap="onTapMic">
-      <view class="mic-ico">🎙</view>
+    <view class="mic {{recording ? 'mic-on' : (hasRecord ? 'mic-ready' : 'mic-idle')}}" bindtap="onTapMic">
+      <view class="mic-ico">{{hasRecord && !recording ? '✓' : '🎙'}}</view>
       <view class="mic-ring" wx:if="{{recording}}"></view>
     </view>
     <view class="mic-tip">{{recording ? '正在录音，点「结束并提交」收尾' : (hasRecord ? '录音已就绪，点下方按钮提交' : '即将自动开始录音')}}</view>

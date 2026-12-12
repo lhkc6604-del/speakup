@@ -23,47 +23,47 @@ const THEMES = [
     desc: '默认',
     // 2026-12-12 v5（拍板 D3-B）：底色往绿压一档（原 #F2F6F3 与日光白 #F4F2EE 肉眼难辨），
     // 白卡在更绿的底上才浮得起来；swatch 同步。
-    swatch: ['#E6EEE7', '#DCEAE0', '#397D64'],
-    navBg: '#E6EEE7',
+    swatch: ['#DEE7DE', '#EDF3EC', '#1D5C46'],
+    navBg: '#DEE7DE',
     navText: '#000000', // 微信只认 #ffffff/#000000（2026-12-12 修 bug：原来传 'black' 整笔失败被静默吞）
-    tabBg: '#E6EEE7',
-    tabColor: '#3D5148',
-    tabSelected: '#397D64',
-    pageBg: '#E6EEE7',
+    tabBg: '#DEE7DE',
+    tabColor: '#4A5B52',
+    tabSelected: '#1D5C46',
+    pageBg: '#DEE7DE',
     icons: { home: 'home', growth: 'growth', me: 'me' },
     // canvas / 内联 SVG 拿不到 CSS 变量，这里维护一份同口径的色值
     canvas: {
-      icon: '#286451', // 线性图标描边（浅底）
-      iconAlt: '#245848', // 次按钮内的描边（浅底）
+      icon: '#1D5C46', // 线性图标描边（浅底）
+      iconAlt: '#143F31', // 次按钮内的描边（浅底）
       iconSolid: '#FFFFFF', // 主按钮内的实心图标
-      grid: 'rgba(57, 125, 100, 0.14)',
-      axis: 'rgba(57, 125, 100, 0.10)',
-      area: 'rgba(57, 125, 100, 0.16)',
-      line: '#397D64',
-      label: 'rgba(23, 46, 37, 0.72)'
+      grid: 'rgba(29, 92, 70, 0.14)',
+      axis: 'rgba(29, 92, 70, 0.10)',
+      area: 'rgba(29, 92, 70, 0.16)',
+      line: '#1D5C46',
+      label: 'rgba(22, 36, 29, 0.72)'
     }
   },
   {
     key: 'ink',
     name: '墨夜',
     desc: '深色护眼',
-    swatch: ['#101512', '#1D2A24', '#86C0A6'],
-    navBg: '#101512',
+    swatch: ['#0E1211', '#171D1A', '#8CC5A5'],
+    navBg: '#0E1211',
     navText: '#ffffff', // 2026-12-12 修 bug：原来传 'white' 不是合法值
-    tabBg: '#101512',
-    tabColor: '#7E8C85',
-    tabSelected: '#86C0A6',
-    pageBg: '#101512',
+    tabBg: '#0E1211',
+    tabColor: '#A3B0A8',
+    tabSelected: '#8CC5A5',
+    pageBg: '#0E1211',
     icons: { home: 'home-ink', growth: 'growth-ink', me: 'me-ink' },
     canvas: {
-      icon: '#86C0A6', // 墨夜：描边改浅荷绿，压暗底才看得清
-      iconAlt: '#86C0A6',
-      iconSolid: '#0F1512', // 墨夜主按钮是浅荷绿，图标跟文字同色
-      grid: 'rgba(134, 192, 166, 0.16)',
-      axis: 'rgba(134, 192, 166, 0.12)',
-      area: 'rgba(134, 192, 166, 0.18)',
-      line: '#86C0A6',
-      label: 'rgba(233, 239, 234, 0.78)'
+      icon: '#8CC5A5', // 墨夜：描边改浅荷绿，压暗底才看得清
+      iconAlt: '#8CC5A5',
+      iconSolid: '#0E1211', // 墨夜主按钮是浅荷绿，图标跟文字同色
+      grid: 'rgba(140, 197, 165, 0.16)',
+      axis: 'rgba(140, 197, 165, 0.12)',
+      area: 'rgba(140, 197, 165, 0.18)',
+      line: '#8CC5A5',
+      label: 'rgba(228, 235, 230, 0.78)'
     }
   },
   {
@@ -71,22 +71,22 @@ const THEMES = [
     name: '日光白',
     desc: '暖白纸感',
     // 2026-12-12 v5（拍板 D3-B）：往暖纸压一档（原 #F4F2EE 近似竹青），色温拉开后切换一眼可辨
-    swatch: ['#F6F0E3', '#EFE7D2', '#2F6350'],
-    navBg: '#F6F0E3',
+    swatch: ['#F4EFE3', '#EFE8D7', '#1F5040'],
+    navBg: '#F4EFE3',
     navText: '#000000', // 2026-12-12 修 bug：原来传 'black' 不是合法值
-    tabBg: '#F6F0E3',
-    tabColor: '#5A5346',
-    tabSelected: '#2F6350',
-    pageBg: '#F6F0E3',
+    tabBg: '#F4EFE3',
+    tabColor: '#4F5A52',
+    tabSelected: '#1F5040',
+    pageBg: '#F4EFE3',
     icons: { home: 'home-paper', growth: 'growth-paper', me: 'me-paper' },
     canvas: {
-      icon: '#24503F',
-      iconAlt: '#24503F',
+      icon: '#1F5040',
+      iconAlt: '#16382C',
       iconSolid: '#FFFFFF',
-      grid: 'rgba(47, 99, 80, 0.14)',
-      axis: 'rgba(47, 99, 80, 0.10)',
-      area: 'rgba(47, 99, 80, 0.16)',
-      line: '#2F6350',
+      grid: 'rgba(31, 80, 64, 0.14)',
+      axis: 'rgba(31, 80, 64, 0.10)',
+      area: 'rgba(31, 80, 64, 0.16)',
+      line: '#1F5040',
       label: 'rgba(29, 42, 35, 0.72)'
     }
   }

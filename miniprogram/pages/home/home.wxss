@@ -45,7 +45,7 @@
   right: -20%;
   bottom: -34%;
   height: 62%;
-  background: radial-gradient(ellipse at 50% 100%, rgba(232, 163, 61, 0.16) 0%, rgba(232, 163, 61, 0) 68%);
+  background: radial-gradient(ellipse at 50% 100%, rgba(232, 163, 61, 0.16) 0%, rgba(232, 163, 61, 0) 68%); /* 开屏固定色板 */
 }
 
 .jy-splash-brand {
@@ -56,7 +56,7 @@
 }
 
 .jy-splash-name {
-  font-size: 108rpx;
+  font-size: var(--fs-display);
   font-weight: 800;
   letter-spacing: 8rpx;
   color: #F3F1E9; /* 同上：开屏固定墨夜色板 */
@@ -79,7 +79,7 @@
   height: 120rpx;
   margin-left: -60rpx;
   border-radius: 50%;
-  border: 2rpx solid rgba(232, 163, 61, 0.5);
+  border: 2rpx solid rgba(232, 163, 61, 0.5); /* 开屏固定色板 */
   animation: jySplashRing 1.6s linear infinite;
 }
 
@@ -98,9 +98,9 @@
 
 .jy-splash-slogan {
   margin-top: 40rpx;
-  font-size: 30rpx;
+  font-size: var(--fs-body);
   letter-spacing: 4rpx;
-  color: rgba(243, 241, 233, 0.82);
+  color: rgba(243, 241, 233, 0.82); /* 开屏固定色板 */
   animation: jySplashRise 0.6s cubic-bezier(0.2, 0.8, 0.3, 1) 0.5s both;
 }
 
@@ -112,8 +112,8 @@
 .jy-splash-skip {
   position: absolute;
   bottom: 120rpx;
-  font-size: 22rpx;
-  color: rgba(243, 241, 233, 0.42);
+  font-size: var(--fs-caption);
+  color: rgba(243, 241, 233, 0.42); /* 开屏固定色板 */
   letter-spacing: 2rpx;
   animation: jySplashRise 0.6s ease 0.9s both;
 }
@@ -165,8 +165,8 @@
 
 .jy-ghost-line {
   height: 34rpx;
-  border-radius: 10rpx;
-  background: var(--line);
+  border-radius: var(--radius-ctl);
+  background: var(--hero-chip);
   margin-top: 22rpx;
 }
 
@@ -178,15 +178,18 @@
   width: 52%;
 }
 
+/* 今日推荐大卡（门面）：2026-12-13 视觉 v2 改为深翠绿渐变卡——
+   对标「稳稳表达」的深绿渐变卡 + 语落的大色块质感：
+   卡片是首屏唯一深色块 → 视线第一落点；文字反白，按钮用白底与玻璃两档拉开主次。 */
 .jy-hero {
   position: relative;
   box-sizing: border-box;
-  padding: 34rpx 32rpx 28rpx;
-  border-radius: 28rpx;
-  background: linear-gradient(135deg, var(--card-2) 0%, var(--card) 66%);
-  box-shadow: 0 8rpx 28rpx var(--shadow);
+  padding: var(--sp-4) var(--sp-4) var(--sp-3);
+  border-radius: var(--radius-card);
+  background: var(--hero-bg);
+  box-shadow: 0 12rpx 36rpx var(--brand-shadow);
   overflow: hidden;
-  transition: transform 0.24s cubic-bezier(0.2, 0.7, 0.3, 1), opacity 0.24s ease;
+  transition: transform var(--dur-base) cubic-bezier(0.2, 0.7, 0.3, 1), opacity var(--dur-base) ease-out;
 }
 
 .jy-hero-busy {
@@ -222,34 +225,34 @@
 }
 
 .jy-hero-chip {
-  padding: 8rpx 20rpx;
-  border-radius: 999rpx;
-  background: var(--green-soft);
-  color: var(--green-deep);
-  font-size: 22rpx;
-  font-weight: 700;
+  padding: 6rpx 18rpx;
+  border-radius: var(--radius-pill);
+  background: var(--hero-chip);
+  color: var(--hero-chip-fg);
+  font-size: var(--fs-caption);
+  font-weight: 600;
   letter-spacing: 1rpx;
 }
 
 .jy-hero-hint {
-  font-size: 22rpx;
-  color: var(--muted);
-  transition: opacity 0.2s ease;
+  font-size: var(--fs-caption);
+  color: var(--hero-fg-soft);
+  transition: opacity var(--dur-fast) ease-out;
 }
 
 .jy-hero-hint-on {
   opacity: 1;
-  color: var(--green-deep);
+  color: var(--hero-fg);
   font-weight: 600;
 }
 
 .jy-hero-title {
   position: relative;
-  margin-top: 24rpx;
-  font-size: 40rpx;
-  font-weight: 800;
+  margin-top: var(--sp-3);
+  font-size: var(--fs-title);
+  font-weight: 700;
   line-height: 1.38;
-  color: var(--ink);
+  color: var(--hero-fg);
   /* 默认两行，展开后放开（短屏/大字不删关键条件） */
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -272,18 +275,18 @@
 
 .jy-hero-tag {
   padding: 5rpx 18rpx;
-  border-radius: 999rpx;
-  background: var(--green-soft);
-  color: var(--green-deep);
-  font-size: 22rpx;
+  border-radius: var(--radius-pill);
+  background: var(--hero-chip);
+  color: var(--hero-chip-fg);
+  font-size: var(--fs-caption);
   font-weight: 600;
 }
 
 .jy-hero-meta {
   position: relative;
-  margin-top: 22rpx;
-  font-size: 25rpx;
-  color: var(--muted);
+  margin-top: var(--sp-2);
+  font-size: var(--fs-caption);
+  color: var(--hero-fg-soft);
 }
 
 .jy-hero-actions {
@@ -302,21 +305,23 @@
   gap: 12rpx;
   min-height: 88rpx;
   box-sizing: border-box;
-  border-radius: 20rpx;
-  font-size: 28rpx;
+  border-radius: var(--radius-ctl);
+  font-size: var(--fs-body);
   font-weight: 600;
 }
 
+/* 主按钮：白底深绿字（深绿卡上反差最大） */
 .jy-hero-go {
-  background: var(--green);
-  color: var(--on-green);
-  box-shadow: 0 12rpx 30rpx var(--green-shadow);
+  background: var(--hero-btn-bg);
+  color: var(--hero-btn-fg);
+  box-shadow: 0 8rpx 20rpx rgba(0, 0, 0, 0.18);
 }
 
+/* 次按钮：玻璃质感描边 */
 .jy-hero-change {
-  background: var(--card-glass);
-  border: 1rpx solid var(--line);
-  color: var(--green-deep);
+  background: var(--hero-btn-2-bg);
+  border: 2rpx solid var(--hero-btn-2-line);
+  color: var(--hero-btn-2-fg);
 }
 
 .jy-hero-ico {
@@ -327,14 +332,15 @@
 
 .jy-hero-expand {
   position: relative;
-  margin-top: 18rpx;
+  margin-top: var(--sp-2);
   text-align: right;
-  font-size: 22rpx;
-  color: var(--muted);
+  font-size: var(--fs-caption);
+  color: var(--hero-fg-soft);
 }
 
 .jy-hero-expand-on {
-  color: var(--muted);
+  color: var(--hero-fg);
+  font-weight: 600;
 }
 
 /* ══════════════════ 入口卡（C） ══════════════════ */
@@ -353,8 +359,8 @@
   box-sizing: border-box;
   min-height: 172rpx;
   padding: 26rpx 24rpx;
-  border-radius: 24rpx;
-  background: var(--card);
+  border-radius: var(--radius-ctl);
+  background: var(--surface);
   box-shadow: 0 6rpx 20rpx var(--shadow);
 }
 
@@ -371,32 +377,32 @@
   height: 36rpx;
   padding: 14rpx;
   box-sizing: content-box;
-  border-radius: 18rpx;
-  background: var(--mint-2);
+  border-radius: var(--radius-ctl);
+  background: var(--surface-3);
 }
 
 .jy-tile-blue .jy-tile-ico {
-  background: var(--blue-soft);
+  background: var(--tint-cool);
 }
 
 .jy-tile-sand .jy-tile-ico {
-  background: var(--sand);
+  background: var(--tint-warm);
 }
 
 .jy-tile-name {
-  font-size: 30rpx;
+  font-size: var(--fs-body);
   font-weight: 700;
-  color: var(--ink);
+  color: var(--text-primary);
 }
 
 .jy-tile-new {
   margin-left: auto;
   flex: 0 0 auto;
   padding: 3rpx 14rpx;
-  border-radius: 999rpx;
-  background: var(--green-soft);
-  color: var(--green-deep);
-  font-size: 20rpx;
+  border-radius: var(--radius-pill);
+  background: var(--brand-soft);
+  color: var(--brand-strong);
+  font-size: var(--fs-caption);
   font-weight: 700;
   line-height: 1.4;
 }
@@ -404,9 +410,9 @@
 .jy-tile-desc {
   margin-top: 14rpx;
   padding-left: 68rpx;
-  font-size: 22rpx;
+  font-size: var(--fs-caption);
   line-height: 1.6;
-  color: var(--ink);
+  color: var(--text-primary);
   white-space: pre-line;
 }
 
@@ -414,33 +420,33 @@
  * 底色/图标底/副文字色全走主题变量（app.wxss --tile-*），三主题自动换肤；
  * 主字统一 --ink、副字用 --tile-desc 随底加深（浅色主题）/提亮（墨夜），全部 >=4.5:1 */
 .jy-tier-2 {
-  background: var(--tile-bg2);
+  background: var(--surface-2);
 }
 
 .jy-tier-3 {
-  background: var(--tile-bg3);
+  background: var(--surface-3);
 }
 
 .jy-tier-4 {
-  background: var(--tile-bg4);
+  background: var(--surface-4);
 }
 
 .jy-tier-2 .jy-tile-ico,
 .jy-tier-3 .jy-tile-ico,
 .jy-tier-4 .jy-tile-ico {
-  background: var(--tile-ico);
+  background: var(--glass);
 }
 
 .jy-tier-2 .jy-tile-desc,
 .jy-tier-3 .jy-tile-desc,
 .jy-tier-4 .jy-tile-desc {
-  color: var(--tile-desc);
+  color: var(--text-secondary);
 }
 
 /* ══════════════════ 骨架 / 失败 / 门禁 ══════════════════ */
 .sk {
-  border-radius: 28rpx;
-  background: var(--mint-2);
+  border-radius: var(--radius-ctl);
+  background: var(--surface-3);
   animation: sk-breath 1.2s ease-in-out infinite alternate;
 }
 
@@ -465,36 +471,36 @@
 .notice {
   margin-bottom: 20rpx;
   padding: 16rpx 22rpx;
-  border-radius: 16rpx;
-  background: var(--tan);
-  color: var(--orange-deep);
-  font-size: 24rpx;
+  border-radius: var(--radius-ctl);
+  background: var(--accent-soft);
+  color: var(--accent-deep);
+  font-size: var(--fs-caption);
   line-height: 1.6;
 }
 
 .fail-card {
   padding: 90rpx 30rpx;
-  border-radius: 30rpx;
-  background: var(--card);
+  border-radius: var(--radius-card);
+  background: var(--surface);
   text-align: center;
 }
 
 .fail-ico {
-  font-size: 72rpx;
+  font-size: var(--fs-num);
   line-height: 1;
 }
 
 .fail-title {
   margin-top: 26rpx;
-  font-size: 34rpx;
+  font-size: var(--fs-body);
   font-weight: 700;
-  color: var(--ink);
+  color: var(--text-primary);
 }
 
 .fail-desc {
   margin-top: 12rpx;
-  font-size: 26rpx;
-  color: var(--ink);
+  font-size: var(--fs-caption);
+  color: var(--text-primary);
 }
 
 .fail-btn {
@@ -505,28 +511,28 @@
 
 .gate-card {
   padding: 90rpx 30rpx;
-  border-radius: 30rpx;
-  background: var(--card);
+  border-radius: var(--radius-card);
+  background: var(--surface);
   text-align: center;
 }
 
 .gate-ico {
-  font-size: 72rpx;
+  font-size: var(--fs-num);
   line-height: 1;
 }
 
 .gate-title {
   margin-top: 26rpx;
-  font-size: 34rpx;
+  font-size: var(--fs-body);
   font-weight: 700;
-  color: var(--ink);
+  color: var(--text-primary);
 }
 
 .gate-desc {
   margin: 14rpx 30rpx 0;
-  font-size: 26rpx;
+  font-size: var(--fs-caption);
   line-height: 1.6;
-  color: var(--ink);
+  color: var(--text-primary);
 }
 
 .gate-btn {
@@ -538,10 +544,10 @@
 .trial-tip {
   margin-bottom: 20rpx;
   padding: 16rpx 22rpx;
-  border-radius: 16rpx;
-  background: var(--mint-2);
-  color: var(--green-deep);
-  font-size: 24rpx;
+  border-radius: var(--radius-ctl);
+  background: var(--surface-3);
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
   line-height: 1.6;
 }
 

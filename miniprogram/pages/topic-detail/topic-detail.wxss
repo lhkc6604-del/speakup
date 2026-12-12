@@ -1,27 +1,26 @@
 /**
  * pages/topic-detail · 随机话题页样式（批1 视觉对齐，2026-12-08）
  * 本页是单题详情页（随机话题卡），不承担题库列表职责 → 不加搜索/筛选条，只统一视觉：
- * 银灰底 var(--bg) + 白卡 var(--radius) + token 配色（--green-deep / --line / --muted）。
+ * 银灰底 var(--bg) + 白卡 var(--radius-card) + token 配色（--green-deep / --line / --muted）。
  */
 
 page {
   background: var(--bg);
 }
 
+/* 只调水平内距与纵向排布：底距与顶光背景继承 app.wxss 的 .page（原来整块覆盖把安全区丢了） */
 .page {
-  min-height: 100vh;
-  box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  padding: 10rpx 32rpx 59rpx;
-  color: var(--text);
+  padding-left: var(--page-pad);
+  padding-right: var(--page-pad);
 }
 
 .page-h2 {
   margin: 22rpx 0 26rpx; /* h2 margin 0 0 14px */
-  font-size: 43rpx; /* clamp(23px,6vw,28px) @390≈23.4px */
+  font-size: var(--fs-title); /* clamp(23px,6vw,28px) @390≈23.4px */
   font-weight: 700;
-  color: var(--text);
+  color: var(--text-primary);
 }
 
 /* ---------- hero（浅绿板块头） ---------- */
@@ -30,8 +29,8 @@ page {
   isolation: isolate;
   margin-bottom: 26rpx; /* 14px */
   padding: 34rpx 38rpx; /* 18px 20px */
-  border-radius: var(--radius);
-  background: var(--mint);
+  border-radius: var(--radius-card);
+  background: var(--tint-green);
 }
 
 .hero-deco {
@@ -40,38 +39,38 @@ page {
   right: 22rpx; /* 12px */
   top: 50%;
   transform: translateY(-50%);
-  font-size: 100rpx; /* clamp(44px,14vw,84px) @390≈54.6px */
+  font-size: var(--fs-display); /* clamp(44px,14vw,84px) @390≈54.6px */
   line-height: 1;
-  color: var(--green-text);
+  color: var(--brand-strong);
   opacity: 0.18;
 }
 
 .hero-overline {
-  font-size: 24rpx;
-  color: var(--green-deep);
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
 }
 
 .hero-title {
   margin: 4rpx 0 16rpx; /* strong margin 2px 0 8px */
-  font-size: 40rpx; /* clamp(22px,5vw,28px) @390→22px */
+  font-size: var(--fs-title); /* clamp(22px,5vw,28px) @390→22px */
   font-weight: 700;
   line-height: 1.35;
-  color: var(--text);
+  color: var(--text-primary);
 }
 
 .hero-sub {
   margin: 0;
-  font-size: 30rpx; /* p 16px */
-  color: var(--muted);
+  font-size: var(--fs-body); /* p 16px */
+  color: var(--text-secondary);
 }
 
 /* ---------- 规则两行 ---------- */
 .facts {
   margin-bottom: 26rpx;
   padding: 12rpx 28rpx;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--card);
+  border: 2rpx solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
 }
 
 .fact-row {
@@ -80,29 +79,29 @@ page {
   justify-content: space-between;
   gap: 18rpx;
   padding: 18rpx 0;
-  font-size: 28rpx;
+  font-size: var(--fs-caption);
 }
 
 .fact-row + .fact-row {
-  border-top: 1px solid var(--line);
+  border-top: 2rpx solid var(--line);
 }
 
 .fact-dt {
-  color: var(--muted);
+  color: var(--text-secondary);
 }
 
 .fact-dd {
   font-weight: 700;
   text-align: right;
-  color: var(--text);
+  color: var(--text-primary);
 }
 
 /* ---------- 题卡 ---------- */
 .sec-h3 {
   margin: 0 0 18rpx; /* 0 0 10px */
-  font-size: 34rpx; /* 18px */
+  font-size: var(--fs-body); /* 18px */
   font-weight: 700;
-  color: var(--text);
+  color: var(--text-primary);
 }
 
 .topic-card {
@@ -114,18 +113,18 @@ page {
   box-sizing: border-box;
   margin-bottom: 24rpx;
   padding: 34rpx;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--card);
+  border: 2rpx solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
   text-align: center;
 }
 
 .topic-body {
   /* 龙哥需求 10：题目正文是白卡内最醒目信息，加大加粗；自然换行不截断 */
-  font-size: 34rpx;
+  font-size: var(--fs-body);
   line-height: 1.55;
   font-weight: 700;
-  color: var(--text);
+  color: var(--text-primary);
   word-break: break-word;
 }
 
@@ -139,10 +138,10 @@ page {
 
 .tag {
   padding: 4rpx 18rpx;
-  border-radius: 999rpx;
-  background: var(--green-soft);
-  font-size: 23rpx;
-  color: var(--green-text);
+  border-radius: var(--radius-pill);
+  background: var(--brand-soft);
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
 }
 
 /* ---------- 换一道题 ---------- */
@@ -153,11 +152,11 @@ page {
   width: 100%;
   min-height: 88rpx;
   box-sizing: border-box;
-  border: 1px solid var(--green-line);
-  border-radius: 999rpx;
+  border: 2rpx solid var(--brand-line);
+  border-radius: var(--radius-pill);
   background: transparent;
-  color: var(--green-text);
-  font-size: 30rpx;
+  color: var(--brand-strong);
+  font-size: var(--fs-body);
   font-weight: 700;
 }
 
@@ -169,10 +168,10 @@ page {
 .topic-tip {
   margin: 22rpx 0 0;
   padding: 18rpx 24rpx;
-  border-radius: var(--radius);
-  background: var(--tan);
-  color: var(--orange-deep);
-  font-size: 24rpx;
+  border-radius: var(--radius-card);
+  background: var(--accent-soft);
+  color: var(--accent-deep);
+  font-size: var(--fs-caption);
   line-height: 1.6;
 }
 
@@ -188,10 +187,10 @@ page {
   width: 100%;
   min-height: 96rpx;
   box-sizing: border-box;
-  border-radius: 999rpx;
-  background: var(--green);
-  color: var(--on-green);
-  font-size: 30rpx;
+  border-radius: var(--radius-pill);
+  background: var(--brand);
+  color: var(--on-brand);
+  font-size: var(--fs-body);
   font-weight: 700;
 }
 

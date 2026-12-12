@@ -1,6 +1,6 @@
 /**
  * pages/stories · 故事题库样式（批1 UI 改造，2026-12-08）
- * 视觉：银灰底 var(--bg) + 白卡 var(--radius)；题卡左对齐，去掉难度标签与装饰方块。
+ * 视觉：银灰底 var(--bg) + 白卡 var(--radius-card)；题卡左对齐，去掉难度标签与装饰方块。
  * 配色一律走 app.wxss 的 token（--green/--green-deep/--card/--line/--muted）。
  */
 
@@ -8,18 +8,17 @@ page {
   background: var(--bg);
 }
 
+/* 只调水平内距：底距与顶光背景继承 app.wxss 的 .page（原来整块覆盖把安全区丢了） */
 .page {
-  min-height: 100vh;
-  box-sizing: border-box;
-  padding: 10rpx 32rpx 59rpx;
-  color: var(--text);
+  padding-left: var(--page-pad);
+  padding-right: var(--page-pad);
 }
 
 .page-h2 {
   margin: 22rpx 0 26rpx; /* h2 margin 0 0 14px */
-  font-size: 43rpx; /* clamp(23px,6vw,28px) @390≈23.4px */
+  font-size: var(--fs-title); /* clamp(23px,6vw,28px) @390≈23.4px */
   font-weight: 700;
-  color: var(--text);
+  color: var(--text-primary);
 }
 
 /* ---------- hero（板块说明） ---------- */
@@ -28,8 +27,8 @@ page {
   isolation: isolate;
   margin-bottom: 26rpx; /* 14px */
   padding: 34rpx 38rpx; /* 18px 20px */
-  border-radius: var(--radius);
-  background: var(--mint);
+  border-radius: var(--radius-card);
+  background: var(--tint-green);
 }
 
 .hero-deco {
@@ -38,29 +37,29 @@ page {
   right: 22rpx;
   top: 50%;
   transform: translateY(-50%);
-  font-size: 100rpx;
+  font-size: var(--fs-display);
   line-height: 1;
-  color: var(--green-text);
+  color: var(--brand-strong);
   opacity: 0.18;
 }
 
 .hero-overline {
-  font-size: 24rpx;
-  color: var(--green-deep);
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
 }
 
 .hero-title {
   margin: 4rpx 0 16rpx;
-  font-size: 40rpx;
+  font-size: var(--fs-title);
   font-weight: 700;
   line-height: 1.35;
-  color: var(--text);
+  color: var(--text-primary);
 }
 
 .hero-sub {
   margin: 0;
-  font-size: 30rpx;
-  color: var(--muted);
+  font-size: var(--fs-body);
+  color: var(--text-secondary);
 }
 
 /* ---------- 筛选条（全部 / 未练 / 已练，单行胶囊） ---------- */
@@ -79,21 +78,21 @@ page {
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid var(--line);
-  border-radius: 999rpx;
-  background: var(--card);
-  color: var(--muted);
-  font-size: 25rpx;
+  border: 2rpx solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
 }
 
 /* 已练胶囊（审查 S3：需求 8 要求列表卡带状态，同 scenes row-done 口径） */
 .story-done {
   flex: 0 0 auto;
   padding: 2rpx 12rpx;
-  border-radius: 999rpx;
-  background: var(--green-soft);
-  color: var(--green-text);
-  font-size: 22rpx;
+  border-radius: var(--radius-pill);
+  background: var(--brand-soft);
+  color: var(--brand-strong);
+  font-size: var(--fs-caption);
   font-weight: 600;
 }
 
@@ -106,17 +105,17 @@ page {
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 12rpx;
+  border-radius: var(--radius-ctl);
   background: var(--bg);
-  color: var(--muted);
-  font-size: 26rpx;
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
   font-weight: 600;
 }
 
 .filter-chip-on {
-  border-color: var(--green-text);
-  background: var(--green-soft);
-  color: var(--green-text);
+  border-color: var(--brand-strong);
+  background: var(--brand-soft);
+  color: var(--brand-strong);
   font-weight: 700;
 }
 
@@ -133,11 +132,11 @@ page {
   min-height: 88rpx; /* 48px */
   box-sizing: border-box;
   padding: 16rpx 76rpx 16rpx 28rpx;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--card);
-  color: var(--text);
-  font-size: 30rpx;
+  border: 2rpx solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  color: var(--text-primary);
+  font-size: var(--fs-body);
 }
 
 .search-clear {
@@ -150,13 +149,13 @@ page {
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 999rpx;
-  color: var(--muted);
-  font-size: 26rpx;
+  border-radius: var(--radius-pill);
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
 }
 
 .search-clear-press {
-  background: var(--green-soft);
+  background: var(--brand-soft);
 }
 
 /* ---------- 结果计数（仅筛选/搜索生效时出现） ---------- */
@@ -169,8 +168,8 @@ page {
 }
 
 .list-count {
-  font-size: 24rpx;
-  color: var(--muted);
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
 }
 
 /* ---------- 故事卡（左对齐白卡：标题 + 一行简述 + 字数/类目） ---------- */
@@ -187,9 +186,9 @@ page {
   box-sizing: border-box;
   margin-bottom: 10rpx;
   padding: 18rpx 22rpx;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--card);
+  border: 2rpx solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
   line-height: 1.4;
 }
 
@@ -199,16 +198,16 @@ page {
 }
 
 .story-title {
-  font-size: 30rpx;
+  font-size: var(--fs-body);
   font-weight: 700;
-  color: var(--text);
+  color: var(--text-primary);
 }
 
 .story-brief {
   margin-top: 6rpx;
-  font-size: 25rpx;
+  font-size: var(--fs-caption);
   line-height: 1.5;
-  color: var(--muted);
+  color: var(--text-secondary);
   display: -webkit-box;
   -webkit-line-clamp: 1;
   -webkit-box-orient: vertical;
@@ -220,30 +219,30 @@ page {
   align-items: center;
   gap: 12rpx;
   margin-top: 6rpx;
-  font-size: 23rpx;
-  color: var(--muted);
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
 }
 
 .story-cat {
   padding: 2rpx 14rpx;
-  border-radius: 999rpx;
-  background: var(--green-soft);
-  color: var(--green-text);
-  font-size: 22rpx;
+  border-radius: var(--radius-pill);
+  background: var(--brand-soft);
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
 }
 
 .story-chevron {
   flex: 0 0 auto;
-  color: var(--green-text);
+  color: var(--brand-strong);
   opacity: 0.45;
-  font-size: 30rpx;
+  font-size: var(--fs-body);
 }
 
 .bank-empty {
   margin-top: 40rpx;
   text-align: center;
-  font-size: 26rpx;
-  color: var(--muted);
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
 }
 
 /* ---------- 自选材料入口 ---------- */
@@ -253,9 +252,9 @@ page {
   gap: 20rpx;
   margin-bottom: 22rpx;
   padding: 24rpx 28rpx;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--card);
+  border: 2rpx solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
 }
 
 .import-entry-main {
@@ -264,15 +263,15 @@ page {
 }
 
 .import-entry-title {
-  font-size: 30rpx;
+  font-size: var(--fs-body);
   font-weight: 700;
-  color: var(--text);
+  color: var(--text-primary);
 }
 
 .import-entry-sub {
   margin-top: 4rpx;
-  font-size: 24rpx;
-  color: var(--muted);
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
 }
 
 .import-entry-btn {
@@ -283,18 +282,18 @@ page {
   align-items: center;
   justify-content: center;
   padding: 0 28rpx;
-  border-radius: 999rpx;
-  background: var(--deep-bg);
-  color: var(--on-deep);
+  border-radius: var(--radius-pill);
+  background: var(--brand-block);
+  color: var(--on-block);
   font-weight: 700;
-  font-size: 25rpx;
+  font-size: var(--fs-caption);
 }
 
 /* ---------- 导入材料表单（demo sp-import-form / sp-inline-note / sp-import-error） ---------- */
 .import-note {
   margin-bottom: 26rpx;
-  font-size: 25rpx;
-  color: var(--muted);
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
 }
 
 .import-form {
@@ -303,9 +302,9 @@ page {
 
 .import-label {
   margin: 26rpx 0 12rpx;
-  font-size: 27rpx;
+  font-size: var(--fs-caption);
   font-weight: 700;
-  color: var(--text);
+  color: var(--text-primary);
 }
 
 .import-input,
@@ -313,11 +312,11 @@ page {
   width: 100%;
   box-sizing: border-box;
   padding: 20rpx 28rpx;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--card);
-  color: var(--text);
-  font-size: 29rpx;
+  border: 2rpx solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  color: var(--text-primary);
+  font-size: var(--fs-caption);
 }
 
 .import-input {
@@ -331,18 +330,18 @@ page {
 
 .import-meta {
   margin-top: 14rpx;
-  font-size: 24rpx;
-  color: var(--muted);
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
 }
 
 .import-count {
   font-weight: 700;
-  color: var(--green-text);
+  color: var(--text-primary);
 }
 
 .import-error {
   margin-top: 12rpx;
-  font-size: 25rpx;
+  font-size: var(--fs-caption);
   color: var(--danger);
 }
 
@@ -351,18 +350,18 @@ page {
   width: 100%;
   min-height: 92rpx;
   box-sizing: border-box;
-  border-radius: 999rpx;
-  background: var(--deep-bg);
-  color: var(--on-deep);
-  border: 1px solid var(--deep-border);
-  font-size: 30rpx;
+  border-radius: var(--radius-pill);
+  background: var(--brand-block);
+  color: var(--on-block);
+  border: 2rpx solid var(--brand-block-border);
+  font-size: var(--fs-body);
   font-weight: 700;
 }
 
 .import-submit[disabled] {
   opacity: 0.6;
-  color: var(--on-deep);
-  background: var(--deep-bg);
+  color: var(--on-block);
+  background: var(--brand-block);
 }
 
 .import-cancel {
@@ -370,11 +369,11 @@ page {
   width: 100%;
   min-height: 88rpx;
   box-sizing: border-box;
-  border: 1px solid var(--green-line);
-  border-radius: 999rpx;
+  border: 2rpx solid var(--brand-line);
+  border-radius: var(--radius-pill);
   background: transparent;
-  color: var(--green-text);
-  font-size: 30rpx;
+  color: var(--brand-strong);
+  font-size: var(--fs-body);
   font-weight: 700;
 }
 

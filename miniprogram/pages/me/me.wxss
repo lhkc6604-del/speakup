@@ -11,13 +11,13 @@
   width: 128rpx;
   height: 128rpx;
   border-radius: 50%;
-  background: var(--card-glass);
+  background: var(--glass);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 52rpx;
+  font-size: var(--fs-title);
   font-weight: 800;
-  color: var(--green-text);
+  color: var(--brand-strong);
 }
 
 .user-main { flex: 1; min-width: 0; }
@@ -26,20 +26,20 @@
   display: flex;
   align-items: center;
   gap: 12rpx;
-  font-size: 38rpx;
-  font-weight: 800;
-  color: var(--green-text);
+  font-size: var(--fs-body);
+  font-weight: 700;
+  color: var(--text-primary);
 }
 
 .edit-ico {
-  font-size: 24rpx;
-  color: var(--green-deep);
+  font-size: var(--fs-caption);
+  color: var(--brand-strong);
 }
 
 .user-sub {
   margin-top: 8rpx;
-  font-size: 25rpx;
-  color: var(--muted);
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
 }
 
 /* 额度卡 */
@@ -50,27 +50,27 @@
 }
 
 .quota-label {
-  font-size: 30rpx;
+  font-size: var(--fs-body);
   font-weight: 600;
 }
 
 .quota-value {
-  font-size: 38rpx;
+  font-size: var(--fs-body);
   font-weight: 800;
-  color: var(--orange-deep);
+  color: var(--accent-deep);
 }
 
-.quota-total { font-size: 28rpx; font-weight: 700; }
+.quota-total { font-size: var(--fs-caption); font-weight: 700; }
 
 .quota-failed {
-  font-size: 26rpx;
-  color: var(--orange-deep);
+  font-size: var(--fs-caption);
+  color: var(--accent-deep);
 }
 
 .quota-note {
   margin-top: 18rpx;
-  font-size: 25rpx;
-  color: var(--muted);
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
   line-height: 1.6;
 }
 
@@ -90,18 +90,19 @@
 .metric { flex: 1; text-align: center; }
 
 .metric-num {
-  font-size: 58rpx;
+  font-size: var(--fs-num);
   font-weight: 800;
-  color: var(--green-text);
+  color: var(--text-primary);
   line-height: 1.1;
+  font-variant-numeric: tabular-nums;
 }
 
-.metric-orange { color: var(--orange-deep); }
+.metric-orange { color: var(--accent-deep); }
 
 .metric-label {
   margin-top: 8rpx;
-  font-size: 25rpx;
-  color: var(--muted);
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
 }
 
 .metric-line {
@@ -116,22 +117,22 @@
   align-items: center;
   gap: 20rpx;
   padding: 26rpx 30rpx;
-  background: var(--mint-2);
+  background: var(--surface-3);
 }
 
 .gate-soft-main { flex: 1; min-width: 0; }
 
 .gate-soft-title {
-  font-size: 29rpx;
-  font-weight: 800;
-  color: var(--green-deep);
+  font-size: var(--fs-caption);
+  font-weight: 700;
+  color: var(--text-primary);
 }
 
 .gate-soft-desc {
   margin-top: 8rpx;
-  font-size: 24rpx;
+  font-size: var(--fs-caption);
   line-height: 1.6;
-  color: var(--green-deep);
+  color: var(--text-secondary);
 }
 
 .gate-soft-btn {
@@ -141,7 +142,7 @@
 
 /* 会员徽章：用户卡里的到期时间行（quota.member_until，预留累加取最新值） */
 .member-badge {
-  color: var(--green-deep);
+  color: var(--text-primary);
   font-weight: 600;
 }
 
@@ -150,11 +151,11 @@
   display: flex;
   gap: 12rpx;
   padding: 8rpx 0;
-  font-size: 26rpx;
-  color: var(--ink);
+  font-size: var(--fs-caption);
+  color: var(--text-primary);
 }
 
-.rule-dot { color: var(--orange); font-weight: 800; }
+.rule-dot { color: var(--accent); font-weight: 700; }
 
 /* 训练提醒 */
 .remind-row {
@@ -169,15 +170,15 @@
 .remind-main { flex: 1; }
 
 .remind-title {
-  font-size: 30rpx;
+  font-size: var(--fs-body);
   font-weight: 700;
-  color: var(--green-text);
+  color: var(--text-primary);
 }
 
 .remind-desc {
   margin-top: 8rpx;
-  font-size: 23rpx;
-  color: var(--muted);
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
   line-height: 1.55;
 }
 
@@ -211,42 +212,42 @@ button.set-btn {
 }
 
 .set-press {
-  background: var(--green-soft);
+  background: var(--brand-soft);
 }
 
 .set-icon {
   width: 64rpx;
-  font-size: 38rpx;
+  font-size: var(--fs-body);
   text-align: center;
 }
 
 .set-main { flex: 1; min-width: 0; }
 
 .set-title {
-  font-size: 30rpx;
+  font-size: var(--fs-body);
   font-weight: 700;
-  color: var(--green-text);
+  color: var(--text-primary);
 }
 
 .set-desc {
   margin-top: 6rpx;
-  font-size: 23rpx;
-  color: var(--muted);
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
 }
 
 .set-arrow {
-  font-size: 32rpx;
-  color: var(--green-line);
+  font-size: var(--fs-body);
+  color: var(--brand-line);
 }
 
 .foot {
   margin: 44rpx 0 12rpx;
   text-align: center;
-  font-size: 23rpx;
-  color: var(--muted);
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
 }
 
-.foot-sub { margin-top: 8rpx; font-size: 21rpx; color: var(--muted); }
+.foot-sub { margin-top: 8rpx; font-size: var(--fs-caption); color: var(--text-secondary); }
 
 /* 页脚合规入口（2026-12-11 UI 美化 v4）：隐私说明 / 意见反馈 永久可达。
    降为页脚小字，但触控区仍 ≥88rpx 高（可点区域用 padding 撑开，不靠小字本身点）。 */
@@ -263,8 +264,8 @@ button.set-btn {
   justify-content: center;
   min-height: 88rpx;
   padding: 0 18rpx;
-  font-size: 24rpx;
-  color: var(--muted);
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
   line-height: 1;
 }
 
@@ -280,8 +281,8 @@ button.foot-link::after {
 }
 
 .foot-sep {
-  font-size: 24rpx;
-  color: var(--muted);
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
 }
 
 /* ---------- 激活与兑换弹窗（需求 2：居中精简弹窗） ---------- */
@@ -289,7 +290,7 @@ button.foot-link::after {
   position: fixed;
   inset: 0;
   z-index: 90;
-  background: rgba(20, 32, 26, 0.55);
+  background: var(--scrim);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -301,8 +302,8 @@ button.foot-link::after {
   width: 100%;
   max-height: 76vh;
   overflow-y: auto;
-  background: var(--card);
-  border-radius: 28rpx;
+  background: var(--surface);
+  border-radius: var(--radius-ctl);
   padding: 40rpx 36rpx 32rpx;
   box-sizing: border-box;
 }
@@ -315,15 +316,15 @@ button.foot-link::after {
   height: 56rpx;
   line-height: 52rpx;
   text-align: center;
-  font-size: 40rpx;
-  color: var(--muted);
+  font-size: var(--fs-title);
+  color: var(--text-secondary);
 }
 
 .redeem-title {
   text-align: center;
-  font-size: 34rpx;
+  font-size: var(--fs-body);
   font-weight: 700;
-  color: var(--text);
+  color: var(--text-primary);
   margin-bottom: 28rpx;
 }
 
@@ -336,14 +337,14 @@ button.foot-link::after {
   height: 88rpx;
   padding: 0 26rpx;
   box-sizing: border-box;
-  border: 3rpx solid var(--green);
-  border-radius: 16rpx;
-  background: var(--mint-2);
+  border: 3rpx solid var(--brand);
+  border-radius: var(--radius-ctl);
+  background: var(--surface-3);
 }
 
 .redeem-key {
   flex: 0 0 auto;
-  font-size: 32rpx;
+  font-size: var(--fs-body);
   line-height: 1;
 }
 
@@ -351,12 +352,12 @@ button.foot-link::after {
   flex: 1;
   height: 100%;
   min-height: 0;
-  font-size: 30rpx;
-  color: var(--text);
+  font-size: var(--fs-body);
+  color: var(--text-primary);
 }
 
 .redeem-ph {
-  color: var(--muted);
+  color: var(--text-secondary);
 }
 
 .redeem-cta {
@@ -365,7 +366,7 @@ button.foot-link::after {
 
 .redeem-err {
   margin-top: 14rpx;
-  font-size: 24rpx;
+  font-size: var(--fs-caption);
   color: var(--danger);
   text-align: center;
 }
@@ -387,24 +388,24 @@ button.foot-link::after {
   line-height: 36rpx;
   text-align: center;
   border-radius: 50%;
-  background: var(--green-soft);
-  color: var(--green-deep);
-  font-size: 22rpx;
+  background: var(--brand-soft);
+  color: var(--brand-strong);
+  font-size: var(--fs-caption);
   font-weight: 700;
   margin-right: 14rpx;
 }
 
 .step-text {
   flex: 1;
-  font-size: 25rpx;
-  color: var(--muted-fg, var(--muted));
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
   line-height: 1.5;
 }
 
 .redeem-note {
   margin-top: 20rpx;
-  font-size: 22rpx;
-  color: var(--muted-fg, var(--muted));
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
   line-height: 1.5;
   text-align: center;
 }
@@ -426,8 +427,8 @@ button.foot-link::after {
   min-width: 0;
   box-sizing: border-box;
   padding: 20rpx 12rpx 18rpx;
-  border-radius: 20rpx;
-  background: var(--mint-2);
+  border-radius: var(--radius-ctl);
+  background: var(--surface-3);
   border: 2rpx solid transparent;
   text-align: center;
   position: relative;
@@ -435,8 +436,8 @@ button.foot-link::after {
 }
 
 .theme-opt-on {
-  border-color: var(--green-text);
-  background: var(--green-soft);
+  border-color: var(--brand-strong);
+  background: var(--brand-soft);
 }
 
 .theme-sw {
@@ -454,22 +455,22 @@ button.foot-link::after {
 
 .theme-name {
   margin-top: 12rpx;
-  font-size: 26rpx;
+  font-size: var(--fs-caption);
   font-weight: 700;
-  color: var(--ink);
+  color: var(--text-primary);
 }
 
 .theme-desc {
   margin-top: 4rpx;
-  font-size: 20rpx;
-  color: var(--muted);
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
 }
 
 .theme-check {
   position: absolute;
   top: 8rpx;
   right: 12rpx;
-  font-size: 22rpx;
-  font-weight: 800;
-  color: var(--green-text);
+  font-size: var(--fs-caption);
+  font-weight: 700;
+  color: var(--brand-strong);
 }

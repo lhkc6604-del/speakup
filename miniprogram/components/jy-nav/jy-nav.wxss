@@ -10,9 +10,9 @@
 }
 
 .jy-nav-title {
-  font-size: 34rpx;
+  font-size: var(--fs-body);
   font-weight: 700;
-  color: var(--text);
+  color: var(--text-primary);
   letter-spacing: 1rpx;
   max-width: 60vw;
   overflow: hidden;
