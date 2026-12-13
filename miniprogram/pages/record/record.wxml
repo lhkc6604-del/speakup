@@ -35,12 +35,22 @@
   <!-- 16 格点状进度 + 录音波形（帧心跳驱动：有数据流才动，停录即静止） -->
   <view class="rec-visual">
     <view class="wave" wx:if="{{recording}}">
-      <view class="wave-i {{index === wavePos ? 'wave-on' : ''}}" wx:for="{{dots}}" wx:key="*this"></view>
+      <!-- T3.2：pcm 帧 RMS 实响度驱动条高（waveBars），wave-on 保留位置游走；waveBars[index]
+           无值时回落 40rpx 底高（首帧前/无帧环境） -->
+      <view
+        class="wave-i {{index === wavePos ? 'wave-on' : ''}}"
+        style="height: {{waveBars[index] || 40}}rpx"
+        wx:for="{{dots}}"
+        wx:key="*this"
+      ></view>
     </view>
     <view class="dots" wx:else>
       <view class="dot {{index < filled ? 'dot-on' : ''}}" wx:for="{{dots}}" wx:key="*this"></view>
     </view>
   </view>
+
+  <!-- T3.2 持续静音提示：连续 3s 未检测到说话声出现，检测到声音即消失（不阻断录音） -->
+  <view class="silent-hint" wx:if="{{recording && silentHint}}">🎙️ 没有听到声音，请靠近麦克风说话</view>
 
   <view class="rec-timer">
     <text class="timer-cur">{{elapsedText}}</text>
@@ -83,10 +93,10 @@
   <view class="exit-mask" wx:if="{{exitAsk}}">
     <view class="exit-card">
       <view class="exit-title">退出录音？</view>
-      <view class="exit-text">退出将丢失本次录音</view>
+      <view class="exit-text">继续录音不会打断进度；放弃录音会清除本次录音。系统返回或切后台时会自动暂存，下次进入可恢复。</view>
       <view class="exit-btns">
         <button class="btn exit-keep" bindtap="onExitContinue">继续录音</button>
-        <button class="btn exit-leave" bindtap="onExitConfirm">退出录音</button>
+        <button class="btn exit-leave" bindtap="onExitConfirm">放弃录音</button>
       </view>
     </view>
   </view>

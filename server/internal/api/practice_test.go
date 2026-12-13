@@ -3,6 +3,7 @@ package api
 import (
 	"bytes"
 	"database/sql"
+	"encoding/binary"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -345,6 +346,29 @@ func mp3Segment(frames int) []byte {
 	return out
 }
 
+// wavSegment builds a standard 44-byte-header PCM wav (16kHz/16bit/mono) with
+// the given duration in seconds — the exact format the client (T3.2) uploads.
+func wavSegment(seconds float64) []byte {
+	const byteRate = 32000 // 16000Hz * 16bit * mono
+	samples := int(seconds * 16000)
+	dataSize := samples * 2
+	buf := make([]byte, 44+dataSize)
+	copy(buf[0:4], "RIFF")
+	binary.LittleEndian.PutUint32(buf[4:8], uint32(36+dataSize))
+	copy(buf[8:12], "WAVE")
+	copy(buf[12:16], "fmt ")
+	binary.LittleEndian.PutUint32(buf[16:20], 16)
+	binary.LittleEndian.PutUint16(buf[20:22], 1)
+	binary.LittleEndian.PutUint16(buf[22:24], 1)
+	binary.LittleEndian.PutUint32(buf[24:28], 16000)
+	binary.LittleEndian.PutUint32(buf[28:32], byteRate)
+	binary.LittleEndian.PutUint16(buf[32:34], 2)
+	binary.LittleEndian.PutUint16(buf[34:36], 16)
+	copy(buf[36:40], "data")
+	binary.LittleEndian.PutUint32(buf[40:44], uint32(dataSize))
+	return buf
+}
+
 func finishRequest(t *testing.T, url, token string, fields map[string]string, segments [][]byte) (int, map[string]any) {
 	t.Helper()
 	var buf bytes.Buffer
@@ -383,6 +407,49 @@ func finishRequest(t *testing.T, url, token string, fields map[string]string, se
 		_ = json.Unmarshal(data, &out)
 	}
 	return resp.StatusCode, out
+}
+
+// 需求 13/T3.2（2026-12-13）：wav 段必须被正确解析时长并按 audio/wav 回放，
+// 否则会被 mp3.Estimate48kbps 按 48kbps 估算成 ~5.3 倍时长而 too_long 误拒。
+// 注意：文件名仍传 .mp3（服务端必须按容器魔数判定，不信任客户端文件名）。
+func TestFinishWavSegment(t *testing.T) {
+	e := newTestEnv(t)
+	rd := e.createRound(t)
+	roundID := int64(rd["id"].(float64))
+	finishURL := fmt.Sprintf("%s/v1/practice/rounds/%d/finish", e.srv.URL, roundID)
+	transcript := "微波炉热剩饭的时候盖上盖子，米饭才不会变得干硬，口感跟刚蒸出来差不多。"
+
+	// wav 时长实测 12s（16kHz/16bit/mono）：非估算路径，duration_mismatch 口径一致
+	status, body := finishRequest(t, finishURL, e.token,
+		map[string]string{"transcript": transcript, "client_duration_sec": "120"},
+		[][]byte{wavSegment(12)})
+	if status != http.StatusUnprocessableEntity || errorCode(body) != "duration_mismatch" {
+		t.Fatalf("wav mismatch status=%d body=%v", status, body)
+	}
+
+	status, body = finishRequest(t, finishURL, e.token,
+		map[string]string{"transcript": transcript, "client_duration_sec": "12"},
+		[][]byte{wavSegment(12)})
+	if status != http.StatusOK || errorCode(body) != "" {
+		t.Fatalf("wav finish status=%d body=%v", status, body)
+	}
+	got := roundField(t, body)
+	if got["duration_sec"].(float64) != 12 {
+		t.Fatalf("duration_sec = %v, want 12 (parsed from wav header)", got["duration_sec"])
+	}
+
+	// 落盘为 .wav，回放 Content-Type 为 audio/wav
+	req, _ := http.NewRequest(http.MethodGet, fmt.Sprintf("%s/v1/practice/rounds/%d/audio/1", e.srv.URL, roundID), nil)
+	req.Header.Set("Authorization", "Bearer "+e.token)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("get wav audio: %v", err)
+	}
+	io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if ct := resp.Header.Get("Content-Type"); !strings.HasPrefix(ct, "audio/wav") {
+		t.Fatalf("wav audio content-type = %q", ct)
+	}
 }
 
 func TestFinishValidationAndMultiSegment(t *testing.T) {

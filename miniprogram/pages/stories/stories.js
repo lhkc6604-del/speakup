@@ -15,7 +15,8 @@ const theme = require('../../utils/theme')
 
 /**
  * 「已练」集合：完成打卡成功的 story id（PRD §2.4：已练 = 完成打卡，不是 reviewed）。
- * 批2：由 GET /v1/growth/checkins?module=story 的 ref_ids 支撑（load 时拉 + onShow 刷新），
+ * 批2：由 GET /v1/growth/practiced?module=story 的 ref_ids 支撑（load 时拉 + onShow 刷新；
+ * 需求 15/T3.3 · 2026-12-13：已练=reviewed 不要求打卡，打卡口径继续供日历），
  * 集合空时未练/已练筛选退化为不过滤（等同全部），与场景库 scenes 同口径。
  */
 const practicedSet = new Set()
@@ -111,7 +112,7 @@ Page({
   refreshDone() {
     const that = this
     api
-      .growthCheckins('story', { fresh: true })
+      .growthPracticed('story', { fresh: true })
       .then((res) => that.applyDone((res && res.ref_ids) || []))
       .catch(() => {})
   },
@@ -131,7 +132,7 @@ Page({
 
   load() {
     const that = this
-    // 新实例/重试：先清掉上一份已练集合，等 checkins 回来再填（未回来前 status 过滤不过滤）
+    // 新实例/重试：先清掉上一份已练集合，等 practiced 回来再填（未回来前 status 过滤不过滤）
     practicedSet.clear()
     this._doneLoaded = false
     this.setData({ loading: true, failed: false })
@@ -142,7 +143,7 @@ Page({
       .then(() =>
         Promise.all([
           api.stories().catch(() => null),
-          api.growthCheckins('story').catch(() => null),
+          api.growthPracticed('story').catch(() => null),
           api.categories('story').catch(() => null)
         ])
       )

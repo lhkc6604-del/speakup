@@ -369,10 +369,13 @@ function finishRound(roundId, payload) {
       buffer = null
     }
     if (!buffer) continue
+    // T3.2（2026-12-13）：客户端段是 44B 头 wav（pcm 裸流）；按扩展名给 MIME，
+    // 兜底 mp3（老草稿/落盘失败回退 temp 裸流时服务端会明确 422，不会误报时长）
+    const isWav = /\.wav$/i.test(path)
     files.push({
       name: 'audio',
-      filename: 'segment_' + (i + 1) + '.mp3',
-      type: 'audio/mpeg',
+      filename: 'segment_' + (i + 1) + (isWav ? '.wav' : '.mp3'),
+      type: isWav ? 'audio/wav' : 'audio/mpeg',
       data: new Uint8Array(buffer)
     })
   }
@@ -651,9 +654,14 @@ const api = {
   growthHistory(module, opt) {
     return cachedGet('/v1/growth/history', module ? { module: module } : null, TTL_USER, opt)
   },
-  // 「已练」= 完成打卡（2026-12-07 龙哥拍板）：返回打卡过的题目 ref_id 集合
+  // 「已练」= 完成打卡（2026-12-07 龙哥拍板）：返回打卡过的题目 ref_id 集合（日历用）
   growthCheckins(module, opt) {
     return cachedGet('/v1/growth/checkins', module ? { module: module } : null, TTL_USER, opt)
+  },
+  // 「已练」= 完成点评（需求 15/T3.3 · 2026-12-13）：reviewed 即算，不要求打卡；
+  // 题库列表的已练筛选/标记从本接口取数（checkins 继续供日历/成长统计）
+  growthPracticed(module, opt) {
+    return cachedGet('/v1/growth/practiced', module ? { module: module } : null, TTL_USER, opt)
   },
   // 小类目（PRD v2 §3 批3）：服务端已滤空类目；module ∈ topic/story/scene；
   // 批4 场景库两级化：parent 传大类 ID 拉二级小类目

@@ -24,6 +24,7 @@ import (
 	"github.com/speakup/server/internal/review"
 	"github.com/speakup/server/internal/settings"
 	"github.com/speakup/server/internal/store"
+	"github.com/speakup/server/internal/wav"
 )
 
 const (
@@ -707,7 +708,12 @@ func (s *Server) handleRoundFinish(w http.ResponseWriter, r *http.Request, u *st
 			httpx.Error(w, http.StatusUnprocessableEntity, "audio_required", "音频文件为空")
 			return
 		}
+		// 需求 13/T3.2（2026-12-13）：客户端分段录音 mp3→pcm+44B WAV 头，时长解析按容器识别：
+		// mp3 → wav → 48kbps 估算兕底（老客户端）。wav 若不认会被估算成 ~5.3 倍时长而 too_long 误拒。
 		sec, perr := mp3.Seconds(buf)
+		if perr != nil {
+			sec, perr = wav.Seconds(buf)
+		}
 		if perr != nil {
 			sec = mp3.Estimate48kbps(int64(len(buf)))
 			if sec > maxEstimatedSeconds {
@@ -780,7 +786,12 @@ func (s *Server) handleRoundFinish(w http.ResponseWriter, r *http.Request, u *st
 	s.removeAudio(rd.AudioFiles)
 	names := make([]string, 0, len(bufs))
 	for i, buf := range bufs {
-		name := fmt.Sprintf("%d-%02d.mp3", rd.ID, i+1)
+		// 需求 13/T3.2：按容器魔数落盘命名，回听端靠扩展名/MIME 正确选解码器
+		ext := ".mp3"
+		if wav.IsWav(buf) {
+			ext = ".wav"
+		}
+		name := fmt.Sprintf("%d-%02d%s", rd.ID, i+1, ext)
 		if err := os.WriteFile(filepath.Join(s.audioDir, name), buf, 0o600); err != nil {
 			s.writeErr(w, err)
 			return
@@ -1043,7 +1054,12 @@ func (s *Server) handleRoundAudio(w http.ResponseWriter, r *http.Request, u *sto
 		s.writeErr(w, err)
 		return
 	}
-	w.Header().Set("Content-Type", "audio/mpeg")
+	// 需求 13/T3.2：按落盘扩展名给 MIME，wav 段不再误标 audio/mpeg
+	ctype := "audio/mpeg"
+	if strings.HasSuffix(strings.ToLower(name), ".wav") {
+		ctype = "audio/wav"
+	}
+	w.Header().Set("Content-Type", ctype)
 	w.Header().Set("Cache-Control", "private, max-age=3600")
 	http.ServeContent(w, r, name, st.ModTime(), f)
 }

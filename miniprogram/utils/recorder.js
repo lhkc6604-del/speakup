@@ -9,9 +9,11 @@
  * 对外接口与返回结构不变：{ segments, text, durationSec, durationMs, hasAudio }，text 恒为 ''。
  *
  * 不可改的红线（沿用原设计）：
- * 1. 单段 60s 上限：start({ duration: 60000, format: 'mp3' })；onStop 里立刻
- *    fs.saveFile 持久化（temp 会被系统清），随后自动 start 下一段 → 分段循环，
- *    最多 3 段（3 分钟）。
+ * 1. 单段 60s 上限：start({ duration: 60000, format: 'pcm' })；onStop 里立刻把裸 PCM
+ *    加 44B WAV 头写到 USER_DATA_PATH（temp 会被系统清），随后自动 start 下一段 →
+ *    分段循环，最多 3 段（3 分钟）。需求 13/T3.2（2026-12-13）：mp3→pcm 切换是为了
+ *    onFrameRecorded 拿到真实 Int16 PCM 帧算响度（mp3 帧是压缩字节拿不到响度）；
+ *    每段独立加 WAV 头，服务端 wav.Seconds 按头解析时长（practice.go 双容器识别）。
  * 2. onStop 用 segStopped 布尔位防 iOS 双触发写成两段。
  * 3. onError 不能只 toast：保住已录的段，允许续段，连续两次报错才收尾。
  * 4. 全系统只此一个 recorder：RecorderManager 是全局单例（wx.getRecorderManager()
@@ -29,8 +31,75 @@ const SEGMENT_MS = 60000 // 单段上限（RecorderManager duration 最大 60000
 const MAX_SEGMENTS = 3 // 60s * 3 = 3 分钟
 const MAX_TOTAL_MS = 180000
 const SEGMENT_GAP_MS = 260 // 续段之间留一点喘息，避免 start 太急
-const PERSIST_WAIT_MS = 2000 // 落盘兜底：saveFile 迟迟不回调也要把结果交出去
+const PERSIST_WAIT_MS = 2000 // 落盘兜底：readFile/writeFile 迟迟不回调也要把结果交出去
 const CANCEL_WAIT_MS = 1500 // cancel 后等原生 onStop 的上限（与 stop() 兜底同量级）
+
+/* ── 需求 13/T3.2：真实音量与有效性（pcm 帧响度）── */
+// 说话判定门限（Int16 RMS）：≈ -36dBFS，轻噪/空调底噪在 100 以下，正常说话 1000+。
+// 不做自适应底噪校准：分段场景 60s 内底噪漂移有限，固定门限+滞回（持续静音才提示）更稳。
+const SPEECH_RMS = 500
+// 波形满格基准（RMS 4000 ≈ 较响说话 → level 1）
+const LEVEL_FULL_SCALE = 4000
+// RMS 步进采样：帧最长 60s×32B/ms≈1.9M 样本，全量平方和会卡低端机，1/4 步进精度足够
+const RMS_STEP = 4
+// 持续静音提示阈值：连续 3s 没检测到说话声才提示（防正常停顿闪提示）
+const SILENT_HINT_MS = 3000
+
+// 44B 标准 PCM WAV 头（16kHz/16bit/mono）：头里 data size 按实际字节数写
+function wavHeader(dataSize) {
+  const buf = new ArrayBuffer(44)
+  const v = new DataView(buf)
+  const wstr = (off, str) => { for (let i = 0; i < str.length; i++) v.setUint8(off + i, str.charCodeAt(i)) }
+  wstr(0, 'RIFF'); v.setUint32(4, 36 + dataSize, true); wstr(8, 'WAVE')
+  wstr(12, 'fmt '); v.setUint32(16, 16, true)
+  v.setUint16(20, 1, true)          // audioFormat = PCM
+  v.setUint16(22, 1, true)          // mono
+  v.setUint32(24, 16000, true)      // sampleRate
+  v.setUint32(28, 32000, true)      // byteRate = 16000 * 2
+  v.setUint16(32, 2, true)          // blockAlign
+  v.setUint16(34, 16, true)         // bits
+  wstr(36, 'data'); v.setUint32(40, dataSize, true)
+  return new Uint8Array(buf)
+}
+
+function concatBytes(head, body) {
+  const out = new Uint8Array(head.length + body.byteLength)
+  out.set(head, 0)
+  out.set(new Uint8Array(body), head.length)
+  return out
+}
+
+/** 裸 PCM temp → 带 44B WAV 头的持久 wav（USER_DATA_PATH 文件常驻，删除走 removeFiles 的 unlink 分支）。
+ *  落盘失败 resolve ''：调用方保留 temp 路径兜底（服务端解析失败会 422，用户可重试，不吞盘） */
+function persistPcmAsWav(tempFilePath) {
+  return new Promise((resolve) => {
+    let fs
+    try {
+      fs = wx.getFileSystemManager()
+    } catch (e) {
+      resolve('')
+      return
+    }
+    fs.readFile({
+      filePath: tempFilePath,
+      success: (r) => {
+        try {
+          const out = concatBytes(wavHeader(r.data.byteLength), r.data)
+          const dst = wx.env.USER_DATA_PATH + '/rec_' + Date.now() + '_' + Math.floor(Math.random() * 1000) + '.wav'
+          fs.writeFile({
+            filePath: dst,
+            data: out.buffer,
+            success: () => resolve(dst),
+            fail: () => resolve('')
+          })
+        } catch (e) {
+          resolve('')
+        }
+      },
+      fail: () => resolve('')
+    })
+  })
+}
 
 let handlers = { onUpdate: null, onError: null, onEnd: null, onFrame: null }
 let st = freshState()
@@ -54,7 +123,12 @@ function freshState() {
     shownMs: 0, // 已回显过的最大时长（计时只增不减）
     ticker: null,
     consecutiveErrors: 0,
-    pendingPersist: [] // 未完成的 saveFile
+    pendingPersist: [], // 未完成的落盘任务
+    // 响度统计（T3.2）：everLoud=整场至少一帧超过说话门限；frameCount=0 表示平台没给帧
+    // （假录音器/不支持 onFrameRecorded 的环境）→ hasVoice=null 放行，不拦截提交
+    everLoud: false,
+    frameCount: 0,
+    silentSince: 0
   }
 }
 
@@ -95,18 +169,50 @@ function getManager() {
 
 /* ---------------- 帧心跳（录音波形的真实数据源） ---------------- */
 
-// onFrameRecorded 在 mp3 下按帧到达（约 26ms/帧）：透传给页面做「有数据流才动」的波形。
-// 帧本身是压缩字节，拿不到响度（真音量条见 ARCHITECTURE.md 记档）；节流 ~120ms
-// 是因为 200ms 的计时 ticker 之外没必要按帧频 setData。
+// pcm 下 onFrameRecorded 按 Int16 PCM 帧到达（res.frameBuffer）：实算 RMS 响度，
+// 波形高度/静音提示/全程静音判定共用一份数据。节流 ~120ms 是因为 200ms 的计时
+// ticker 之外没必要按帧频 setData。
 const FRAME_TICK_MS = 120
 let lastFrameAt = 0
 
-function onFrame() {
+function onFrame(res) {
   if (!st.recording || st.ended) return
   const now = Date.now()
+  // 每帧都算响度（不受节流限制：静音判定不能漏帧）
+  const frameBuf = res && res.frameBuffer
+  let level = -1 // -1 = 本帧没有 PCM 数据（旧回调形态/fake manager）
+  if (frameBuf && frameBuf.byteLength) {
+    st.frameCount += 1
+    try {
+      const arr = new Int16Array(frameBuf)
+      let sum = 0
+      let n = 0
+      for (let i = 0; i < arr.length; i += RMS_STEP) {
+        sum += arr[i] * arr[i]
+        n++
+      }
+      const rms = n ? Math.sqrt(sum / n) : 0
+      if (rms >= SPEECH_RMS) {
+        st.everLoud = true
+        st.silentSince = 0
+      } else if (!st.silentSince) {
+        st.silentSince = now
+      }
+      if (level < 0 || rms / LEVEL_FULL_SCALE > level) level = Math.min(1, rms / LEVEL_FULL_SCALE)
+    } catch (e) {
+      /* frameBuffer 形态异常：按无响度帧处理 */
+    }
+  }
   if (now - lastFrameAt < FRAME_TICK_MS) return
   lastFrameAt = now
-  if (handlers.onFrame) handlers.onFrame()
+  if (handlers.onFrame) {
+    handlers.onFrame({
+      level: level,
+      everLoud: st.everLoud,
+      // 持续静音：从未检测到说话声且已静默 ≥3s（正常说 half 句的停顿不会触发）
+      silent: st.frameCount > 0 && !st.everLoud && !!st.silentSince && now - st.silentSince >= SILENT_HINT_MS
+    })
+  }
 }
 
 /* ---------------- 时长/结果 ---------------- */
@@ -127,7 +233,9 @@ function buildResult() {
     text: parts.join('').trim(),
     durationSec: Math.round(elapsedMs() / 1000),
     durationMs: elapsedMs(),
-    hasAudio: st.segments.some((s) => !!s.tempFilePath)
+    hasAudio: st.segments.some((s) => !!s.tempFilePath),
+    // 有效性（T3.2）：true=检测到说话声 / false=全程静音（可拦截）/ null=平台没给帧，放行
+    hasVoice: st.frameCount > 0 ? st.everLoud : null
   }
 }
 
@@ -173,7 +281,7 @@ function beginSegment() {
     // duration 到点自动 onStop（上限 60s），我们接着开下一段
     getManager().start({
       duration: SEGMENT_MS,
-      format: 'mp3',
+      format: 'pcm', // T3.2：裸 PCM（16kHz/16bit/mono），帧拿得到响度；停段后加 WAV 头持久化
       sampleRate: 16000,
       numberOfChannels: 1,
       encodeBitRate: 48000
@@ -239,9 +347,10 @@ function onStop(res) {
     durationSec: Math.round(durMs / 1000)
   }
   st.segments.push(seg)
-  // ⚠️ 立刻持久化：temp 文件会被系统清理，保存失败则退回 temp 路径（当次仍可上传）
+  // ⚠️ 立刻持久化：temp 文件会被系统清理。T3.2：读裸 PCM 加 44B WAV 头写到
+  // USER_DATA_PATH；失败退回原 temp 路径（当次仍可上传，服务端解析失败会明确 422）
   st.pendingPersist.push(
-    persistFile(tempFilePath).then((saved) => {
+    persistPcmAsWav(tempFilePath).then((saved) => {
       if (saved) seg.tempFilePath = saved
     })
   )
@@ -323,7 +432,7 @@ function finish(reason) {
     if (resolve) resolve(result)
   }
 
-  // 等 saveFile 落盘再交结果：saveFile 是把临时文件「搬走」，试听页若先拿到 temp 路径会放不出也传不上
+  // 等落盘再交结果：wav 已写到 USER_DATA_PATH（持久），试听页若先拿到 temp 路径会放不出也传不上
   const waits = s.pendingPersist
   if (!waits.length) {
     done()
@@ -333,18 +442,26 @@ function finish(reason) {
   setTimeout(done, PERSIST_WAIT_MS)
 }
 
-function persistFile(tempFilePath) {
-  return new Promise((resolve) => {
-    try {
-      wx.getFileSystemManager().saveFile({
-        tempFilePath: tempFilePath,
-        success: (res) => resolve(res.savedFilePath || tempFilePath),
-        fail: () => resolve(tempFilePath)
-      })
-    } catch (e) {
-      resolve(tempFilePath)
+/** T3.1：只读快照（不消费、不动 st）——onUnload 暂存恢复用。
+ *  录音中（cancel 前）按 st 现值；已收尾按 lastResult（含 hasVoice）。
+ *  返回 { segments:[{tempFilePath}], durationMs, durationSec, hasVoice }，无段时 segments=[] */
+function snapshotDraft() {
+  if (st.ended && lastResult) {
+    return {
+      segments: (lastResult.segments || []).slice(),
+      durationMs: lastResult.durationMs || 0,
+      durationSec: lastResult.durationSec || 0,
+      hasVoice: lastResult.hasVoice === undefined ? null : lastResult.hasVoice
     }
-  })
+  }
+  const segs = st.segments.filter((s) => !!s.tempFilePath)
+  const ms = elapsedMs()
+  return {
+    segments: segs.slice(),
+    durationMs: ms,
+    durationSec: Math.round(ms / 1000),
+    hasVoice: st.frameCount > 0 ? st.everLoud : null
+  }
 }
 
 /** 当前（或刚结束）会话已拿到的分段文件：onUnload 清残留用。草稿建立前只有这里能拿到 */
@@ -354,7 +471,7 @@ function lastSegments() {
 
 /** 删除本地录音文件（上传成功 / 放弃草稿后调用）；失败静默，留给「清理本地缓存」兜底。
  *  ⚠️ FileSystemManager 没有 remove 方法（旧代码 fs.remove 永远抛错被吞，文件从未删掉过）：
- *  saveFile 落盘的文件用 removeSavedFile 删，其余（temp 残留）用 unlink 删。 */
+ *  saveFile 落盘的文件用 removeSavedFile 删，其余（temp 残留/USER_DATA_PATH 的 wav）用 unlink 删。 */
 function removeFiles(paths) {
   const list = (Array.isArray(paths) ? paths : [paths]).filter((p) => !!p)
   if (!list.length) return
@@ -506,6 +623,7 @@ module.exports = {
   getElapsedMs: elapsedMs,
   removeFiles: removeFiles,
   lastSegments: lastSegments,
+  snapshotDraft: snapshotDraft,
   checkPermission: checkPermission,
   MAX_SEGMENTS: MAX_SEGMENTS,
   MAX_TOTAL_MS: MAX_TOTAL_MS,

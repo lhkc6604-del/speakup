@@ -46,7 +46,9 @@ web/demo · web/admin       go:embed 静态资源（必须在 server/ 内部，e
   - `finish()` 等 `saveFile` 落盘（最多 2s）再交结果，避免提交方拿到一个已被搬走的 temp 路径。
   - 最短可提交时长 30s：`config.MIN_DURATION_SEC` 必须与服务端 `minDurationSec`（`server/internal/api/practice.go`）一致。
   - 转写不在端上做：`finish` 允许空 `transcript`，review 时服务端 ASR 自动转写（`internal/asr`）。
-  - **真音量条不可行记档（2026-12-08）**：`RecorderManager.onFrameRecorded` 只在 `format: mp3|pcm` 时出帧，mp3 给的是压缩帧（无响度信息），要真 RMS 只能换 pcm——但换 pcm 会让上传变成 WAV（16k×16bit≈256kbps），服务端 `mp3.Seconds` 解析失败退 `Estimate48kbps` 兜底会把时长低估约 5 倍（30 秒判成 6 秒 → `too_short` 拒收），牵动计费口径。结论：录音格式保持 mp3 不动，录音波形用「帧到达驱动」的诚实动画（有数据流才动，不是无限循环的假波形）；要真音量条须服务端 mp3 包先支持 WAV 时长解析，两端一起动。
+  - **真音量条不可行记档（2026-12-08）→ 已兑现（需求 13/T3.2 · 2026-12-13）**：录音切 `format: 'pcm'`（16kHz/16bit/mono），`onFrameRecorded` 拿 Int16 帧实算 RMS（门限 500/满格 4000）驱动波形高度与「持续 3s 无说话声」提示；每段 onStop 读裸 PCM 加 44B WAV 头写 USER_DATA_PATH（3×60s≈5.6MB，配额内）。服务端配套：新增 `internal/wav` 包（Parse/Seconds，PCM format=1、容忍截断），`practice.go` 时长解析链 mp3→wav→Estimate48kbps 兜底、落盘名按魔数 `.mp3/.wav`、回听 Content-Type 按扩展名——256kbps wav 不再被 48kbps 估算成 ~5.3 倍时长误拒。全程静音（`hasVoice=false`，帧统计明确无说话声）提交前客户端拦截：不进点评/不扣次/不计已练；`hasVoice=null`（平台没给帧）放行。
+  - **中断恢复语义反转（需求 12/T3.1 · 2026-12-13）**：onUnload 原语义（removeFiles+clearDraft+abandon）改为——未提交离开（系统返回手势/杀页）一律**暂存**段文件+题目快照+入口+轮次 id+实际时长到 storage（`jy_resume_draft_v1`，24h TTL）；主动放弃（返回弹窗「放弃录音」）才清文件。重进同题弹「上次练习尚未完成」（恢复录音/放弃录音），恢复前逐段 fs.stat 校验存活、按 WAV 头 32000B/s 精确重算时长，恢复态=「可以提交」（不显示成录音中）；轮次复用原 id（失效走自愈链）。提交失败兜底改 modal「重新提交/稍后再试」，重新提交复用原音频与轮次（自愈链先 GET 核对已有结果防重复扣费）。
+  - **已练口径切换（需求 15/T3.3 · 2026-12-13）**：新增 `GET /v1/growth/practiced?module=`（`status='reviewed' AND ref_id>0`，不含 committed 条件——练了没打卡也算已练）；题库 scenes/stories 的 done 集合从 checkins 切到 practiced；checkins 保留供日历/成长统计。
   - **自动开录（2026-12-07 拍板）**：录音页就绪后约 1.5 秒自动 `start`；前置失败（权限/隐私拒绝）则停在手动态，用户点麦克风重试。prep 页进入时即预请求麦克风权限，让自动开录一次到位。
 - **回听**：`InnerAudioContext` 连播本地分段文件（`utils/audio.js`，`obeyMuteSwitch: false`）。独立试听页已于 2026-12-07 拍板退役；回听并入**报告页**（本地分段直连，无网络播放）。
 - **练习流程与轮次纪律**（record → report-load → report；试听页 listen 已退役，提交动作移入录音页）：

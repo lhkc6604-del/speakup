@@ -2,7 +2,8 @@
  * pages/scenes · 场景题库（批1 UI 改造，2026-12-08 PRD v2）
  * 数据：GET /v1/scenes → [{id,title,description,opener,tips[],category,category_id,sub_category}]
  *       （PR#2 后：category=板块名，category_id=scene_job 小类目 id，sub_category=小类目名）
- *       GET /v1/growth/checkins?module=scene → ref_ids（已练判定 = 完成打卡，2026-12-07 拍板；
+ *       GET /v1/growth/practiced?module=scene → ref_ids（已练判定 = 完成点评，需求 15/T3.3 ·
+ *       2026-12-13：reviewed 即算不要求打卡；打卡口径继续供日历，见 growthCheckins）；
  *       reviewd 未打卡不算，见 growth/history 并存口径）
  * 版式（批1）：去掉重复计数行（总题数 / 已练 n），筛选条改三档「全部/未练/已练」单行盟片，
  * 搜索框输入即过滤可清空，题卡左对齐、无序号方块，跨大类时附小类目盟片。
@@ -19,7 +20,8 @@ const theme = require('../../utils/theme')
 /**
  * 「已练」集合（完成打卡口径）。
  * TODO(批2): 已练状态将由「完成打卡成功」的 committed 轮次接口下发；
- * 批1 先由 /v1/growth/checkins?module=scene 的 ref_ids 支撑（load / onShow 刷新）。
+ * 批1 由 /v1/growth/practiced?module=scene 的 ref_ids 支撑（load / onShow 刷新；2026-12-13
+ * 前走 checkins 打卡口径，T3.3 起 reviewed 即算已练）。
  * 未拿到数据时（_doneLoaded=false）「未练 / 已练」退化为不过滤，避免把空集合当成「一题没练」。
  */
 const practicedSet = new Set()
@@ -82,7 +84,7 @@ Page({
   refreshDone() {
     const that = this
     api
-      .growthCheckins('scene', { fresh: true })
+      .growthPracticed('scene', { fresh: true })
       .then((res) => that.applyDone((res && res.ref_ids) || []))
       .catch(() => {})
   },
@@ -99,7 +101,7 @@ Page({
 
   load() {
     const that = this
-    // 新实例/重试：先清掉上一份已练集合，等 checkins 回来再填（未回来前 status 过滤不过滤）
+    // 新实例/重试：先清掉上一份已练集合，等 practiced 回来再填（未回来前 status 过滤不过滤）
     practicedSet.clear()
     this._doneLoaded = false
     this.setData({ loading: true, failed: false })
@@ -110,7 +112,7 @@ Page({
       .then(() =>
         Promise.all([
           api.scenes().catch(() => null),
-          api.growthCheckins('scene').catch(() => null),
+          api.growthPracticed('scene').catch(() => null),
           api.categories('scene').catch(() => null)
         ])
       )

@@ -65,7 +65,8 @@
   - `checkin_days`：累计打卡天数（`COUNT(DISTINCT date)`，2026-12-07 新增）；`streak` 是连续天数，两者语义不同，「我的」页累计打卡必须用 `checkin_days`
   - `in_plan` 由 plan_start_date+21 推算；渲染口径（PRD §5）：`checked`=绿实心 > `in_plan`=空心 > `future`=暗色
 - `GET /v1/growth/history?module=topic|story|scene` → `{history:[{id, module, ref_id, title, date, total, created_at}]}`（仅 reviewed，最新在前，最多 200 条；**「已练」标记口径自 2026-12-07 拍板改为「完成打卡」**——客户端改用 `GET /v1/growth/summary` 的 calendar 或新增 `done_ref_ids` 取已打卡集合，见下条）
-- `GET /v1/growth/checkins?module=topic|story|scene`（2026-12-07 新增）→ `{ref_ids:[...]}`：该模块**已打卡**的 ref_id 集合（供题库「已练」筛选/标记；与 history 的 reviewed 口径并存，题库页用本接口）
+- `GET /v1/growth/practiced?module=topic|story|scene`（需求 15/T3.3 · 2026-12-13 新增）→ `{ref_ids:[...]}`：该模块**已练**（`status='reviewed'` 且 `ref_id>0`，**不要求打卡**）的题目 ref_id 集合——题库页「已练」筛选/标记用本接口；打卡不再作为已练前提
+- `GET /v1/growth/checkins?module=topic|story|scene`（2026-12-07 新增）→ `{ref_ids:[...]}`：该模块**已打卡**的 ref_id 集合（T3.3 起题库已练改用 practiced，本接口继续供日历/成长统计）
 - `POST /v1/growth/plan/start` → `{plan_start_date}`（幂等；开始后没有中止接口，客户端先弹确认）
 - `GET /v1/growth/poster` → `{streak, total_rounds, total_minutes, badges[], encouragement}`
 - `GET /v1/growth/encouragement/next` → `{text}`

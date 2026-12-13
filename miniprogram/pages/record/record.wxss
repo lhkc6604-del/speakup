@@ -126,10 +126,21 @@
    底条不再是「另一半音量」，而是未激活的轨道，视觉上才读得出「正在走」。 */
 .wave-i {
   width: 14rpx;
-  height: 78rpx;
+  min-height: 16rpx;
   border-radius: var(--radius-ctl);
   background: var(--brand-soft);
   transition: background var(--dur-fast) ease-out, transform var(--dur-fast) ease-out;
+}
+
+/* T3.2 持续静音提示（需求 13）：品牌浅底胶囊，不抢主 CTA */
+.silent-hint {
+  margin: 12rpx 32rpx 0;
+  padding: 14rpx 24rpx;
+  border-radius: var(--radius-pill);
+  background: var(--brand-soft);
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+  text-align: center;
 }
 
 .wave-on {

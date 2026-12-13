@@ -221,6 +221,43 @@ func (s *Server) handleGrowthSummary(w http.ResponseWriter, r *http.Request, u *
 	})
 }
 
+// handlePracticed returns the set of ref_ids the user has PRACTICED (reviewed
+// rounds) in a module — 需求 15/T3.3（2026-12-13）：「已练」口径改为完成点评
+// （status='reviewed' AND ref_id>0），不要求打卡。打卡（checkins）继续供日历/成长
+// 统计使用；题库列表的已练筛选/标记从本接口取数（前端 scenes/stories 已切换）。
+//   - module 缺省 / all → 不按模块过滤（话题+故事+场景一起去重）
+//   - ref_id<=0（自选材料）没有公共题目可标记，自然被排除
+func (s *Server) handlePracticed(w http.ResponseWriter, r *http.Request, u *store.User) {
+	module := strings.TrimSpace(r.URL.Query().Get("module"))
+	q := `SELECT DISTINCT rd.ref_id FROM rounds rd
+		WHERE rd.user_id=? AND rd.status='reviewed' AND rd.ref_id > 0`
+	args := []any{u.ID}
+	if module != "" && module != "all" {
+		q += ` AND rd.module=?`
+		args = append(args, module)
+	}
+	rows, err := s.db.Query(q, args...)
+	if err != nil {
+		s.writeErr(w, err)
+		return
+	}
+	defer rows.Close()
+	ids := make([]int64, 0)
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			s.writeErr(w, err)
+			return
+		}
+		ids = append(ids, id)
+	}
+	if err := rows.Err(); err != nil {
+		s.writeErr(w, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"ref_ids": ids})
+}
+
 // handleCheckins returns the set of ref_ids the user has CHECKED IN for in a
 // module — 2026-12-07 龙哥拍板：「已练」= 完成打卡（不是 reviewed）。题库页的已练
 // 筛选/标记用本接口；growth/history 的 reviewed 口径继续并存。

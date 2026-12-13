@@ -39,6 +39,43 @@ function clearRound() {
 function setDraft(v) {
   draft = v
 }
+
+/* ── 未完成练习的暂存（需求 12/T3.1 · 2026-12-13）──
+ * 语义反转：以前 onUnload（含系统返回手势）直接清草稿删文件；现在改为暂存到
+ * storage（进程被杀也在）。恢复入口只对同一道练习生效，恢复前逐段 fs.access 校验。
+ * 暂存结构：{ module, refId, roundId, snapshot, src, segments:[路径],
+ *             durationMs, hasVoice, savedAt } */
+const RESUME_KEY = 'jy_resume_draft_v1'
+const RESUME_TTL_MS = 24 * 3600 * 1000 // 材料快照/轮次有时效，超期视为放弃（静默清理）
+
+function setResumeDraft(v) {
+  try {
+    if (v) wx.setStorageSync(RESUME_KEY, v)
+  } catch (e) {
+    /* storage 满等异常：暂存失败不阻断练习主流程 */
+  }
+}
+
+function getResumeDraft() {
+  try {
+    return wx.getStorageSync(RESUME_KEY) || null
+  } catch (e) {
+    return null
+  }
+}
+
+/** 暂存是否已过期（材料快照/轮次有时效）：过期由调用方 discard（要拿路径删文件，所以这里只判断） */
+function resumeDraftExpired(v) {
+  return !v || !v.savedAt || Date.now() - v.savedAt > RESUME_TTL_MS
+}
+
+function clearResumeDraft() {
+  try {
+    wx.removeStorageSync(RESUME_KEY)
+  } catch (e) {
+    /* noop */
+  }
+}
 function getDraft() {
   return draft
 }
@@ -105,6 +142,10 @@ module.exports = {
   setDraft,
   getDraft,
   clearDraft,
+  setResumeDraft,
+  getResumeDraft,
+  resumeDraftExpired,
+  clearResumeDraft,
   setReport,
   getReport,
   setCheckin,

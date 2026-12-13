@@ -87,6 +87,9 @@ Page({
     dots: buildDots(),
     // 录音波形：帧心跳驱动的扫描位置（0–15），有数据流才动——不是无限循环的假动画
     wavePos: -1,
+    // T3.2 真实音量：waveBars[i]=各条高度 rpx（onFrame 实算 RMS 驱动）；silentHint=持续 3s 无说话声提示
+    waveBars: [],
+    silentHint: false,
     transcript: '',
     segmentCount: 0,
     hasRecord: false,
@@ -148,6 +151,7 @@ Page({
       remainText: SUGGEST_TEXT,
       statusBarH: (win && win.statusBarHeight) || 20
     })
+    this._discardExit = false // 主动放弃标记：返回弹窗「放弃录音」置位，onUnload 按它区分弃录/暂存
     this.bindRecorder()
     this.hydrate()
   },
@@ -191,14 +195,37 @@ Page({
     // review 已发出（次数可能已扣）或已提交成功：轮次交给服务端状态机，不在离开时作废，
     // 本地文件也不删（提交成功的已在 onSubmitted 清掉；review 失败的自愈走 onChainError 的离开分支）。
     if (!this._reviewSent && !this._submitted) {
-      // 没提交就离开（用户按返回）：草稿连同本地文件一起作废，别让残留被下一道题误用；
-      // 草稿在 onEnd 才建立；录音中每段已 saveFile 落盘的文件从这里补删（10MB 配额）
-      recorder.removeFiles(draftFiles())
-      recorder.removeFiles(recorder.lastSegments().map(function (s) { return s.tempFilePath }))
-      session.clearDraft()
-      // 录音没走完就离开：作废本页建的轮次，避免「进行中」轮次卡住下一次练习
-      if (this._roundId) {
-        api.abandonRound(this._roundId).catch(() => {})
+      if (this._discardExit) {
+        // 主动放弃（返回弹窗「放弃录音」）：明确放弃才清除未提交内容（需求 12/T3.1）
+        this.discardAllAudio()
+        if (this._roundId) {
+          api.abandonRound(this._roundId).catch(() => {})
+          session.clearRound()
+        }
+      } else {
+        // 系统返回手势/来电/切后台杀页：暂存可恢复状态——段文件保留在 USER_DATA_PATH，
+        // 题目快照/入口/轮次/实际时长一起落 storage；再次进入同一道练习弹恢复（applyResume）
+        const snap = recorder.snapshotDraft()
+        const draft = session.getDraft()
+        const segs = draft && draft.segments && draft.segments.length ? draft.segments : snap.segments
+        const hasAudio = segs.some((sg) => sg && (sg.tempFilePath || typeof sg === 'string'))
+        if (hasAudio) {
+          const ms = draft && draft.durationMs ? draft.durationMs : snap.durationMs
+          session.setResumeDraft({
+            module: this.data.module,
+            refId: this.refId,
+            roundId: this._roundId || 0,
+            snapshot: this.data.snapshot || null,
+            src: this._src || '',
+            segments: segs.map((sg) => (sg && sg.tempFilePath) || sg),
+            durationMs: ms,
+            hasVoice: draft && draft.hasVoice !== undefined ? draft.hasVoice : snap.hasVoice,
+            savedAt: Date.now()
+          })
+        }
+        // 未提交离开：轮次保留服务端（恢复后复用原轮次；不 abandon——进行中轮次会卡下次练习，
+        // 但恢复入口在同题重进时先消化它，提交失败自愈链也会重建）
+        session.clearDraft()
         session.clearRound()
       }
     }
@@ -223,10 +250,20 @@ Page({
       onEnd(result, reason) {
         that.handleRecordEnd(result, reason)
       },
-      // mp3 帧到达心跳（约 120ms 一个）：波形扫描条走一格。录音停了心跳就停，
-      // 波形自然静止——比纯 CSS 无限循环诚实（帧里没有响度，见 ARCHITECTURE.md 记档）
-      onFrame() {
-        that.setData({ wavePos: ((that.data.wavePos || 0) + 1) % DOTS })
+      // pcm 帧到达（约 120ms 一个）：RMS 实响度驱动波形高度（T3.2），位置游走保留扫描观感。
+      // 录音停了心跳就停，波形自然静止——比纯 CSS 无限循环诚实（旧 mp3 帧拿不到响度，
+      // 只能假游走；ARCHITECTURE.md 的「真音量条」记档由本回调兑现）。
+      onFrame(info) {
+        const patch = {}
+        const pos = ((that.data.wavePos || 0) + 1) % DOTS
+        patch.wavePos = pos
+        const lv = info && info.level >= 0 ? info.level : 0
+        const bars = that._waveBars || (that._waveBars = new Array(DOTS).fill(0))
+        bars[pos] = Math.round(16 + lv * 62) // 16–78rpx，满格≈较响说话
+        patch.waveBars = bars
+        if (info && info.silent && !that.data.silentHint) patch.silentHint = true
+        if (info && info.everLoud && that.data.silentHint) patch.silentHint = false
+        that.setData(patch)
       }
     })
   },
@@ -251,6 +288,18 @@ Page({
 
   hydrate() {
     const that = this
+    // T3.1：有同题暂存优先问恢复（不做缓存快照短路——恢复本身会带题目快照并接管流程）
+    const resume = session.getResumeDraft()
+    if (resume && resume.module === this.data.module && Number(resume.refId) === Number(this.refId || 0)) {
+      if (session.resumeDraftExpired(resume)) {
+        // 超 24h：题目快照/轮次都可能失效了，静默按放弃清理（删文件+清暂存）后走正常流程
+        recorder.removeFiles(resume.segments || [])
+        session.clearResumeDraft()
+      } else {
+        this.maybeOfferResume()
+        return
+      }
+    }
     const cached = session.getPractice()
     if (cached && cached.module === this.data.module && Number(cached.refId) === this.refId) {
       this.setData({ snapshot: cached, loading: false, failed: false })
@@ -525,6 +574,8 @@ Page({
       filled: 0,
       segmentCount: 0,
       wavePos: -1,
+      waveBars: [],
+      silentHint: false,
       enough: false,
       ctaText: '结束并提交',
       remainText: SUGGEST_TEXT
@@ -599,7 +650,8 @@ Page({
       recording: false,
       hasRecord: hasAudio,
       statusText: !hasAudio ? '点击开始' : this._navigated || paused || maxStop ? '可以提交' : '正在处理录音',
-      ctaText: '结束并提交'
+      ctaText: '结束并提交',
+      silentHint: false // 收尾后提示条随波形一起收（全程静音另有提交拦截）
     })
     if (!hasAudio) {
       // 没有音频（权限 / 系统异常）：不提交，提示重录（刚弹过出错原因就不再叠一句）
@@ -714,6 +766,20 @@ Page({
     if (this.data.submitting || this._submitted) return
     const that = this
     const draft = session.getDraft() || {}
+    // 需求 13/T3.2：全程静音（帧数据明确说没声音）提交前拦截——不进点评、不扣次数、
+    // 不计已练。hasVoice=null（平台没给帧/fake manager）放行；轮次保留，用户可重录覆盖。
+    if (draft.hasVoice === false) {
+      wx.showModal({
+        title: '没有录到声音',
+        content: '这一场没有检测到说话声，可能是麦克风被挡住或音量太低。建议检查后重录一次。',
+        confirmText: '重录一次',
+        cancelText: '返回',
+        success: (res) => {
+          if (res.confirm) that.resetForRetry()
+        }
+      })
+      return
+    }
     const payload = {
       segments: draft.segments || [],
       transcript: draft.text || '',
@@ -751,6 +817,7 @@ Page({
     wx.hideLoading()
     this._submitted = true
     session.clearDraft()
+    session.clearResumeDraft() // T3.1：提交成功即清未完成暂存（临时副本随之清理）
     // 音频已上传，本地文件不再需要
     recorder.removeFiles(draftFiles())
     // 用户已经离开：次数已扣，点评在后台照常进行——留个指针，不把人拽回来
@@ -898,7 +965,21 @@ Page({
       wx.showToast({ title: '这次练习已失效，请重录一次', icon: 'none', duration: 2400 })
       return
     }
-    wx.showToast({ title: (err && err.message) || '提交失败，请重试', icon: 'none', duration: 2400 })
+    // 需求 12/T3.1：提交失败给「重新提交 / 稍后再试」两个出路——重新提交复用原音频与原轮次
+    // （runChain 的自愈链会先 GET 轮次核对已有结果，已 recorded 就直接去报告页，不会重复扣费）；
+    // 稍后再试留在本页，录音与轮次都保留。
+    const that = this
+    wx.showModal({
+      title: '提交失败',
+      content: String((err && err.message) || '网络开小差了，这次没有提交成功。') + '录音已保留。',
+      confirmText: '重新提交',
+      cancelText: '稍后再试',
+      success: (res) => {
+        if (that._unloaded) return
+        if (res.confirm) that.submitNow()
+        else that.setData({ statusText: '可以提交' })
+      }
+    })
   },
 
   /* ---------------- 左上角返回（PRD v2：录音中/待提交弹确认；系统返回手势直接丢弃） ---------------- */
@@ -921,9 +1002,122 @@ Page({
     this.setData({ exitAsk: false })
   },
 
-  /** 「退出录音」：丢弃本次录音并返回题目/材料页 */
+  /** 「放弃录音」：明确放弃才清除未提交内容（文件/草稿/暂存），然后返回题目/材料页（需求 12/T3.1） */
   onExitConfirm() {
+    this._discardExit = true
+    this.discardAllAudio()
     this.exitNow()
+  },
+
+  /** 清掉本页所有本地音频副本与草稿/暂存（主动放弃、恢复弹窗「放弃录音」共用） */
+  discardAllAudio() {
+    const draft = session.getDraft()
+    const paths = (draft && draft.segments ? draft.segments : [])
+      .map((sg) => (sg && sg.tempFilePath) || sg)
+      .concat(recorder.lastSegments().map((sg) => sg.tempFilePath || sg))
+    recorder.removeFiles(paths)
+    session.clearDraft()
+    session.clearResumeDraft()
+  },
+
+  /* ---------------- 暂存恢复（需求 12/T3.1） ---------------- */
+
+  /** 再次进入同一道练习：有暂存弹「上次练习尚未完成」，恢复/放弃；仅对本题与当前用户生效 */
+  maybeOfferResume() {
+    const that = this
+    const r = session.getResumeDraft()
+    if (!r) return
+    if (r.module !== this.data.module || Number(r.refId) !== Number(this.refId || 0)) return
+    if (!r.segments || !r.segments.length) {
+      session.clearResumeDraft()
+      return
+    }
+    this._resume = r
+    const sec = Math.max(1, Math.round((r.durationMs || 0) / 1000))
+    wx.showModal({
+      title: '上次练习尚未完成',
+      content: '已录 ' + sec + ' 秒（' + r.segments.length + ' 段），还没提交点评。可以接着这次录音提交，也可以放弃重新录。',
+      confirmText: '恢复录音',
+      cancelText: '放弃录音',
+      success: (res) => {
+        if (that._unloaded) return
+        if (res.confirm) that.applyResume(r)
+        else that.discardResume(r)
+      }
+    })
+  },
+
+  /** 恢复：逐段 fs.access/stat 校验存活（失效段剔除），按 wav 头精确重算时长；轮次复用原 id */
+  applyResume(r) {
+    const that = this
+    const fs = wx.getFileSystemManager()
+    const alive = []
+    let bytes = 0
+    let i = 0
+    const finish = () => {
+      if (that._unloaded) return
+      if (!alive.length) {
+        wx.showToast({ title: '录音文件已失效，请重新录制', icon: 'none', duration: 2400 })
+        that.discardResume(r)
+        return
+      }
+      // 每段 = 44B 头 + PCM(32000B/s)：按存活段字节精确重算时长（段数可能少于暂存）
+      const sec = Math.round(bytes / 32000)
+      const ms = sec * 1000
+      const draft = {
+        segments: alive.map((p) => ({ tempFilePath: p })),
+        text: '',
+        durationMs: ms,
+        durationSec: sec,
+        hasVoice: r.hasVoice === undefined ? null : r.hasVoice
+      }
+      session.setDraft(draft)
+      session.clearResumeDraft() // 暂存转正：之后由现场流程（提交成功/放弃）管理
+      this._roundId = r.roundId || 0
+      if (this._roundId) session.setRound({ id: this._roundId, module: r.module, ref_id: r.refId })
+      const enough = ms >= config.MIN_DURATION_SEC * 1000
+      this.setData({
+        hasRecord: true,
+        statusText: '可以提交', // 恢复后显示真实状态：不把已停止的录音显示成录音中
+        ctaText: '结束并提交',
+        segmentCount: alive.length,
+        elapsed: sec,
+        elapsedText: fmt.fmtClock(sec),
+        filled: Math.min(DOTS, Math.round((sec / MAX_SEC) * DOTS)),
+        enough: enough,
+        started: true
+      })
+    }
+    const next = () => {
+      if (that._unloaded) return
+      if (i >= r.segments.length) {
+        finish()
+        return
+      }
+      const p = r.segments[i]
+      fs.stat({
+        path: p,
+        success: (st) => {
+          // wav 44B 头：正文按 32000B/s 折算；老格式（mp3/temp 残留）按现状收下交给服务端校验
+          const size = (st && st.size) || 0
+          bytes += Math.max(0, size - 44)
+          alive.push(p)
+          i += 1
+          next()
+        },
+        fail: () => {
+          i += 1 // 文件已被系统清理：剔除该段
+          next()
+        }
+      })
+    }
+    next()
+  },
+
+  /** 恢复弹窗「放弃录音」：删文件+清暂存 */
+  discardResume(r) {
+    recorder.removeFiles(r.segments || [])
+    session.clearResumeDraft()
   },
 
   exitNow() {
@@ -946,6 +1140,8 @@ Page({
       filled: 0,
       segmentCount: 0,
       wavePos: -1,
+      waveBars: [],
+      silentHint: false,
       hasRecord: false,
       enough: false,
       submitting: false,

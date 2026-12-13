@@ -119,6 +119,7 @@ func (s *Server) Router(demoFS, adminFS fs.FS) http.Handler {
 	mux.HandleFunc("GET /v1/growth/summary", s.withUser(s.handleGrowthSummary))
 	mux.HandleFunc("GET /v1/growth/history", s.withUser(s.handleGrowthHistory))
 	mux.HandleFunc("GET /v1/growth/checkins", s.withUser(s.handleCheckins))
+	mux.HandleFunc("GET /v1/growth/practiced", s.withUser(s.handlePracticed)) // 需求 15/T3.3：已练=reviewed（不要求打卡）
 	mux.HandleFunc("POST /v1/growth/plan/start", s.withUser(s.handlePlanStart))
 	mux.HandleFunc("GET /v1/growth/poster", s.withUser(s.handlePoster))
 	mux.HandleFunc("GET /v1/growth/encouragement/next", s.withUser(s.handleEncouragement))

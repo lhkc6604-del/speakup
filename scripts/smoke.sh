@@ -66,6 +66,15 @@ python3 "$(dirname "$0")/gen_test_mp3.py" 6 "$T/short.mp3" 128 || true
 C=$(curl -s -o /dev/null -w '%{http_code}' -X POST $BASE/v1/practice/rounds/$RID/finish -H "$A" -F 'audio=@'$T'/short.mp3' -F 'transcript=这是一段足够长的转写文本内容用于测试。' -F 'client_duration_sec=6')
 ck finish-short 422 "$C"
 
+# 5.5 wav 上传（需求 13/T3.2）：客户端录音 mp3→pcm+44B WAV 头，服务端必须按容器解析时长
+#     （12s wav = 384,044B；若不认 wav 会被 48kbps 估算成 64s → duration_mismatch 误拒）
+python3 "$(dirname "$0")/gen_test_wav.py" 12 "$T/seg.wav" || true
+C=$(curl -s -o /dev/null -w '%{http_code}' -X POST $BASE/v1/practice/rounds/$RID/finish -H "$A" -F 'audio=@'$T'/seg.wav' -F 'transcript=这是一段足够长的转写文本内容用于测试，验证wav链路。' -F 'client_duration_sec=12')
+ck finish-wav-ok 200 "$C"
+W=$(curl -s -X POST $BASE/v1/practice/rounds/$RID/finish -H "$A" -F 'audio=@'$T'/seg.wav' -F 'transcript=这是一段足够长的转写文本内容用于测试，验证wav链路。' -F 'client_duration_sec=12')
+WDUR=$(echo "$W" | jget "['round']['duration_sec']")
+ck finish-wav-duration 12 "$WDUR"
+
 # 6 时长虚报 → 422 duration_mismatch
 C=$(curl -s -o /dev/null -w '%{http_code}' -X POST $BASE/v1/practice/rounds/$RID/finish -H "$A" -F 'audio=@'$T'/a.mp3' -F 'transcript=这是一段足够长的转写文本内容用于测试，验证时长一致性校验。' -F 'client_duration_sec=120')
 ck finish-mismatch 422 "$C"
@@ -101,6 +110,14 @@ NDIMS=$(echo "$R" | python3 -c "import sys,json;print(len(json.load(sys.stdin)['
 ck report-dims 5 "$NDIMS"
 RA=$(echo "$R" | jget "['report']['ref_answer']")
 ck report-ref-snap ok $([ -n "$RA" ] && [ "$RA" != "None" ] && echo ok || echo fail)
+
+# 9.5 已练口径（需求 15/T3.3）：reviewed 未打卡也进 practiced；checkins 只认打卡（日历用）
+P=$(curl -s "$BASE/v1/growth/practiced?module=topic" -H "$A")
+HAS=$(echo "$P" | python3 -c "import sys,json;print(1 if $TID in json.load(sys.stdin)['ref_ids'] else 0)")
+ck practiced-reviewed-in "1" "$HAS"
+K=$(curl -s "$BASE/v1/growth/checkins?module=topic" -H "$A")
+HASK=$(echo "$K" | python3 -c "import sys,json;print(1 if $TID in json.load(sys.stdin)['ref_ids'] else 0)")
+ck checkins-no-checkin "0" "$HASK"
 
 # 10 免费额度用尽后再 review 新轮次 → 402
 RID3=$(curl -s -X POST $BASE/v1/practice/rounds -H "$A" -H 'Content-Type: application/json' -d '{"module":"topic","ref_id":'$TID'}' | jget "['round']['id']")
