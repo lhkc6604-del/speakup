@@ -57,7 +57,8 @@ const HOME_TITLE = '如果可以回到十年前，你会对当时的自己说什
     hasDeckQueue: text.includes('你最近一次和人起冲突') && text.includes('你最近一次拒绝别人'),
     hasModules: text.includes('复述总结') && text.includes('随机话题'),
     hasScenes: text.includes('求职面试') && text.includes('冲突处理'),
-    hasActions: text.includes('就它了') && text.includes('换一道题'),
+    // 新21项 #16（2026-12-13）：换题次按钮已删，就它了通栏 + 滑动换题提示为主断言
+    hasActions: text.includes('就它了') && !text.includes('换一道题'),
     consoleErrors: errors.length,
     errorSample: errors.slice(0, 3),
     screenshot: shot
