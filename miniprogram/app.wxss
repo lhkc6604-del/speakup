@@ -90,17 +90,19 @@ page {
   --brand-shadow: rgba(29, 92, 70, 0.22);
   --glass: rgba(255, 255, 255, 0.74);
   --scrim: rgba(14, 26, 21, 0.55);
-  /* 门面卡（首屏主视觉）：浅色主题用深绿渐变，深色主题用浅绿渐变 —— 一律反白文字 */
-  --hero-bg: linear-gradient(158deg, #2A7A5C 0%, #1D5C46 58%, #123629 100%);
-  --hero-fg: #FFFFFF;
-  --hero-fg-soft: rgba(255, 255, 255, 0.82);
-  --hero-chip: rgba(255, 255, 255, 0.16);
-  --hero-chip-fg: #FFFFFF;
+  /* 门面卡（首屏主视觉）：浅色渐变卡 + 深墨字（对标「稳稳表达」的 today 规则）
+     —— 浅底深字视觉重量轻，卡不会压住首屏；标签用品牌绿点睛，不用反白。 */
+  --hero-bg: linear-gradient(155deg, #DCEFE1 0%, #BFE3CB 100%);
+  --hero-fg: #16241D;
+  --hero-fg-soft: #50655A;
+  --hero-chip: rgba(29, 92, 70, 0.12);
+  --hero-chip-fg: #1D5C46;
   --hero-btn-bg: #FFFFFF;
   --hero-btn-fg: #1D5C46;
-  --hero-btn-2-bg: rgba(255, 255, 255, 0.12);
-  --hero-btn-2-fg: #FFFFFF;
-  --hero-btn-2-line: rgba(255, 255, 255, 0.28);
+  --hero-btn-2-bg: rgba(255, 255, 255, 0.66);
+  --hero-btn-2-fg: #1D5C46;
+  --hero-btn-2-line: rgba(29, 92, 70, 0.24);
+  --hero-shadow: rgba(29, 92, 70, 0.18);
   /* 录音球（录音中）：深绿渐变 + 反白图标，三主题统一，保证图标对比度 */
   --mic-live-bg: radial-gradient(circle at 50% 35%, #2A7A5C 0%, #1D5C46 62%, #123629 100%);
   --tint-warm: #F0E8D7;
@@ -157,17 +159,18 @@ page {
   --brand-shadow: rgba(0, 0, 0, 0.45);
   --glass: rgba(255, 255, 255, 0.08);
   --scrim: rgba(0, 0, 0, 0.62);
-  /* 墨夜的门面卡仍走深绿（浅绿底压白字会糊）→ 墨夜靠 hairline 与顶部光分层，不靠亮色块 */
-  --hero-bg: linear-gradient(158deg, #1C4C3A 0%, #143528 58%, #0E2419 100%);
-  --hero-fg: #EAF2EC;
-  --hero-fg-soft: rgba(234, 242, 236, 0.78);
-  --hero-chip: rgba(140, 197, 165, 0.18);
-  --hero-chip-fg: #C9E4D5;
+  /* 墨夜的门面卡：深墨绿渐变 + 浅色字（浅底在深色主题里会刺眼且压不住字） */
+  --hero-bg: linear-gradient(155deg, #1C4C3A 0%, #122C21 100%);
+  --hero-fg: #E4EBE6;
+  --hero-fg-soft: #93A79B;
+  --hero-chip: rgba(140, 197, 165, 0.16);
+  --hero-chip-fg: #A9D5BC;
   --hero-btn-bg: #8CC5A5;
   --hero-btn-fg: #0E1211;
-  --hero-btn-2-bg: rgba(255, 255, 255, 0.06);
+  --hero-btn-2-bg: rgba(255, 255, 255, 0.07);
   --hero-btn-2-fg: #E4EBE6;
-  --hero-btn-2-line: rgba(228, 235, 230, 0.20);
+  --hero-btn-2-line: rgba(228, 235, 230, 0.22);
+  --hero-shadow: rgba(0, 0, 0, 0.42);
   /* 录音球（录音中）：深绿渐变 + 反白图标，三主题统一，保证图标对比度 */
   --mic-live-bg: radial-gradient(circle at 50% 35%, #2A7A5C 0%, #1D5C46 62%, #123629 100%);
   --tint-warm: #2B2619;
@@ -216,17 +219,18 @@ page {
   --brand-shadow: rgba(31, 80, 64, 0.20);
   --glass: rgba(255, 255, 255, 0.74);
   --scrim: rgba(29, 42, 35, 0.52);
-  /* 纸感主题的门面卡：深墨绿 + 一点陶土暖调，和暖纸底呼应 */
-  --hero-bg: linear-gradient(158deg, #2C6B54 0%, #1F5040 58%, #14352A 100%);
-  --hero-fg: #FFFFFF;
-  --hero-fg-soft: rgba(255, 255, 255, 0.82);
-  --hero-chip: rgba(255, 255, 255, 0.16);
-  --hero-chip-fg: #FFFFFF;
+  /* 纸感主题的门面卡：暖米渐变 + 深墨字（和暖纸底同一色系，不抢戏） */
+  --hero-bg: linear-gradient(155deg, #F4E9D6 0%, #E4D3B6 100%);
+  --hero-fg: #1D2A24;
+  --hero-fg-soft: #6A6152;
+  --hero-chip: rgba(31, 80, 64, 0.12);
+  --hero-chip-fg: #1F5040;
   --hero-btn-bg: #FFFFFF;
   --hero-btn-fg: #1F5040;
-  --hero-btn-2-bg: rgba(255, 255, 255, 0.12);
-  --hero-btn-2-fg: #FFFFFF;
-  --hero-btn-2-line: rgba(255, 255, 255, 0.28);
+  --hero-btn-2-bg: rgba(255, 255, 255, 0.70);
+  --hero-btn-2-fg: #1F5040;
+  --hero-btn-2-line: rgba(31, 80, 64, 0.24);
+  --hero-shadow: rgba(31, 80, 64, 0.16);
   /* 录音球（录音中）：深绿渐变 + 反白图标，三主题统一，保证图标对比度 */
   --mic-live-bg: radial-gradient(circle at 50% 35%, #2A7A5C 0%, #1D5C46 62%, #123629 100%);
   --tint-warm: #EFE5D8;
