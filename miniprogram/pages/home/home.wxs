@@ -73,6 +73,7 @@ function start(e, owner) {
   st.y = t.clientY
   st.axis = ''
   st.moved = false
+  st.live = true // 本手势有效（墨菲雷①：busy 期间 touchstart 被吞时，end 不得拿上一手势残留状态算 dx）
   // 新手势开始：解除上次滑动提交留下的吞点击标记（滑动手势不一定派发 click，
   // 不解除会误吞用户下一次点卡换题）
   owner.callMethod('onDeckTouch')
@@ -100,7 +101,8 @@ function move(e, owner) {
 }
 
 function end(e, owner) {
-  if (st.busy) return
+  if (st.busy || !st.live) return // live=false：busy 期被吞 touchstart 后的孤儿 touchend
+  st.live = false
   var t = e.changedTouches && e.changedTouches[0]
   var dx = t ? t.clientX - st.x : 0
   var d0 = deck(owner)
@@ -136,6 +138,7 @@ function end(e, owner) {
 
 function cancel(e, owner) {
   if (st.busy) return
+  st.live = false // 手势结束，防孤儿事件拿残留状态
   rest(deck(owner))
   owner.callMethod('onDeckCancel', {})
 }

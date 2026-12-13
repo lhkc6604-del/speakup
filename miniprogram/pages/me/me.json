@@ -3,7 +3,7 @@
   "navigationStyle": "custom",
   "enablePullDownRefresh": true,
   "backgroundTextStyle": "dark",
-  "backgroundColor": "#E6EEE7",
+  "backgroundColor": "#EAF7EE",
   "usingComponents": {
     "jy-nav": "/components/jy-nav/jy-nav"
   }

@@ -267,18 +267,6 @@ Page({
   //     「换了等于没换」）；
   //   ③每次进首页都烧一次换题额度（服务端限流 10 次/分钟）。
   // 候选接口另审另批之前，客户端不做预取：一次点击一次服务端换题，卡面给乐观反馈。
-  swapDaily() {
-    // 吞掉滑动换题后系统仍可能派发的 click（防把「换题」误成「就它了」）。
-    // 【2026-12-11 真机实锤】旧实现 touchend 里先设 _swallowTap=true 再调 swapDaily，
-    // 结果手势自己发起的调用被这个分支吞掉 return —— 滑动永远不触发换题（按钮路径
-    // 不受影响，墨菲 36/36 照样绿，因为没人测过滑动手势）。现在手势路径改走
-    // WXS onDeckCommit → doSwap（绕过吞分支），本分支只吞后续 click。
-    if (this._swallowTap) {
-      this._swallowTap = false
-      return
-    }
-    this.doSwap()
-  },
 
   // 真正的换题动作（点卡/点按钮/滑动手势三路共用；连点只出一题）
   doSwap() {
@@ -338,7 +326,7 @@ Page({
   /* ══════════ 左右滑手势（B · 2026-12-12 堆叠重做）══════════
    * 拖拽跟手/飞出/回弹全部在 WXS 视图层完成（home.wxs，不经过 setData，60fps 丝滑）。
    * JS 只接三个回调：拖动方向提示、松手达标提交、未达标回弹。
-   * 提交路径绕过 swapDaily 的吞点击分支（旧实现吞分支误伤手势调用，滑动永远不触发换题）。
+   * 提交走 doSwap（吞点击分支只挂在 goDaily 入口，手势调用链不过它）。
    */
   onDeckDrag(e) {
     const dir = (e && e.dir) || 1
@@ -679,7 +667,7 @@ Page({
             }
           : null,
         tags: tags[slot] || [],
-        cls: i === 0 ? (this.data.swapping ? 'jy-hero-busy' : '') : ''
+        cls: '' // jy-hero-busy 已删（对抗审查 P1：opacity 0.72 违反 #18）
       })
     }
     return layers
@@ -715,7 +703,17 @@ Page({
     nav.push(meta.route)
   },
 
+  // 吞掉滑动换题后系统仍可能派发的 click：飞出卡原位正是通栏「就它了」
+  // （旧按钮卡同位，按钮删后同位就是它）。置标在 onDeckCommit/onDeckCommitNoNext，
+  // 消费在 goDaily，解除在 onDeckTouch（新手势开始）——三处闭环。
+  // 【2026-12-11 真机实锤】置标必须在手势回调里，且手势自身调用链不得过吞分支，
+  // 否则滑动永远不触发换题（旧 swapDaily 版本就是被吞死的，墨菲 36/36 绿
+  // 是因为没人测过手势）。
   goDaily() {
+    if (this._swallowTap) {
+      this._swallowTap = false
+      return
+    }
     const daily = this.data.dailyTopic
     if (!daily) {
       wx.showToast({ title: '今日推荐还没准备好', icon: 'none' })

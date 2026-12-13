@@ -5,7 +5,7 @@
 
   <!-- 复述总结已删独立准备页（龙哥需求 6：阅读页直达录音），此页只剩 topic/scene 两形态 -->
   <!-- 龙哥 2026-12-11（阶段一）：场景形态顶部主题卡统一深绿（参照题库页深绿大卡） -->
-  <view class="hero {{module === 'scene' ? 'hero-deep' : ''}}">
+  <view class="hero"><!-- hero-deep 脏类已删（对抗审查 P2：app.wxss 全局阴影规则使两形态阴影不一致） -->
     <view class="astro">
       <view class="ar ar1"></view><view class="ar ar2"></view><view class="ar ar3"></view><view class="ar ar4"></view>
     </view>

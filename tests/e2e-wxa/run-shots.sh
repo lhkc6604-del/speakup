@@ -18,6 +18,8 @@ run_theme() {
   for i in $(seq 1 20); do grep -q 已启动 /tmp/wxa-$t.log && break; sleep 1; done
   grep -q 已启动 /tmp/wxa-$t.log || { echo "server not up, tail:"; tail -5 /tmp/wxa-$t.log; exit 1; }
   node shots.js $t
+  # 防回滚闸：截图后立即跑同主题断言（对抗审查 P2：原先纯手工步骤，防回滚承诺落空）
+  node check-colors.js $t
 }
 
 run_theme bamboo

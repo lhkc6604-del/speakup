@@ -36,7 +36,6 @@ var DEFS = {
   shield: { p: '<path d="M12 2l8 4v6c0 5-4 8-8 10-4-2-8-5-8-10V6zM12 7l1.5 3 3.5.5-2.5 2.5.5 3.5-3-1.5-3 1.5.5-3.5L7 10.5l3.5-.5z"/>', role: 'base' },
 
   // 换一题 = 刷新（demo REFRESH；次钮内 currentColor→字色）
-  refresh: { p: '<path d="M20 4v5h-5M4 20v-5h5M4.5 10a8 8 0 0 1 13-4L20 9M4 15l2.5 3a8 8 0 0 0 13-4"/>', role: 'alt' },
   // 就它了 = 麦克风（demo MICROPHONE；主钮内 currentColor→按钮文字色）
   'mic-solid': { p: '<rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11v1a7 7 0 0 0 14 0v-1m-7 8v3m-3 0h6"/>', role: 'solid', w: 1.7 },
 

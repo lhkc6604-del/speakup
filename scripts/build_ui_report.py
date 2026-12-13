@@ -27,7 +27,6 @@ OUT = OUT_DIR / "九言-UI视觉体系v2-对齐报告.html"
 THEMES = [
     ("bamboo", "竹青", "清新绿意 · 默认"),
     ("ink", "墨夜", "深色护眼 · 夜间"),
-    ("paper", "日光白", "暖纸质感 · 阅读"),
 ]
 PAGES = [
     ("01-home", "首页"),
@@ -87,8 +86,7 @@ def build() -> None:
         ("01-home", "首页 · 今日推荐门面卡", "bamboo"),
         ("10-report", "报告页 · 底部操作条", "bamboo"),
         ("09-record", "录音页 · 录音球三态", "ink"),
-        ("03-me", "我的 · 指标与外观", "paper"),
-    ]
+            ]
     compares = []
     for stem, title, theme in compare_pairs:
         new_p = SHOTS / theme / f"{stem}.png"

@@ -59,8 +59,9 @@
            · 拖拽/飞出/回弹全在 WXS 视图层（home.wxs），60fps 不掉帧
            · 滑动完成 → 索引轮转（内容不变，动画连贯不闪）+ 队列里的下一题填进新的第二层
            · 松手后后台 commit 落库 + 拉新队列补位（fire-and-forget，用户零等待）
-           · 点卡任意处 = 换一道题；按钮区 catchtap 阻断；滑后吞 click
-           · 队列空（接口不可用/池空）→ 后两层退化为骨架卡，滑动走老 swapDaily 路径 -->
+           · 换题只靠左右滑动（换题次按钮已删，需求 16）：松手达标 = 飞出换题，未达标回弹
+           · 就它了 = catchtap + goDaily（滑后吞 click 见 goDaily 开头吞分支）
+           · 队列空（接口不可用/池空）→ 后两层退化为骨架卡，滑动走服务端换题路径 -->
       <view class="jy-deck" wx:if="{{dailyTopic}}"
             bindtouchstart="{{deck.touchstart}}"
             bindtouchmove="{{deck.touchmove}}"

@@ -14,9 +14,11 @@ const hexToRgb = (h) => {
   return m ? `rgb(${parseInt(m[1].slice(0, 2), 16)}, ${parseInt(m[1].slice(2, 4), 16)}, ${parseInt(m[1].slice(4, 6), 16)})` : (h || "");
 };
 
+// computed image 形如 linear-gradient(155deg, rgb(c1) 0%, rgb(c2) 100%)：角度→色标1→色标2 顺序固定，
+// 单正则同时锁三点（对抗审查 P2：旧第二分支不校验 155deg，角度写错仍绿）
 const GRAD = {
-  bamboo: /155deg.*rgb\(207, 237, 219\)|rgb\(207, 237, 219\).*rgb\(173, 221, 191\)/i, // #CFEDDB→#ADDDBF
-  ink: /155deg.*rgb\(28, 76, 58\)|rgb\(28, 76, 58\).*rgb\(18, 44, 33\)/i, // #1C4C3A→#122C21
+  bamboo: /155deg[\s\S]*rgb\(207, 237, 219\)[\s\S]*rgb\(173, 221, 191\)/i, // #CFEDDB→#ADDDBF
+  ink: /155deg[\s\S]*rgb\(28, 76, 58\)[\s\S]*rgb\(18, 44, 33\)/i, // #1C4C3A→#122C21
 };
 
 // wxa-runner 页面渲染在 __wxa__/webview 子 iframe（appservice 帧不是页面）
@@ -61,6 +63,7 @@ async function collect(page, url, sel) {
     home[".jy-deck-l1"] && home[".jy-deck-l1"].image);
   const f2 = pick(p);  const tiles = await f2.evaluate(() =>
     [...document.querySelectorAll(".jy-tile")].map((el) => getComputedStyle(el).backgroundColor));
+  // 依赖夹具 6 类目（setup.js）：sceneCats 空时 .jy-grid-cat 不渲染，tiles 只剩 2 张会假红（墨菲场景6，P2 记录）
   check(`八卡纯白(${tiles.length}张)`, tiles.length === 8 && tiles.every((c) => rgb(c) === "rgb(255, 255, 255)"),
     `n=${tiles.length} colors=${[...new Set(tiles)].join("|")}`);
 

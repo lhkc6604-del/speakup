@@ -108,9 +108,7 @@ page {
   --hero-chip-fg: #1D5C46;
   --hero-btn-bg: #FFFFFF;
   --hero-btn-fg: #1D5C46;
-  --hero-btn-2-bg: rgba(255, 255, 255, 0.66);
-  --hero-btn-2-fg: #1D5C46;
-  --hero-btn-2-line: rgba(29, 92, 70, 0.24);
+  /* --hero-btn-2-* 三枚已删（对抗审查 P2：唯一消费者 .jy-hero-change 换题按钮已删） */
   --hero-shadow: rgba(29, 92, 70, 0.18);
   /* 录音球（录音中）：深绿渐变 + 反白图标，三主题统一，保证图标对比度 */
   --mic-live-bg: radial-gradient(circle at 50% 35%, #2A7A5C 0%, #1D5C46 62%, #123629 100%);
@@ -179,12 +177,9 @@ page {
   --hero-fg: #E4EBE6;
   --hero-fg-soft: #93A79B;
   --hero-chip: rgba(140, 197, 165, 0.16);
-  --hero-chip-fg: #A9D5BC;
+  --hero-chip-fg: #C4E0CF; /* 墨菲 P2：#A9D5BC 在渐变顶 4.31:1 <4.5，提亮过线 */
   --hero-btn-bg: #8CC5A5;
   --hero-btn-fg: #0E1211;
-  --hero-btn-2-bg: rgba(255, 255, 255, 0.07);
-  --hero-btn-2-fg: #E4EBE6;
-  --hero-btn-2-line: rgba(228, 235, 230, 0.22);
   --hero-shadow: rgba(0, 0, 0, 0.42);
   /* 录音球（录音中）：深绿渐变 + 反白图标，三主题统一，保证图标对比度 */
   --mic-live-bg: radial-gradient(circle at 50% 35%, #2A7A5C 0%, #1D5C46 62%, #123629 100%);
