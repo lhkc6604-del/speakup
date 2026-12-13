@@ -16,8 +16,12 @@ var BACK_EASE = 'transform 0.26s cubic-bezier(0.34, 1.4, 0.44, 1), opacity 0.22s
 
 // 三层的静息样式（与 home.wxss 的 .jy-deck-l2/l3 保持一致）
 // 缩放加大 + 下移收窄：静止时只露「叠卡厚度」，滑动时下层卡再向上长出来。
-var REST_L2 = 'translate3d(0, 9px, 0) scale(0.955)'
-var REST_L3 = 'translate3d(0, 17px, 0) scale(0.91)'
+// 2026-12-13：下移量从 9/17px 收到 8/12px —— 叠卡厚度必须小于
+// .jy-deck 的 margin-bottom 留白（36rpx = 18px），否则又溢出去压宫格。
+var OFF_L2 = 8 // L2 露出厚度（px）
+var OFF_L3 = 12 // L3 露出厚度（px）
+var REST_L2 = 'translate3d(0, ' + OFF_L2 + 'px, 0) scale(0.955)'
+var REST_L3 = 'translate3d(0, ' + OFF_L3 + 'px, 0) scale(0.91)'
 
 var st = { x: 0, y: 0, axis: '', moved: false, busy: false, hasNext: false }
 
@@ -45,14 +49,14 @@ function follow(d, p) {
   if (d.l2) {
     d.l2.setStyle({
       transition: 'none',
-      transform: 'translate3d(0, ' + 9 * (1 - p) + 'px, 0) scale(' + (0.955 + 0.045 * p) + ')',
+      transform: 'translate3d(0, ' + OFF_L2 * (1 - p) + 'px, 0) scale(' + (0.955 + 0.045 * p) + ')',
       opacity: String(0.9 + 0.1 * p)
     })
   }
   if (d.l3) {
     d.l3.setStyle({
       transition: 'none',
-      transform: 'translate3d(0, ' + 17 * (1 - p) + 'px, 0) scale(' + (0.91 + 0.045 * p) + ')',
+      transform: 'translate3d(0, ' + OFF_L3 * (1 - p) + 'px, 0) scale(' + (0.91 + 0.045 * p) + ')',
       opacity: String(0.24 * p)
     })
   }

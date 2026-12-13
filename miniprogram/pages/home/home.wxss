@@ -123,6 +123,13 @@
    拖拽/飞出/回弹的 transform 由 home.wxs 内联控制，这里只管静态层位与幽灵外观。 */
 .jy-deck {
   position: relative;
+  /* 2026-12-13 修叠卡压宫格：底层卡用 position:absolute;bottom:0 挂在本盒底边再往下移，
+     这段「叠卡厚度」原来完全溢出版面，直接压在下方宫格上（实测 L3 压进 7.6px）。
+     这里把厚度算进版面：margin-bottom 给出 36rpx（18px）留白，叠卡落在这段留白里，
+     不再溢出到宫格。
+     用 margin 而不是 padding：padding 会压缩内容区、把 L1 卡片挤矮。
+     18px = 叠卡最大位移 12px（L3）+ 6px 呼吸空间。 */
+  margin-bottom: 36rpx;
 }
 
 /* 牌堆层叠（2026-12-13 沉浸式）：对标「稳稳表达」的 deck rc0/rc1/rc2
@@ -147,19 +154,24 @@
 
 .jy-deck .jy-deck-l2 {
   z-index: 2;
-  transform: translate3d(0, 9px, 0) scale(0.955);
+  transform: translate3d(0, 8px, 0) scale(0.955);
   opacity: 0.9;
 }
 
-/* 下层卡压暗：让它读作「背面那张卡」而不是另一张同样亮的卡。
-   用 inset 大阴影罩住整张卡，不改 DOM（不引入额外节点）。 */
-.jy-deck .jy-deck-l2 .jy-hero {
-  box-shadow: inset 0 0 0 999rpx rgba(0, 0, 0, 0.07), 0 12rpx 32rpx var(--hero-shadow);
+/* 下层卡压暗 + 独立底色（2026-12-13）：
+   ① 选择器修正：原来写的是 `.jy-deck-l2 .jy-hero`（后代），但结构上
+      L2 节点自己就是 `.jy-hero.jy-deck-l2`，内部没有另一个 .jy-hero ——
+      这条规则从来没匹配上，压暗一直是 0。
+   ② 露出的边改用 --hero-bg-l2（比顶卡暗一档）：光靠 0.14 黑罩在浅绿底上
+      只降 4% 亮度，肉眼看不出是另一张卡；换底色才读得出「一叠牌」。 */
+.jy-deck .jy-deck-l2 {
+  background: var(--hero-bg-l2);
+  box-shadow: inset 0 0 0 999rpx rgba(0, 0, 0, 0.08), 0 12rpx 32rpx var(--hero-shadow);
 }
 
 .jy-deck .jy-deck-l3 {
   z-index: 1;
-  transform: translate3d(0, 17px, 0) scale(0.91);
+  transform: translate3d(0, 12px, 0) scale(0.91);
   opacity: 0;
 }
 
@@ -356,11 +368,13 @@
 }
 
 /* ══════════════════ 入口卡（C） ══════════════════ */
+/* 宫格上移：叠卡厚度已由 .jy-deck 的 margin-bottom 预留，
+   这里把宫格贴着那段留白下沿排（原来 24rpx 会再叠一段空隙）。 */
 .jy-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 20rpx;
-  margin-top: 24rpx;
+  margin-top: 12rpx;
 }
 
 .jy-grid-cat {

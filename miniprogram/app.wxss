@@ -93,6 +93,9 @@ page {
   /* 门面卡（首屏主视觉）：浅色渐变卡 + 深墨字（对标「稳稳表达」的 today 规则）
      —— 浅底深字视觉重量轻，卡不会压住首屏；标签用品牌绿点睛，不用反白。 */
   --hero-bg: linear-gradient(155deg, #DCEFE1 0%, #BFE3CB 100%);
+  /* 叠卡下层专用底色（2026-12-13）：比顶卡暗一档，让露出的那条边
+     明确读作「后面还有一张卡」，而不是「卡片下面垫了条同色边」。 */
+  --hero-bg-l2: linear-gradient(155deg, #C7E2D1 0%, #A6D2B7 100%);
   --hero-fg: #16241D;
   --hero-fg-soft: #50655A;
   --hero-chip: rgba(29, 92, 70, 0.12);
@@ -161,6 +164,7 @@ page {
   --scrim: rgba(0, 0, 0, 0.62);
   /* 墨夜的门面卡：深墨绿渐变 + 浅色字（浅底在深色主题里会刺眼且压不住字） */
   --hero-bg: linear-gradient(155deg, #1C4C3A 0%, #122C21 100%);
+  --hero-bg-l2: linear-gradient(155deg, #17392D 0%, #0D2119 100%);
   --hero-fg: #E4EBE6;
   --hero-fg-soft: #93A79B;
   --hero-chip: rgba(140, 197, 165, 0.16);
@@ -221,6 +225,7 @@ page {
   --scrim: rgba(29, 42, 35, 0.52);
   /* 纸感主题的门面卡：暖米渐变 + 深墨字（和暖纸底同一色系，不抢戏） */
   --hero-bg: linear-gradient(155deg, #F4E9D6 0%, #E4D3B6 100%);
+  --hero-bg-l2: linear-gradient(155deg, #E9DABF 0%, #D6C099 100%);
   --hero-fg: #1D2A24;
   --hero-fg-soft: #6A6152;
   --hero-chip: rgba(31, 80, 64, 0.12);
