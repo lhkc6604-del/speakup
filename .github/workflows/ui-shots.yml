@@ -1,0 +1,67 @@
+# UI 截图流水线（方案三）：wxa-runner 夹具 + Playwright 三主题截图 + PIL 拼图
+# 触发：workflow_dispatch（tx 等任意机器 gh workflow run ui-shots.yml -R unixcs/speakup）
+# 产物：docs/ui-shots/<上海日期>/ 三主题单图+拼图（Actions 自动 commit 回 master）+ artifact 备份
+# 前提：tests/e2e-wxa/ 骨架（与 e2e.yml smoke 同栈，已验证 Actions 跑得通 wxa-runner）
+name: ui-shots
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'   # wxa-runner 要求 Node ≥22
+          cache: npm
+          cache-dependency-path: tests/e2e-wxa/package-lock.json
+
+      - name: 安装依赖（含 Pillow 拼图）
+        run: |
+          cd tests/e2e-wxa && npm ci
+          npx playwright install --with-deps chromium
+          pip install --quiet pillow
+
+      - name: 三主题全页面截图 + 拼图
+        run: |
+          export TZ=Asia/Shanghai
+          bash tests/e2e-wxa/run-shots.sh
+          python3 tests/e2e-wxa/montage.py bamboo ink paper
+          echo "DATE=$(date +%F)" >> "$GITHUB_ENV"
+
+      - name: 归档到 docs/ui-shots/<日期>/（失败重试：rebase 后再推）
+        run: |
+          DEST="docs/ui-shots/${DATE}"
+          mkdir -p "$DEST"
+          cp -r tests/e2e-wxa/artifacts/shots/bamboo tests/e2e-wxa/artifacts/shots/ink \
+                tests/e2e-wxa/artifacts/shots/paper \
+                tests/e2e-wxa/artifacts/shots/montage-*.png "$DEST/"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$DEST"
+          git commit -m "docs(ui): ${DATE} 三主题N页无头截图全套（Actions 方案三）"
+          for i in 1 2 3; do
+            git pull --rebase origin master && git push && break
+            echo "push 第 $i 次失败，重试"; sleep 5
+          done
+          git push || { echo "::error::push 三次失败"; exit 1; }
+
+      - name: 汇报直链
+        run: |
+          echo "## 截图已推送 🎉" >> "$GITHUB_STEP_SUMMARY"
+          for t in bamboo ink paper; do
+            echo "- montage-$t: https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/master/docs/ui-shots/${DATE}/montage-$t.png" >> "$GITHUB_STEP_SUMMARY"
+          done
+          echo "- 目录: https://github.com/${GITHUB_REPOSITORY}/tree/master/docs/ui-shots/${DATE}" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ui-shots-${{ github.run_id }}
+          path: docs/ui-shots/
+          retention-days: 30
