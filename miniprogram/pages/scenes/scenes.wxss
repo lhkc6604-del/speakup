@@ -98,45 +98,9 @@ page {
   font-weight: 700;
 }
 
-/* ---------- 搜索（需求 16：高度较原减约 20% → 66rpx） ---------- */
-.search-box {
-  position: relative;
-  display: flex;
-  align-items: center;
-}
+/* 需求 01（2026-12-13）：搜索框整块已删（.search-box/.search-input/.search-clear*），复述总结搜索不受影响 */
 
-.search-input {
-  width: 100%;
-  min-height: 66rpx;
-  box-sizing: border-box;
-  padding: 0 60rpx 0 24rpx;
-  border: 2rpx solid var(--line);
-  border-radius: var(--radius-card);
-  background: var(--surface);
-  color: var(--text-primary);
-  font-size: var(--fs-body);
-}
-
-.search-clear {
-  position: absolute;
-  right: 8rpx;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 56rpx;
-  height: 56rpx;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--radius-pill);
-  color: var(--text-secondary);
-  font-size: var(--fs-caption);
-}
-
-.search-clear-press {
-  background: var(--brand-soft);
-}
-
-/* ---------- 结果计数（仅筛选/搜索生效时出现；需求 16 间距收紧） ---------- */
+/* ---------- 结果计数（筛选/小类目生效时出现；需求 16 间距收紧） ---------- */
 .list-summary {
   display: flex;
   align-items: baseline;
@@ -152,7 +116,7 @@ page {
   color: var(--text-secondary);
 }
 
-/* ---------- 题卡（左对齐白卡；需求 16 紧接搜索框，间距在文件尾覆写） ---------- */
+/* ---------- 题卡（左对齐白卡） ---------- */
 /* 龙哥需求 8（2026-12-10）：场景列表卡紧凑化——间距收紧、预览一行，
  * 与题库页 story-card 同一口径 */
 .scene-row {
@@ -356,7 +320,7 @@ page {
   padding: 0 10rpx;
 }
 
-/* 龙哥需求 16（2026-12-13）：题目列表紧接搜索框（间距 12rpx：列表 2 + 首行 10） */
+/* 龙哥需求 16（2026-12-13）：题目列表紧接筛选区（间距 12rpx：列表 2 + 首行 10；需求 01 后搜索框已删） */
 .scene-list {
   margin-top: 2rpx;
 }

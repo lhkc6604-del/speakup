@@ -9,7 +9,7 @@ module.exports = {
 
   APP_NAME: '九言表达训练',
   // 「我的」页版本号兜底：体验版/正式版优先取 wx.getAccountInfoSync 的真实版本，取不到才用这里
-  APP_VERSION: 'v0.2.28',
+  APP_VERSION: 'v0.2.29',
   PLAN_TOTAL_DAYS: 21,
 
   // 免费用户总额度 / 会员每日额度（服务端是唯一真相，这里只用于进度条分母展示）
@@ -18,7 +18,7 @@ module.exports = {
 
   // 可提交 AI 点评的最短录音（秒）。与服务端 minDurationSec
   // （server/internal/api/practice.go）必须一致，改一处要同步另一处。
-  // 2026-12-08 PRD v2：门槛 10s；建议表达 30–180s 只是文案口径（SUGGESTED_*）。
+  // 2026-12-08 PRD v2：门槛 10s；建议表达 30–90s 只是文案口径（需求 14 统一，SUGGESTED_*）。
   MIN_DURATION_SEC: 10,
 
   // 会员时长（运营配置，接口未提供 → 先放前端常量）。

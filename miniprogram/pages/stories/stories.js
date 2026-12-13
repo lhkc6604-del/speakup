@@ -19,6 +19,8 @@ const theme = require('../../utils/theme')
  * 集合空时未练/已练筛选退化为不过滤（等同全部），与场景库 scenes 同口径。
  */
 const practicedSet = new Set()
+// 需求 11（2026-12-13）：题库分批渲染，每批 20 条
+const PAGE = 20
 
 /** 题卡摘要：取正文首段做一行简述（服务端下发的 story 没有 summary 字段） */
 function briefOf(paragraphs) {
@@ -80,6 +82,9 @@ Page({
     list: [],
     shown: [],
     total: 0,
+    // 需求 11（2026-12-13）：题库分批渲染——首批 20 条，触底每批 +20，末批取剩余项
+    shownTotal: 0,
+    hasMore: false,
     // 导入材料表单（页内视图切换，demo screen='import'）
     importing: false,
     importTitle: '',
@@ -116,7 +121,8 @@ Page({
     this._doneLoaded = true
     practicedSet.clear()
     for (let i = 0; i < refIds.length; i++) practicedSet.add(String(refIds[i]))
-    this.setData({ shown: this.filterRows(this.data.list || []) })
+    // 需求 11：状态刷新走 applyFilter（分批窗口重载），不能绕过 _matched 直 setData shown
+    this.applyFilter()
   },
 
   onUnload() {
@@ -213,7 +219,29 @@ Page({
       if (row.done === (this.practicedSet && this.practicedSet.has(String(row.id)))) return row
       return Object.assign({}, row, { done: !!(this.practicedSet && this.practicedSet.has(String(row.id))) })
     })
-    this.setData({ shown: this.filterRows(rows) })
+    // 需求 11：全量匹配存 _matched（供触底分批渲染），列表只渲染分批窗口
+    this._matched = this.filterRows(rows)
+    this._renderBatch(1)
+  },
+
+  /** 分批渲染窗口（需求 11）：batch 批 × PAGE 条，末批取剩余项；筛选/关键词切换从首批重载 */
+  _renderBatch(batch) {
+    const matched = this._matched || []
+    const rows = matched.slice(0, batch * PAGE)
+    this.setData({
+      shown: rows,
+      shownTotal: matched.length,
+      hasMore: matched.length > rows.length
+    })
+  },
+
+  /** 触底加载下一批（需求 11）：加载期间防重复追加（_batching 闸） */
+  onReachBottom() {
+    if (!this.data.hasMore || this._batching) return
+    this._batching = true
+    const next = Math.floor(this.data.shown.length / PAGE) + 1
+    this._renderBatch(next)
+    this._batching = false
   },
 
   // 搜索实时过滤（输入即过滤）；不保存搜索历史

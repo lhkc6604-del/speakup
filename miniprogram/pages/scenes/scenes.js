@@ -23,6 +23,8 @@ const theme = require('../../utils/theme')
  * 未拿到数据时（_doneLoaded=false）「未练 / 已练」退化为不过滤，避免把空集合当成「一题没练」。
  */
 const practicedSet = new Set()
+// 需求 11（2026-12-13）：题库分批渲染，每批 20 条
+const PAGE = 20
 
 Page({
   data: {
@@ -34,7 +36,7 @@ Page({
     total: 0,
     doneCount: 0,
     status: 'all', // all | undone | done
-    query: '',
+    // 需求 01（2026-12-13）：搜索框已删，query/关键词过滤随之移除（复述总结的搜索保留）
     showCat: false, // 未按大类进来（全量列表）时，题卡上附小类目盟片
     // 大类盟片（scene 库，按板块名过滤）+ 小类目盟片（scene_job 库，按 category_id 过滤）；服务端已滤空类目
     rootCats: [],
@@ -45,7 +47,10 @@ Page({
     list: [],
     shown: [],
     // 2026-12-10 对齐审计：题库页深绿 hero 大卡（demo sceneHero 逐字：overline/title/sub + 题库数量/表达建议）
-    hero: { overline: '场景模拟', title: '练习真实场景中的表达', sub: '挑一道题，练习清楚回应', count: 0, advice: '30–180 秒' }
+    hero: { overline: '场景模拟', title: '练习真实场景中的表达', sub: '挑一道题，练习清楚回应', count: 0, advice: '30–90 秒' },
+    // 需求 11（2026-12-13）：题库分批渲染——首批 20 条，触底每批 +20，末批取剩余项
+    shownTotal: 0,
+    hasMore: false
   },
 
   onLoad(options) {
@@ -165,7 +170,7 @@ Page({
           title: heroMeta.heroTitle || heroFallback.title,
           sub: heroMeta.heroSub || heroFallback.sub,
           count: list.length,
-          advice: '30–180 秒'
+          advice: '30–90 秒'
         }
       })
       that.loadJobCats()
@@ -204,32 +209,28 @@ Page({
     this.setData({ subId: id }, () => this.apply())
   },
 
-  /** 状态 × 关键词组合过滤（内存过滤：场景/题池本来就是全量下发） */
+  /** 状态 × 小类目组合过滤（内存过滤：场景/题池本来就是全量下发）。
+   * 需求 01：搜索关键词维度已删；需求 11：全量匹配存 _matched（随机抽题用它，
+   * 未滚到底也能抽中后面的题），列表只渲染分批窗口。 */
   apply() {
     const status = this.data.status
-    const query = (this.data.query || '').trim().toLowerCase()
     const doneReady = Boolean(this._doneLoaded)
     const rootName = this.data.rootName
     const subId = this.data.subId
-    let shown = this.all || []
+    let matched = this.all || []
     // 未练/已练依赖已练集合：集合还没下发（_doneLoaded=false）时不过滤，行为等同「全部」
-    if (doneReady && status === 'done') shown = shown.filter((s) => practicedSet.has(String(s.id)))
-    if (doneReady && status === 'undone') shown = shown.filter((s) => !practicedSet.has(String(s.id)))
-    if (rootName) shown = shown.filter((s) => s.category === rootName)
-    if (subId) shown = shown.filter((s) => String(s.categoryId) === String(subId))
-    if (query) {
-      shown = shown.filter(
-        (s) =>
-          (s.title || '').toLowerCase().indexOf(query) >= 0 ||
-          (s.preview || '').toLowerCase().indexOf(query) >= 0 ||
-          (s.category || '').toLowerCase().indexOf(query) >= 0
-      )
-    }
-    this._shownTotal = shown.length
-    // 性能（第 5 轮 S2）：600 行全量 setData 每键 100-150KB、首开 600 节点重建。
-    // 截断前 100 条 + 底部提示，用户靠搜索不靠滑；输入再加 250ms debounce。
-    const LIMIT = 100
-    const rows = shown.slice(0, LIMIT).map((s) => ({
+    if (doneReady && status === 'done') matched = matched.filter((s) => practicedSet.has(String(s.id)))
+    if (doneReady && status === 'undone') matched = matched.filter((s) => !practicedSet.has(String(s.id)))
+    if (rootName) matched = matched.filter((s) => s.category === rootName)
+    if (subId) matched = matched.filter((s) => String(s.categoryId) === String(subId))
+    this._matched = matched
+    this._renderBatch(1)
+  },
+
+  /** 分批渲染窗口（需求 11）：batch 批 × PAGE 条，末批取剩余项；筛选切换从首批重载 */
+  _renderBatch(batch) {
+    const matched = this._matched || []
+    const rows = matched.slice(0, batch * PAGE).map((s) => ({
       id: s.id,
       no: s.no || 0,
       title: s.title,
@@ -240,9 +241,18 @@ Page({
     }))
     this.setData({
       shown: rows,
-      shownTotal: this._shownTotal,
-      shownTruncated: shown.length > LIMIT
+      shownTotal: matched.length,
+      hasMore: matched.length > rows.length
     })
+  },
+
+  /** 触底加载下一批（需求 11）：加载期间防重复追加（_batching 闸） */
+  onReachBottom() {
+    if (!this.data.hasMore || this._batching) return
+    this._batching = true
+    const next = Math.floor(this.data.shown.length / PAGE) + 1
+    this._renderBatch(next)
+    this._batching = false
   },
 
   tapStatus(e) {
@@ -251,30 +261,9 @@ Page({
     this.setData({ status: status }, () => this.apply())
   },
 
-  // 搜索实时过滤（输入即过滤）；不保存搜索历史。
-  // 250ms debounce（审查 S2）：大题库每键全量重建太重，停顿后一次算。
-  onSearch(e) {
-    this.setData({ query: e.detail.value || '' })
-    if (this._searchTimer) clearTimeout(this._searchTimer)
-    this._searchTimer = setTimeout(() => this.apply(), 250)
-  },
-
-  onUnload() {
-    if (this._searchTimer) clearTimeout(this._searchTimer)
-  },
-
-  onSearchTap() {
-    this.apply()
-  },
-
-  // 清空搜索框 → 回原列表（筛选状态保留）
-  onReset() {
-    this.setData({ query: '' }, () => this.apply())
-  },
-
-  // 无结果页的「清除筛选」：关键词与状态一起清
+  // 无结果页的「清除筛选」：状态与小类目一起清（搜索已删，需求 01）
   onClearFilter() {
-    this.setData({ query: '', status: 'all' }, () => this.apply())
+    this.setData({ status: 'all', subId: 0 }, () => this.apply())
   },
 
   goScene(id) {
@@ -298,12 +287,13 @@ Page({
   },
 
   tapRandom() {
-    const shown = this.data.shown
-    if (!shown.length) {
+    // 需求 11：随机一题从当前筛选的全部匹配题抽（_matched），不限于已渲染窗口
+    const pool = (this._matched && this._matched.length ? this._matched : this.data.shown) || []
+    if (!pool.length) {
       wx.showToast({ title: '没有可抽的题目', icon: 'none' })
       return
     }
-    const pick = shown[Math.floor(Math.random() * shown.length)]
+    const pick = pool[Math.floor(Math.random() * pool.length)]
     this.goScene(pick.id)
   },
 
