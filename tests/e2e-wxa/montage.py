@@ -3,7 +3,7 @@
 import sys, os
 from PIL import Image
 
-base = "/mnt/Projects/speakup/tests/e2e-wxa/artifacts/shots"
+base = os.path.join(os.path.dirname(os.path.abspath(__file__)), "artifacts", "shots")
 COLS, GAP, PAD = 4, 10, 20
 
 def montage(theme):
