@@ -2,7 +2,7 @@
 # 九言 UI 三主题截图 · 方案二本地（dell）
 # 注意：dell 无 fuser，清场用 ss+kill（端口残留=过期编译产物假 ENOENT，必清）
 set -e
-cd /mnt/Projects/speakup/tests/e2e-wxa
+cd "$(dirname "$0")"
 
 kill_port() {
   local pids
