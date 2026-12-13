@@ -3,7 +3,7 @@
  * 故事正文来自 GET /v1/stories/:id 的 content（JSON 字符串数组）。
  * 2026-12-07 拍板：60 秒阅读倒计时；龙哥需求 6（2026-12-10）：读完（或点「读完了」）
  * 直接进录音页——复述独立准备页（story-prep）正式删除，骨架与引导问题保留在本页
- * （v0.2.18 重接龙哥 PR#2：「这次练习的目标」+「复述骨架」两卡回歸，自选材料换 RETELL_HINT）。
+ * （v0.2.23：删「练习目标/复述骨架」两卡及数据，正文直接接回答卡）。
  * 自选材料（PRD §2.2）：id=0 时走 session 内存快照（cacheRef('story:0')，stories 页导入时挂入），
  * 不查库；label 显示「自选材料」而非「复述总结 · 自选」。
  */
@@ -15,9 +15,6 @@ const recorder = require('../../utils/recorder')
 const theme = require('../../utils/theme')
 
 const READ_COUNTDOWN = 60 // 拍板：阅读倒计时 60 秒，归零自动进录音页
-
-// 自选材料复述提示（demo retellSettings.hint 1:1；龙哥 PR#2 v0.2.18 重接）
-const RETELL_HINT = '先抓住核心观点，分点梳理，再用自己的话表达。'
 
 const EMOJI_RULES = [
   { key: '蝎', emoji: '🚶' },
@@ -44,15 +41,7 @@ function pickEmoji(title) {
   return '📖'
 }
 
-const GOALS = ['把故事的冲突、行动、结局讲清楚', '尝试用自己的话重新组织句子', '结尾加上一句自己的理解']
-
-// 复述骨架（原 story-prep 页内容并入：读完直接录，页面上给最后的提醒）
-const SKELETON = [
-  { key: '开头', text: '交代谁、在什么地方、遇到什么事（一到两句）' },
-  { key: '经过', text: '讲清冲突和行动：他怎么想、怎么做' },
-  { key: '转折', text: '最关键的一下（对话/意外/决定）' },
-  { key: '结尾', text: '结局 + 一句自己的理解或感受' }
-]
+// v0.2.23：删「练习目标/复述骨架」两卡及 GOALS/SKELETON 数据（龙哥已删过的卡，v0.2.18 重接时误接回，本次彻底移除）
 
 Page({
   data: {
@@ -63,8 +52,6 @@ Page({
     title: '',
     level: '入门',
     custom: false, // 自选材料：head 显示「自选材料」（PRD §2.2，id=0 走 session 快照）
-    goals: GOALS,
-    skeleton: SKELETON,
     paragraphs: [],
     questions: [],
     emoji: '📖',
@@ -150,8 +137,6 @@ Page({
       custom: custom,
       paragraphs: snap.paragraphs || [],
       questions: (snap.questions || []).slice(0, 3),
-      // 自选材料没有复述骨架（谁/哪里/冲突不适用），换 demo retellSettings.hint 一句提示
-      skeleton: custom ? [{ key: '提示', text: RETELL_HINT }] : SKELETON,
       emoji: pickEmoji(snap.title),
       countdown: READ_COUNTDOWN
     })

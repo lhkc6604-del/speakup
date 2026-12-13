@@ -60,7 +60,7 @@
   padding: 6rpx 18rpx;
   border-radius: var(--radius-ctl);
   background: var(--brand-soft);
-  color: var(--text-secondary);
+  color: var(--green-text);
   font-size: var(--fs-caption);
 }
 
@@ -150,7 +150,7 @@
   line-height: 1.1;
   font-weight: 700;
   letter-spacing: 0;
-  color: var(--text-primary);
+  color: var(--green-text);
   font-variant-numeric: tabular-nums;
 }
 
@@ -212,7 +212,7 @@
 }
 
 .mic-ico {
-  font-size: var(--fs-display);
+  font-size: 92rpx; /* 旧版手写 92 */
   line-height: 1;
   filter: saturate(0.6);
 }
@@ -363,7 +363,7 @@
 .privacy-title {
   font-size: var(--fs-body);
   font-weight: 700;
-  color: var(--text-primary);
+  color: var(--green-text);
 }
 
 .privacy-text {

@@ -32,7 +32,7 @@
   height: 54rpx;
   border-radius: 50%;
   background: var(--brand-soft);
-  color: var(--brand-strong);
+  color: var(--green-text);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -44,7 +44,7 @@
 .cal-month {
   font-size: var(--fs-body);
   font-weight: 700;
-  color: var(--text-primary);
+  color: var(--green-text);
 }
 
 .cal-week {
@@ -182,7 +182,7 @@
 .pe-title {
   font-size: var(--fs-body);
   font-weight: 700;
-  color: var(--text-primary);
+  color: var(--green-text);
 }
 
 .pe-desc {
@@ -269,7 +269,7 @@
   text-align: right;
   font-size: var(--fs-caption);
   font-weight: 700;
-  color: var(--text-primary);
+  color: var(--green-text);
 }
 
 .trend-note {
@@ -310,7 +310,7 @@
 .hist-score {
   font-size: var(--fs-body);
   font-weight: 700;
-  color: var(--text-primary);
+  color: var(--green-text);
 }
 
 /* 筛选 chips */
@@ -324,7 +324,7 @@
   padding: 12rpx 28rpx;
   margin-right: 14rpx;
   border-radius: var(--radius-pill);
-  background: var(--tint-warm);
+  background: var(--sand);
   font-size: var(--fs-caption);
   color: var(--text-secondary);
 }
@@ -342,7 +342,7 @@
 }
 
 .gate-ico {
-  font-size: var(--fs-num);
+  font-size: 72rpx; /* 旧版手写 72，回档防图标变小 */
   line-height: 1;
 }
 
@@ -371,7 +371,7 @@
   padding: 16rpx 22rpx;
   border-radius: var(--radius-ctl);
   background: var(--surface-3);
-  color: var(--text-secondary);
+  color: var(--green-deep);
   font-size: var(--fs-caption);
   line-height: 1.6;
 }

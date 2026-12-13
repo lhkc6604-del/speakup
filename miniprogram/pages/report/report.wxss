@@ -30,16 +30,16 @@
   gap: 12rpx;
   font-size: var(--fs-body);
   font-weight: 700;
-  color: var(--text-secondary);
+  color: var(--green-text);
 }
 
 .badge-star {
   font-size: var(--fs-body);
-  color: var(--accent-deep);
+  color: var(--green-text);
 }
 
 .total {
-  font-size: var(--fs-display);
+  font-size: 96rpx; /* 旧版手写 96，防 token 回 108 爆大 */
   line-height: 1;
   font-weight: 700;
   color: var(--accent-deep);
@@ -97,7 +97,7 @@
 .block-title {
   font-size: var(--fs-body);
   font-weight: 700;
-  color: var(--text-primary);
+  color: var(--green-text);
 }
 
 .block-body {
@@ -111,7 +111,7 @@
 
 .quote-label {
   font-size: var(--fs-caption);
-  color: var(--text-primary);
+  color: var(--green-deep);
   font-weight: 700;
 }
 
@@ -181,7 +181,7 @@
 .ref-title {
   font-size: var(--fs-body);
   font-weight: 700;
-  color: var(--text-primary);
+  color: var(--green-text);
 }
 
 .ref-desc {

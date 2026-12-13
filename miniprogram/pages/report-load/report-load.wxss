@@ -27,7 +27,7 @@
   margin-top: 56rpx;
   font-size: var(--fs-title);
   font-weight: 700;
-  color: var(--text-primary);
+  color: var(--green-text);
   text-align: center;
 }
 
@@ -84,7 +84,7 @@
 }
 
 .state-ico {
-  font-size: var(--fs-display);
+  font-size: 96rpx; /* 旧版手写 96 */
   line-height: 1;
 }
 

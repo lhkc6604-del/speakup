@@ -30,7 +30,7 @@
   font-size: var(--fs-display);
   line-height: 1;
   font-weight: 800;
-  color: var(--accent-deep);
+  color: var(--green-text);
   letter-spacing: 4rpx;
 }
 
@@ -141,9 +141,9 @@
 }
 
 .count-unlimited {
-  font-size: var(--fs-num);
+  font-size: 64rpx; /* 旧版手写 64 */
   font-weight: 700;
-  color: var(--text-primary);
+  color: var(--green-text);
   letter-spacing: 2rpx;
 }
 
@@ -232,7 +232,7 @@
 
 .page-scene .card-title {
   font-size: var(--fs-caption);
-  color: var(--text-primary);
+  color: var(--green-deep);
   margin-bottom: 12rpx;
 }
 
@@ -289,7 +289,7 @@
 
 .ref-arrow {
   font-size: var(--fs-caption);
-  color: var(--text-tertiary);
+  color: var(--green-text);
 }
 
 .ref-title {

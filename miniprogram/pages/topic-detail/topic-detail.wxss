@@ -18,9 +18,9 @@ page {
 
 .page-h2 {
   margin: 22rpx 0 26rpx; /* h2 margin 0 0 14px */
-  font-size: var(--fs-title); /* clamp(23px,6vw,28px) @390≈23.4px */
+  font-size: 46rpx; /* 旧 clamp≈23.4px */
   font-weight: 700;
-  color: var(--text-primary);
+  color: var(--green-text);
 }
 
 /* ---------- hero（浅绿板块头） ---------- */
@@ -47,12 +47,12 @@ page {
 
 .hero-overline {
   font-size: var(--fs-caption);
-  color: var(--text-secondary);
+  color: var(--green-deep);
 }
 
 .hero-title {
   margin: 4rpx 0 16rpx; /* strong margin 2px 0 8px */
-  font-size: var(--fs-title); /* clamp(22px,5vw,28px) @390→22px */
+  font-size: 44rpx; /* 旧 clamp=22px */
   font-weight: 700;
   line-height: 1.35;
   color: var(--text-primary);
@@ -141,7 +141,7 @@ page {
   border-radius: var(--radius-pill);
   background: var(--brand-soft);
   font-size: var(--fs-caption);
-  color: var(--text-secondary);
+  color: var(--green-text);
 }
 
 /* ---------- 换一道题 ---------- */

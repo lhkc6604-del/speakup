@@ -206,7 +206,7 @@ page {
 
 .row-cat {
   background: var(--brand-soft);
-  color: var(--text-secondary);
+  color: var(--green-text);
 }
 
 .row-done {
@@ -216,7 +216,7 @@ page {
 
 .row-chevron {
   flex: 0 0 auto;
-  color: var(--brand-strong);
+  color: var(--green-text);
   opacity: 0.45;
   font-size: var(--fs-body);
 }
@@ -280,7 +280,7 @@ page {
   z-index: -1;
   right: 18rpx;
   top: -30rpx;
-  font-size: var(--fs-display);
+  font-size: 150rpx; /* 旧版手写 150 */
   line-height: 1;
   color: var(--on-block);
   opacity: 0.08;

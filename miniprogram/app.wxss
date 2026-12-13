@@ -27,11 +27,14 @@
 
 page {
   /* ── 字号阶 ── */
-  --fs-display: 68rpx;
-  --fs-num: 56rpx;
-  --fs-title: 44rpx;
-  --fs-body: 34rpx;
-  --fs-caption: 26rpx;
+  /* ── 字号阶（v0.2.23 回档：正文/辅助/标题/数字回 v0.2.18 手写档，display 回开屏 108）──
+   * body 28=旧 .para/.btn 14px；caption 24=旧辅助 12px；title 36=旧 .sec-title；num 52=旧 me 数字档。
+   * 个别旧值分化的元素在页面内单点覆写（.page-title 56 / .hero-title 46 / .gate-ico 72 等）。 */
+  --fs-display: 108rpx;
+  --fs-num: 52rpx;
+  --fs-title: 36rpx;
+  --fs-body: 28rpx;
+  --fs-caption: 24rpx;
 
   /* ── 间距阶 ── */
   --sp-1: 16rpx;
@@ -68,6 +71,9 @@ page {
   --text-primary: #16241D;
   --text-secondary: #4A5B52;
   --text-tertiary: #6C7C72;
+  --green-text: #23604E; /* v0.2.18 正本色：浅底上的墨绿标题/数字（对比度已验 >=4.5），v0.2.23 标题退绿复用 */
+  --green-deep: #2C6350; /* v0.2.18 正本色：倒计时大数字深绿 */
+  --sand: #EFE2D3; /* v0.2.18 正本色：筛选标签沙橙底 */
   --line: rgba(22, 36, 29, 0.10);
   --line-strong: rgba(22, 36, 29, 0.18);
   --brand: #1D5C46;
@@ -140,6 +146,9 @@ page {
   --text-primary: #E4EBE6;
   --text-secondary: #A3B0A8;
   --text-tertiary: #7C8A82;
+  --green-text: #86C0A6; /* 墨夜：浅荷绿标题（v0.2.18 正本值，压暗底可读） */
+  --green-deep: #A9D7C2;
+  --sand: #2B2A22;
   --line: rgba(228, 235, 230, 0.12);
   --line-strong: rgba(228, 235, 230, 0.20);
   --brand: #8CC5A5;
@@ -201,6 +210,9 @@ page {
   --text-primary: #1D2A23;
   --text-secondary: #4F5A52;
   --text-tertiary: #6E756C;
+  --green-text: #24503F; /* 日光白：深绿标题（v0.2.18 正本值） */
+  --green-deep: #24503F;
+  --sand: #EFE5D8;
   --line: rgba(29, 42, 35, 0.12);
   --line-strong: rgba(29, 42, 35, 0.20);
   --brand: #1F5040;
@@ -274,10 +286,11 @@ view, text, scroll-view, button, input, textarea, canvas {
 }
 
 .page-title {
-  font-size: var(--fs-title);
-  font-weight: 700;
-  letter-spacing: 1rpx;
-  color: var(--text-primary);
+  /* v0.2.23：旧版页面大标题手写 56rpx + 墨绿，token 回档后单点覆写防变小 */
+  font-size: 56rpx;
+  font-weight: 800;
+  letter-spacing: 2rpx;
+  color: var(--green-text);
 }
 
 .head-left {
@@ -290,7 +303,7 @@ view, text, scroll-view, button, input, textarea, canvas {
   padding: 6rpx 20rpx;
   border-radius: var(--radius-pill);
   background: var(--brand-soft);
-  color: var(--brand-strong);
+  color: var(--green-text);
   font-size: var(--fs-caption);
   font-weight: 600;
   white-space: nowrap;
@@ -339,10 +352,11 @@ view, text, scroll-view, button, input, textarea, canvas {
 
 .hero-title {
   margin-top: var(--sp-1);
-  font-size: var(--fs-num);
+  /* 旧版门面标题手写 46rpx，单点覆写 */
+  font-size: 46rpx;
   line-height: 1.34;
   font-weight: 700;
-  color: var(--text-primary);
+  color: var(--green-text);
 }
 
 .hero-sub {
@@ -400,8 +414,8 @@ view, text, scroll-view, button, input, textarea, canvas {
 
 .card-title {
   font-size: var(--fs-body);
-  font-weight: 700;
-  color: var(--text-primary);
+  font-weight: 800;
+  color: var(--green-text);
   margin-bottom: var(--sp-2);
 }
 
@@ -426,7 +440,7 @@ view, text, scroll-view, button, input, textarea, canvas {
 .row-value {
   font-size: var(--fs-body);
   font-weight: 600;
-  color: var(--text-primary);
+  color: var(--green-text);
   text-align: right;
 }
 
@@ -440,8 +454,8 @@ view, text, scroll-view, button, input, textarea, canvas {
 
 .sec-title {
   font-size: var(--fs-title);
-  font-weight: 700;
-  color: var(--text-primary);
+  font-weight: 800;
+  color: var(--green-text);
 }
 
 .sec-more {
@@ -483,13 +497,13 @@ view, text, scroll-view, button, input, textarea, canvas {
 
 .btn-ghost {
   background: transparent;
-  color: var(--brand-strong);
+  color: var(--green-text);
   border: 2rpx solid var(--brand-line);
 }
 
 .btn-white {
   background: var(--surface);
-  color: var(--brand-strong);
+  color: var(--green-text);
   border: 2rpx solid var(--line);
 }
 
@@ -556,7 +570,7 @@ button.btn-block { width: 100%; }
 
 .tip-mint {
   background: var(--brand-soft);
-  color: var(--brand-strong);
+  color: var(--green-deep);
 }
 
 .tip-lines { flex: 1; }
@@ -573,7 +587,7 @@ button.btn-block { width: 100%; }
   margin-top: var(--sp-3);
   text-align: center;
   font-size: var(--fs-caption);
-  color: var(--brand-strong);
+  color: var(--green-text);
 }
 
 .mute-note {
@@ -683,7 +697,7 @@ button.btn-block { width: 100%; }
 .mod-title {
   font-size: var(--fs-body);
   font-weight: 700;
-  color: var(--text-primary);
+  color: var(--green-text);
 }
 
 .mod-desc {
@@ -699,7 +713,7 @@ button.btn-block { width: 100%; }
 }
 
 /* ---------- 通用文本 ---------- */
-.txt-green { color: var(--brand-strong); }
+.txt-green { color: var(--green-text); }
 .txt-accent { color: var(--accent-deep); }
 .txt-muted { color: var(--text-secondary); }
 .bold { font-weight: 700; }

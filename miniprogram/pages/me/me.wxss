@@ -28,7 +28,7 @@
   gap: 12rpx;
   font-size: var(--fs-body);
   font-weight: 700;
-  color: var(--text-primary);
+  color: var(--green-text);
 }
 
 .edit-ico {
@@ -92,7 +92,7 @@
 .metric-num {
   font-size: var(--fs-num);
   font-weight: 800;
-  color: var(--text-primary);
+  color: var(--green-text);
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
 }
@@ -125,14 +125,14 @@
 .gate-soft-title {
   font-size: var(--fs-caption);
   font-weight: 700;
-  color: var(--text-primary);
+  color: var(--green-deep);
 }
 
 .gate-soft-desc {
   margin-top: 8rpx;
   font-size: var(--fs-caption);
   line-height: 1.6;
-  color: var(--text-secondary);
+  color: var(--green-deep);
 }
 
 .gate-soft-btn {
@@ -142,7 +142,7 @@
 
 /* 会员徽章：用户卡里的到期时间行（quota.member_until，预留累加取最新值） */
 .member-badge {
-  color: var(--text-primary);
+  color: var(--green-deep);
   font-weight: 600;
 }
 
@@ -172,7 +172,7 @@
 .remind-title {
   font-size: var(--fs-body);
   font-weight: 700;
-  color: var(--text-primary);
+  color: var(--green-text);
 }
 
 .remind-desc {
@@ -226,7 +226,7 @@ button.set-btn {
 .set-title {
   font-size: var(--fs-body);
   font-weight: 700;
-  color: var(--text-primary);
+  color: var(--green-text);
 }
 
 .set-desc {
@@ -389,7 +389,7 @@ button.foot-link::after {
   text-align: center;
   border-radius: 50%;
   background: var(--brand-soft);
-  color: var(--brand-strong);
+  color: var(--green-deep);
   font-size: var(--fs-caption);
   font-weight: 700;
   margin-right: 14rpx;

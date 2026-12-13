@@ -1,11 +1,11 @@
 .story-card {
-  padding: 26rpx;
+  padding: 30rpx 32rpx;
 }
 
 .story-cover {
   padding: 40rpx 20rpx 34rpx;
   border-radius: var(--radius-ctl);
-  background: var(--tint-warm);
+  background: var(--sand);
   text-align: center;
 }
 
@@ -18,7 +18,7 @@
   margin-top: 16rpx;
   font-size: var(--fs-title);
   font-weight: 700;
-  color: var(--text-primary);
+  color: var(--green-text);
   letter-spacing: 2rpx;
 }
 
@@ -28,7 +28,8 @@
 
 .para {
   margin-bottom: 26rpx;
-  font-size: var(--fs-body);
+  /* v0.2.23 铺满收紧：正文回 v0.2.18 实值 31rpx（15.5px）+ 行距 2，一屏内容量与昨天一致 */
+  font-size: 31rpx;
   line-height: 2;
   color: var(--text-primary);
   text-align: justify;
@@ -72,61 +73,19 @@
 }
 
 .read-count-num {
-  font-size: var(--fs-display);
+  font-size: 76rpx; /* 旧版手写 76，防 token 回 108 爆大 */
   font-weight: 700;
   line-height: 1;
-  color: var(--accent-deep);
+  color: var(--green-deep);
 }
 
 .read-count-unit {
   font-size: var(--fs-body);
   font-weight: 600;
-  color: var(--text-secondary);
+  color: var(--green-deep);
 }
 
-/* ══════════ 训练目标 + 复述骨架（v0.2.18 重接龙哥 PR#2；配色走主题 token 保三主题可读性）══════════ */
-.goal-head {
-  display: flex;
-  align-items: center;
-  gap: 12rpx;
-  margin-bottom: 16rpx;
-}
-
-.goal-ico { font-size: var(--fs-body); }
-
-.goal-title {
-  font-size: var(--fs-body);
-  font-weight: 700;
-  color: var(--brand);
-}
-
-.goal-item {
-  padding: 8rpx 0;
-  font-size: var(--fs-caption);
-  line-height: 1.7;
-  color: var(--text-primary);
-}
-
-/* 复述骨架（自 story-prep 页并入） */
-.sk-item {
-  display: flex;
-  gap: 18rpx;
-  padding: 16rpx 0;
-  border-bottom: 2rpx solid var(--line);
-}
-
-.sk-item:last-child { border-bottom: none; }
-
-.sk-key {
-  flex: 0 0 96rpx;
-  font-size: var(--fs-caption);
-  font-weight: 700;
-  color: var(--accent-deep);
-}
-
-.sk-text {
-  flex: 1;
-  font-size: var(--fs-caption);
-  line-height: 1.7;
-  color: var(--text-primary);
+/* v0.2.23 铺满收紧：本页卡内留白回 v0.2.18 实值 30×32rpx（token 全局值偏大，只覆写阅读页） */
+.card {
+  padding: 30rpx 32rpx;
 }

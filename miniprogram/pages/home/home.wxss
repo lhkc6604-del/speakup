@@ -427,7 +427,7 @@
   padding: 3rpx 14rpx;
   border-radius: var(--radius-pill);
   background: var(--brand-soft);
-  color: var(--brand-strong);
+  color: var(--green-deep);
   font-size: var(--fs-caption);
   font-weight: 700;
   line-height: 1.4;
@@ -572,7 +572,7 @@
   padding: 16rpx 22rpx;
   border-radius: var(--radius-ctl);
   background: var(--surface-3);
-  color: var(--text-secondary);
+  color: var(--green-deep);
   font-size: var(--fs-caption);
   line-height: 1.6;
 }
