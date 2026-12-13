@@ -22,14 +22,14 @@ page {
   color: var(--green-text);
 }
 
-/* ---------- hero（板块说明） ---------- */
+/* ---------- hero（板块说明；需求 10：与导入按钮/状态选中项同色 --brand/--on-brand） ---------- */
 .hero {
   position: relative;
   isolation: isolate;
   margin-bottom: 26rpx; /* 14px */
   padding: 34rpx 38rpx; /* 18px 20px */
   border-radius: var(--radius-card);
-  background: var(--tint-green);
+  background: var(--brand);
 }
 
 .hero-deco {
@@ -40,13 +40,14 @@ page {
   transform: translateY(-50%);
   font-size: var(--fs-display);
   line-height: 1;
-  color: var(--brand-strong);
+  color: var(--on-brand); /* 需求 10：深底上星芒随前景色 */
   opacity: 0.18;
 }
 
 .hero-overline {
   font-size: var(--fs-caption);
-  color: var(--green-deep);
+  color: var(--on-brand);
+  opacity: 0.78;
 }
 
 .hero-title {
@@ -54,13 +55,14 @@ page {
   font-size: var(--fs-title);
   font-weight: 700;
   line-height: 1.35;
-  color: var(--text-primary);
+  color: var(--on-brand);
 }
 
 .hero-sub {
   margin: 0;
   font-size: var(--fs-body);
-  color: var(--text-secondary);
+  color: var(--on-brand);
+  opacity: 0.82;
 }
 
 /* ---------- 筛选条（全部 / 未练 / 已练，单行胶囊） ---------- */
@@ -117,6 +119,15 @@ page {
   border-color: var(--brand-strong);
   background: var(--brand-soft);
   color: var(--brand-strong);
+  font-weight: 700;
+}
+
+/* 需求 10（2026-12-13）：状态行选中项实底突出，颜色与标题卡/导入按钮一致；
+ * 小类目行（.cat-row 内）复用同名类但保持原浅底样式，不随状态行变色 */
+.filter-row .filter-chip-on {
+  border-color: var(--brand);
+  background: var(--brand);
+  color: var(--on-brand);
   font-weight: 700;
 }
 
@@ -284,8 +295,8 @@ page {
   justify-content: center;
   padding: 0 28rpx;
   border-radius: var(--radius-pill);
-  background: var(--brand-block);
-  color: var(--on-block);
+  background: var(--brand); /* 需求 10：与标题卡/状态选中项同色 */
+  color: var(--on-brand);
   font-weight: 700;
   font-size: var(--fs-caption);
 }

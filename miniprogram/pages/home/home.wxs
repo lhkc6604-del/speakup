@@ -11,8 +11,10 @@
 var TH = 48 // 换题阈值（px，与旧逻辑一致）
 var LOCK = 10 // 轴锁死区（px）
 var DAMP = 420 // 阻尼：位移越大阻力越大，卡片拖不出屏
-var FLY_EASE = 'transform 0.34s cubic-bezier(0.30, 0.72, 0.33, 1), opacity 0.30s ease'
-var BACK_EASE = 'transform 0.26s cubic-bezier(0.34, 1.4, 0.44, 1), opacity 0.22s ease' // 轻微过冲回弹
+// 需求 18（2026-12-13）：删透明度过渡分量——任何可见卡面不透明度恒 100%，
+// 层次只靠 transform；离场卡飞出全程不透明，出屏后由 rest() 归位
+var FLY_EASE = 'transform 0.34s cubic-bezier(0.30, 0.72, 0.33, 1)'
+var BACK_EASE = 'transform 0.26s cubic-bezier(0.34, 1.4, 0.44, 1)' // 轻微过冲回弹
 
 // 三层的静息样式（与 home.wxss 的 .jy-deck-l2/l3 保持一致）
 // 缩放加大 + 下移收窄：静止时只露「叠卡厚度」，滑动时下层卡再向上长出来。
@@ -40,7 +42,7 @@ function deck(owner) {
 // 三层归位（瞬时重排，无过渡；被顶层卡遮住看不见）
 function rest(d) {
   if (d.l1) d.l1.setStyle({ transition: 'none', transform: 'translateX(0) rotate(0deg)', opacity: '1' })
-  if (d.l2) d.l2.setStyle({ transition: 'none', transform: REST_L2, opacity: '0.9' })
+  if (d.l2) d.l2.setStyle({ transition: 'none', transform: REST_L2, opacity: '1' })
   if (d.l3) d.l3.setStyle({ transition: 'none', transform: REST_L3, opacity: '0' })
 }
 
@@ -50,14 +52,15 @@ function follow(d, p) {
     d.l2.setStyle({
       transition: 'none',
       transform: 'translate3d(0, ' + OFF_L2 * (1 - p) + 'px, 0) scale(' + (0.955 + 0.045 * p) + ')',
-      opacity: String(0.9 + 0.1 * p)
+      opacity: '1'
     })
   }
   if (d.l3) {
+    // 未露出的预加载层保持隐藏（需求 18 允许），露出前就是同色卡
     d.l3.setStyle({
       transition: 'none',
       transform: 'translate3d(0, ' + OFF_L3 * (1 - p) + 'px, 0) scale(' + (0.91 + 0.045 * p) + ')',
-      opacity: String(0.24 * p)
+      opacity: '0'
     })
   }
 }
@@ -104,7 +107,7 @@ function end(e, owner) {
   if (!st.moved || st.axis !== 'x' || Math.abs(dx) < TH) {
     // 未达标：回弹，什么都不换
     if (d0.l1) d0.l1.setStyle({ transition: BACK_EASE, transform: 'translateX(0) rotate(0deg)', opacity: '1' })
-    if (d0.l2) d0.l2.setStyle({ transition: BACK_EASE, transform: REST_L2, opacity: '0.9' })
+    if (d0.l2) d0.l2.setStyle({ transition: BACK_EASE, transform: REST_L2, opacity: '1' })
     if (d0.l3) d0.l3.setStyle({ transition: BACK_EASE, transform: REST_L3, opacity: '0' })
     owner.callMethod('onDeckCancel', {})
     return
@@ -112,23 +115,22 @@ function end(e, owner) {
   // 达标但没有预取内容：卡片不飞出（飞出去就等于「空等」），回弹到原位走服务端老路径
   if (!st.hasNext) {
     if (d0.l1) d0.l1.setStyle({ transition: BACK_EASE, transform: 'translateX(0) rotate(0deg)', opacity: '1' })
-    if (d0.l2) d0.l2.setStyle({ transition: BACK_EASE, transform: REST_L2, opacity: '0.9' })
+    if (d0.l2) d0.l2.setStyle({ transition: BACK_EASE, transform: REST_L2, opacity: '1' })
     if (d0.l3) d0.l3.setStyle({ transition: BACK_EASE, transform: REST_L3, opacity: '0' })
     owner.callMethod('onDeckCommitNoNext', {})
     return
   }
-  // 达标：顶层卡飞出（透明度同步渐变 → 沉浸感，不是硬切），下层卡浮起补位
+  // 达标：顶层卡飞出（全程不透明，出屏即不可见），下层卡浮起补位；无透明度过渡
   var dir = dx > 0 ? 1 : -1
   st.busy = true
   if (d0.l1) {
     d0.l1.setStyle({
       transition: FLY_EASE,
-      transform: 'translateX(' + dir * 110 + 'vw) rotate(' + dir * 16 + 'deg)',
-      opacity: '0'
+      transform: 'translateX(' + dir * 110 + 'vw) rotate(' + dir * 16 + 'deg)'
     })
   }
   if (d0.l2) d0.l2.setStyle({ transition: FLY_EASE, transform: REST_L2, opacity: '1' })
-  if (d0.l3) d0.l3.setStyle({ transition: FLY_EASE, transform: REST_L3, opacity: '0.9' })
+  if (d0.l3) d0.l3.setStyle({ transition: FLY_EASE, transform: REST_L3, opacity: '1' })
   owner.callMethod('onDeckCommit', { dir: dir })
 }
 

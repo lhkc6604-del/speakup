@@ -130,7 +130,7 @@
      不再溢出到宫格。
      用 margin 而不是 padding：padding 会压缩内容区、把 L1 卡片挤矮。
      18px = 叠卡最大位移 12px（L3）+ 6px 呼吸空间。 */
-  margin-bottom: 36rpx;
+  margin-bottom: 26rpx;
 }
 
 /* 牌堆层叠（2026-12-13 沉浸式）：对标「稳稳表达」的 deck rc0/rc1/rc2
@@ -153,21 +153,15 @@
   z-index: 3;
 }
 
+/* 需求 18（2026-12-13）：前后卡始终同色——下层卡共用当前主题渐变 --hero-bg，
+ * 删暗一档专用底色与黑色内阴影；层次只靠位移/缩放/外阴影表达，
+ * 任何可见卡面不透明度 100%，无灰黑遮罩、无亮度滤镜、无透明度过渡 */
 .jy-deck .jy-deck-l2 {
   z-index: 2;
   transform: translate3d(0, 8px, 0) scale(0.955);
-  opacity: 0.9;
-}
-
-/* 下层卡压暗 + 独立底色（2026-12-13）：
-   ① 选择器修正：原来写的是 `.jy-deck-l2 .jy-hero`（后代），但结构上
-      L2 节点自己就是 `.jy-hero.jy-deck-l2`，内部没有另一个 .jy-hero ——
-      这条规则从来没匹配上，压暗一直是 0。
-   ② 露出的边改用 --hero-bg-l2（比顶卡暗一档）：光靠 0.14 黑罩在浅绿底上
-      只降 4% 亮度，肉眼看不出是另一张卡；换底色才读得出「一叠牌」。 */
-.jy-deck .jy-deck-l2 {
-  background: var(--hero-bg-l2);
-  box-shadow: inset 0 0 0 999rpx rgba(0, 0, 0, 0.08), 0 12rpx 32rpx var(--hero-shadow);
+  opacity: 1;
+  background: var(--hero-bg);
+  box-shadow: 0 12rpx 32rpx var(--hero-shadow);
 }
 
 .jy-deck .jy-deck-l3 {
@@ -209,7 +203,7 @@
 .jy-hero {
   position: relative;
   box-sizing: border-box;
-  padding: 36rpx 32rpx 28rpx;
+  padding: 24rpx 26rpx 16rpx;
   border-radius: 40rpx;
   background: var(--hero-bg);
   box-shadow: 0 12rpx 32rpx var(--hero-shadow);
@@ -273,13 +267,13 @@
 
 .jy-hero-title {
   position: relative;
-  margin-top: 20rpx;
+  margin-top: 10rpx;
   /* 龙哥需求 11：40→32rpx 调小一档，加粗/颜色/左对齐不动 */
   font-size: 32rpx;
   font-weight: 700;
   /* 行高与两行最小高硬编码同源：单行/两行题卡高恒定 → 换题时下方模块纹丝不动（需求 1 前置） */
-  line-height: 44rpx;
-  min-height: 88rpx;
+  line-height: 40rpx;
+  min-height: 80rpx;
   color: var(--hero-fg);
   /* 锁两行；3 行截尾是极端长题的隐形兜底（运营录入限 40 字） */
   display: -webkit-box;
@@ -291,9 +285,11 @@
 .jy-hero-tags {
   position: relative;
   display: flex;
-  flex-wrap: wrap;
+  /* 需求 16：1–5 个标签稳定一行（nowrap），保证推荐区高度稳定 → 换题时下方模块不动 */
+  flex-wrap: nowrap;
+  overflow: hidden;
   gap: 12rpx;
-  margin-top: 20rpx;
+  margin-top: 10rpx;
 }
 
 .jy-hero-tag {
@@ -307,7 +303,7 @@
 
 .jy-hero-meta {
   position: relative;
-  margin-top: 20rpx;
+  margin-top: 10rpx;
   font-size: 25rpx;
   color: var(--hero-fg-soft);
 }
@@ -315,36 +311,24 @@
 .jy-hero-actions {
   position: relative;
   display: flex;
-  gap: 18rpx;
-  margin-top: 26rpx;
+  margin-top: 14rpx;
 }
 
-.jy-hero-go,
-.jy-hero-change {
+/* 需求 16：通栏主按钮，麦克风与文字整体居中；换题次按钮已删 */
+.jy-hero-go {
   display: flex;
-  flex: 1;
+  width: 100%;
   align-items: center;
   justify-content: center;
   gap: 12rpx;
-  min-height: 82rpx;
+  min-height: 76rpx;
   box-sizing: border-box;
   border-radius: var(--radius-ctl);
   font-size: 30rpx;
   font-weight: 600;
-}
-
-/* 主按钮：白底深绿字（浅色卡上反差最大） */
-.jy-hero-go {
   background: var(--hero-btn-bg);
   color: var(--hero-btn-fg);
   box-shadow: 0 8rpx 20rpx rgba(31, 92, 56, 0.12);
-}
-
-/* 次按钮：半透明白玻璃感 */
-.jy-hero-change {
-  background: var(--hero-btn-2-bg);
-  border: 2rpx solid var(--hero-btn-2-line);
-  color: var(--hero-btn-2-fg);
 }
 
 .jy-hero-ico {
@@ -359,20 +343,21 @@
 .jy-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20rpx;
-  margin-top: 12rpx;
+  gap: 12rpx;
+  margin-top: 8rpx;
 }
 
 .jy-grid-cat {
-  margin-top: 16rpx;
+  margin-top: 8rpx;
 }
 
 .jy-tile {
   box-sizing: border-box;
-  min-height: 172rpx;
-  padding: 26rpx 24rpx;
+  min-height: 144rpx;
+  padding: 18rpx 20rpx;
   border-radius: var(--radius-ctl);
-  background: var(--surface);
+  /* 需求 01.2（2026-12-13）：八卡纯白 100% 不透明，两主题同值；墨夜用深色卡内字与图标 */
+  background: #FFFFFF;
   box-shadow: 0 6rpx 20rpx var(--shadow);
 }
 
@@ -382,12 +367,13 @@
   gap: 16rpx;
 }
 
-/* 图标：圆形/方形浅色底 = 三类练习的分组语义（替代被删掉的区块标题） */
+/* 图标：圆形/方形浅色底 = 三类练习的分组语义（替代被删掉的区块标题）
+ * 需求 16 一屏预算（2026-12-13）：ico 实宽 54rpx（原 64）→ desc 对齐边 70rpx 同步 */
 .jy-tile-ico {
   flex: 0 0 auto;
-  width: 36rpx;
-  height: 36rpx;
-  padding: 14rpx;
+  width: 30rpx;
+  height: 30rpx;
+  padding: 12rpx;
   box-sizing: content-box;
   border-radius: var(--radius-ctl);
   background: var(--surface-3);
@@ -412,47 +398,27 @@
   flex: 0 0 auto;
   padding: 3rpx 14rpx;
   border-radius: var(--radius-pill);
-  background: var(--brand-soft);
-  color: var(--green-deep);
+  background: rgba(29, 92, 70, 0.10);
+  color: #1D5C46;
   font-size: var(--fs-caption);
   font-weight: 700;
   line-height: 1.4;
 }
 
 .jy-tile-desc {
-  margin-top: 14rpx;
-  padding-left: 68rpx;
+  margin-top: 8rpx;
+  /* 需求 01.2：说明左边缘对齐标题文字（ico 实宽 64+gap 16=80rpx，原 68 偏 6px 的根因） */
+  padding-left: 70rpx; /* 与 ico 实宽 54+gap 16 对齐 */
   font-size: var(--fs-caption);
-  line-height: 1.6;
-  color: var(--text-primary);
+  line-height: 1.45;
+  color: rgba(22, 36, 29, 0.72);
   white-space: pre-line;
 }
 
-/* ── v5 拍板 D3-B：页面内色阶递进（tier2/3/4 逐档加深，tier1 保持白卡）──
- * 底色/图标底/副文字色全走主题变量（app.wxss --tile-*），三主题自动换肤；
- * 主字统一 --ink、副字用 --tile-desc 随底加深（浅色主题）/提亮（墨夜），全部 >=4.5:1 */
-.jy-tier-2 {
-  background: var(--surface-2);
-}
-
-.jy-tier-3 {
-  background: var(--surface-3);
-}
-
-.jy-tier-4 {
-  background: var(--surface-4);
-}
-
-.jy-tier-2 .jy-tile-ico,
-.jy-tier-3 .jy-tile-ico,
-.jy-tier-4 .jy-tile-ico {
-  background: var(--glass);
-}
-
-.jy-tier-2 .jy-tile-desc,
-.jy-tier-3 .jy-tile-desc,
-.jy-tier-4 .jy-tile-desc {
-  color: var(--text-secondary);
+/* ── 需求 01.2（2026-12-13）：八卡统一纯白，删 tier 色阶递进（tier 类名保留在结构里作数据语义）──
+ * 卡内文字/图标固定深墨色（白底 >=4.5:1，两主题同值，墨夜不再反色） */
+.jy-tile-head .jy-tile-name {
+  color: #16241D;
 }
 
 /* ══════════════════ 骨架 / 失败 / 门禁 ══════════════════ */
@@ -566,4 +532,65 @@
 .trial-link {
   font-weight: 650;
   text-decoration: underline;
+}
+
+/* ── 需求 16（2026-12-13）：小屏紧凑档（windowHeight≤667 → jy-home-compact）──
+ * 先收紧留白/行距/卡内边距，保证推荐卡+八卡+底栏一屏放下；不动文案与点击区。
+ * 小屏预算实测（390 逻辑宽校准 runner=屏高-64 导航-49 tabBar）：667 机可用 ≈554px。
+ * 标题单行位：换题时单/双行题切换有 ~20px 微跳（大屏两行锁定不受影响，需求 1 主场在常规屏）。 */
+.jy-home-compact .jy-hero {
+  padding: 16rpx 22rpx 12rpx;
+  border-radius: 34rpx;
+}
+.jy-home-compact .jy-hero-title {
+  min-height: 40rpx;
+}
+.jy-home-compact .jy-hero-title {
+  margin-top: 6rpx;
+  line-height: 40rpx;
+  min-height: 40rpx;
+}
+.jy-home-compact .jy-hero-tags,
+.jy-home-compact .jy-hero-meta {
+  margin-top: 8rpx;
+}
+.jy-home-compact .jy-hero-actions {
+  margin-top: 10rpx;
+}
+.jy-home-compact .jy-hero-go {
+  min-height: 68rpx;
+  font-size: 28rpx;
+}
+.jy-home-compact .jy-deck {
+  margin-bottom: 26rpx; /* 叠卡位移 12px=24rpx + 4rpx 呼吸，不能小于叠卡厚度 */
+}
+.jy-home-compact .jy-grid {
+  gap: 10rpx;
+  margin-top: 4rpx;
+}
+.jy-home-compact .jy-grid-cat {
+  margin-top: 4rpx;
+}
+.jy-home-compact .jy-tile {
+  min-height: 104rpx;
+  padding: 8rpx 14rpx;
+}
+.jy-home-compact .jy-tile-head {
+  gap: 12rpx;
+}
+.jy-home-compact .jy-tile-ico {
+  width: 24rpx;
+  height: 24rpx;
+  padding: 9rpx;
+}
+.jy-home-compact .jy-tile-desc {
+  margin-top: 4rpx;
+  padding-left: 54rpx; /* compact ico 实宽 42+gap 12 */
+  line-height: 1.4;
+  /* 小屏一屏预算：副标题单行（主屏两行锁定不变，仅 ≤667 触发） */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  overflow: hidden;
+  white-space: normal;
 }

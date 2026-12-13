@@ -62,7 +62,7 @@ page {
    * 灰绿底 + 近白卡 + 深翠绿主色 + 琥珀强调 + 砖红警示。
    * 对标：稳稳表达的深翠绿渐变卡 + 语落的 hairline 质感。
    * 顶部一层「顶光」（--glow）让白卡从底上浮起来（原「摄影底图」的纯 CSS 替代）。 */
-  --bg: #DEE7DE;
+  --bg: #EAF7EE; /* 新21项 #05：晨露绿（原 #DEE7DE 偏灰） */
   --glow: rgba(255, 255, 255, 0.62);
   --surface: #FFFFFF;
   --surface-2: #EDF3EC;
@@ -81,6 +81,9 @@ page {
   --brand-soft: rgba(29, 92, 70, 0.10);
   --brand-line: rgba(29, 92, 70, 0.28);
   --on-brand: #FFFFFF;
+  /* 新21项（2026-12-13）：同色系卡片（hero/坚持卡/计时条）内部前景层——配 --brand 深底用 */
+  --on-brand-soft: rgba(255, 255, 255, 0.82);
+  --on-brand-faint: rgba(255, 255, 255, 0.42);
   --brand-block: #123629;
   --brand-block-border: transparent;
   --on-block: #FFFFFF;
@@ -98,10 +101,7 @@ page {
   --scrim: rgba(14, 26, 21, 0.55);
   /* 门面卡（首屏主视觉）：浅色渐变卡 + 深墨字（对标「稳稳表达」的 today 规则）
      —— 浅底深字视觉重量轻，卡不会压住首屏；标签用品牌绿点睛，不用反白。 */
-  --hero-bg: linear-gradient(155deg, #DCEFE1 0%, #BFE3CB 100%);
-  /* 叠卡下层专用底色（2026-12-13）：比顶卡暗一档，让露出的那条边
-     明确读作「后面还有一张卡」，而不是「卡片下面垫了条同色边」。 */
-  --hero-bg-l2: linear-gradient(155deg, #C7E2D1 0%, #A6D2B7 100%);
+  --hero-bg: linear-gradient(155deg, #CFEDDB 0%, #ADDDBF 100%); /* 新21项 #17：提亮一档 */
   --hero-fg: #16241D;
   --hero-fg-soft: #50655A;
   --hero-chip: rgba(29, 92, 70, 0.12);
@@ -156,6 +156,9 @@ page {
   --brand-soft: rgba(140, 197, 165, 0.14);
   --brand-line: rgba(140, 197, 165, 0.32);
   --on-brand: #0E1211;
+  /* 新21项：墨夜 --brand 浅荷绿底上的深色前景层 */
+  --on-brand-soft: rgba(14, 18, 17, 0.80);
+  --on-brand-faint: rgba(14, 18, 17, 0.35);
   --brand-block: #123528;
   --brand-block-border: rgba(140, 197, 165, 0.24);
   --on-block: #E4EBE6;
@@ -173,7 +176,6 @@ page {
   --scrim: rgba(0, 0, 0, 0.62);
   /* 墨夜的门面卡：深墨绿渐变 + 浅色字（浅底在深色主题里会刺眼且压不住字） */
   --hero-bg: linear-gradient(155deg, #1C4C3A 0%, #122C21 100%);
-  --hero-bg-l2: linear-gradient(155deg, #17392D 0%, #0D2119 100%);
   --hero-fg: #E4EBE6;
   --hero-fg-soft: #93A79B;
   --hero-chip: rgba(140, 197, 165, 0.16);
@@ -197,69 +199,6 @@ page {
   --tint-6: #2A2433;
 }
 
-/* ══════════ 主题：日光白（暖白纸感）══════════
- * 与竹青的差别在温度：底偏暖纸（#F4EFE3），主绿压深（#1F5040）保证暖底上仍过 AA，
- * 强调色换成陶土红系，与「纸感」呼应。 */
-.jy-theme-paper {
-  --bg: #F4EFE3;
-  --glow: rgba(255, 255, 255, 0.66);
-  --surface: #FFFFFF;
-  --surface-2: #EFE8D7;
-  --surface-3: #E7DEC9;
-  --surface-4: #DDD2B8;
-  --text-primary: #1D2A23;
-  --text-secondary: #4F5A52;
-  --text-tertiary: #6E756C;
-  --green-text: #24503F; /* 日光白：深绿标题（v0.2.18 正本值） */
-  --green-deep: #24503F;
-  --sand: #EFE5D8;
-  --line: rgba(29, 42, 35, 0.12);
-  --line-strong: rgba(29, 42, 35, 0.20);
-  --brand: #1F5040;
-  --brand-strong: #16382C;
-  --brand-soft: rgba(31, 80, 64, 0.10);
-  --brand-line: rgba(31, 80, 64, 0.26);
-  --on-brand: #FFFFFF;
-  --brand-block: #14352A;
-  --brand-block-border: transparent;
-  --on-block: #FFFFFF;
-  --on-block-soft: rgba(255, 255, 255, 0.82);
-  --on-block-faint: rgba(255, 255, 255, 0.42);
-  --accent: #A85A1F;
-  --accent-deep: #8A4715;
-  --accent-soft: #F7EADB;
-  --danger: #9C3B2A;
-  --danger-soft: #F6E5E0;
-  --success: #2A7355;
-  --shadow: rgba(29, 42, 35, 0.08);
-  --brand-shadow: rgba(31, 80, 64, 0.20);
-  --glass: rgba(255, 255, 255, 0.74);
-  --scrim: rgba(29, 42, 35, 0.52);
-  /* 纸感主题的门面卡：暖米渐变 + 深墨字（和暖纸底同一色系，不抢戏） */
-  --hero-bg: linear-gradient(155deg, #F4E9D6 0%, #E4D3B6 100%);
-  --hero-bg-l2: linear-gradient(155deg, #E9DABF 0%, #D6C099 100%);
-  --hero-fg: #1D2A24;
-  --hero-fg-soft: #6A6152;
-  --hero-chip: rgba(31, 80, 64, 0.12);
-  --hero-chip-fg: #1F5040;
-  --hero-btn-bg: #FFFFFF;
-  --hero-btn-fg: #1F5040;
-  --hero-btn-2-bg: rgba(255, 255, 255, 0.70);
-  --hero-btn-2-fg: #1F5040;
-  --hero-btn-2-line: rgba(31, 80, 64, 0.24);
-  --hero-shadow: rgba(31, 80, 64, 0.16);
-  /* 录音球（录音中）：深绿渐变 + 反白图标，三主题统一，保证图标对比度 */
-  --mic-live-bg: radial-gradient(circle at 50% 35%, #2A7A5C 0%, #1D5C46 62%, #123629 100%);
-  --tint-warm: #EFE5D8;
-  --tint-cool: #E1E3EA;
-  --tint-green: #E4E8DF;
-  --tint-1: #EFE4DA;
-  --tint-2: #E1E3EA;
-  --tint-3: #E6EBE1;
-  --tint-4: #EFE8DC;
-  --tint-5: #E4E6EB;
-  --tint-6: #EAE7EF;
-}
 
 view, text, scroll-view, button, input, textarea, canvas {
   box-sizing: border-box;

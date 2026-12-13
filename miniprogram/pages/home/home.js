@@ -27,7 +27,15 @@ function themedIcons() {
   return _iconCache.map
 }
 
-// 六大类线性图标映射（正本 8 图标逐字对应；文案以 scene_categories 库内两行无标点为准）
+  // 需求 01.2（2026-12-13）：八卡白底深图标——两主题宫格图标固定用竹青深墨绿描边，
+  // 墨夜白卡上浅荷绿描边对比不足；主按钮 mic-solid 仍跟随主题（icons data）。
+  let _tileIconCache = null
+  function tileIcons() {
+    if (!_tileIconCache) _tileIconCache = icons.forTheme(theme.canvasColors('bamboo'))
+    return _tileIconCache
+  }
+
+  // 六大类线性图标映射（正本 8 图标逐字对应；文案以 scene_categories 库内两行无标点为准）
 const CAT_META = {
   求职面试: { icon: 'briefcase' },
   职场沟通: { icon: 'people-chat' },
@@ -66,7 +74,7 @@ function enrichModules(list, newSet) {
       // demo 两行痛点文案优先（copy.js homeDesc = demo 逐字），后端单行 description 不再用
       desc: meta.homeDesc || m.desc || m.description || m.subtitle || '',
       iconKey: meta.icon || 'book',
-      iconSvg: (themedIcons()[meta.icon || 'book'] || ''),
+      iconSvg: (tileIcons()[meta.icon || 'book'] || ''),
       // 分组语义：复述=蓝、话题=绿、其它=琥珀（替代被删掉的区块标题）
       tone: key === 'story' ? 'blue' : key === 'topic' ? 'green' : 'sand',
       isNew: Boolean(newSet && newSet.has(key))
@@ -90,6 +98,7 @@ Page({
     failed: false,
     hasData: false, // 拿到过一次数据之后，刷新失败只出顶部轻提示，不整页打回失败态
     swapping: false,
+    compact: false, // 需求16：小屏紧凑档
     dailyTopic: null,
     dailyTags: [],
     // 滑动牌堆的三层内容（2026-12-13 沉浸式滑动）：
@@ -127,11 +136,11 @@ Page({
     const patch = {
       modules: (this.data.modules || []).map((m) => ({
         ...m,
-        iconSvg: map[m.iconKey || (copy.MODULE_META[m.key] || {}).icon || 'book'] || m.iconSvg
+        iconSvg: tileIcons()[m.iconKey || (copy.MODULE_META[m.key] || {}).icon || 'book'] || m.iconSvg
       })),
       sceneCats: (this.data.sceneCats || []).map((c) => ({
         ...c,
-        iconSvg: map[c.iconKey || (CAT_META[c.name] || {}).icon || 'book'] || c.iconSvg
+        iconSvg: tileIcons()[c.iconKey || (CAT_META[c.name] || {}).icon || 'book'] || c.iconSvg
       }))
     }
     this.setData(patch)
@@ -139,6 +148,11 @@ Page({
 
   onLoad() {
     this.startSplash()
+    // 需求 16（2026-12-13）：一屏九入口——小屏（≤667px）启用紧凑档收紧留白/行距/卡内边距
+    try {
+      const win = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync()
+      this.setData({ compact: !!win.windowHeight && win.windowHeight <= 667 })
+    } catch (e) {}
   },
 
   onShow() {
@@ -153,10 +167,6 @@ Page({
 
   onUnload() {
     this.clearSplashTimers()
-  },
-
-  onPullDownRefresh() {
-    this.load(true)
   },
 
   /* ══════════ 开屏层（A）══════════ */
@@ -563,7 +573,7 @@ Page({
         name: name,
         description: hook,
         iconKey: iconKey || meta.icon,
-        iconSvg: (themedIcons()[iconKey || meta.icon] || themedIcons()[CAT_ICON_FALLBACK[0]] || ''),
+        iconSvg: (tileIcons()[iconKey || meta.icon] || tileIcons()[CAT_ICON_FALLBACK[0]] || ''),
         // v5 拍板 D3-B：页面内色阶递进——首页 8 卡共四行，modules 占行1（tier1），
         // 场景卡按行分 tier2/3/4（两卡一档），底色从浅到深像语落五练法卡墙一样有旋律
         tier: sceneCats.length < 2 ? 2 : sceneCats.length < 4 ? 3 : 4,

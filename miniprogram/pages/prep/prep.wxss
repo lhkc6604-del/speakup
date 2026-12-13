@@ -65,17 +65,17 @@
   font-size: var(--fs-body);
 }
 
-/* 龙哥 2026-12-11（阶段一）：场景准备页顶部主题卡统一深绿（参照题库页 bank-hero），
- * 星芒装饰转适配深绿背景的半透明浅色；话题形态 hero 不受影响 */
-.hero-deep { background: var(--brand-block); }
+/* 新21项 #06/#08（2026-12-13）：准备页引导卡（话题+场景两形态）与底部主按钮同色 --brand；
+ * 引导卡只承载信息不加点击行为；前景换 on-brand 系保证深底对比度 */
+.hero { background: var(--brand); }
 
-.hero-deep .hero-overline { color: var(--on-block-soft); }
+.hero .hero-overline { color: var(--on-brand-soft); }
 
-.hero-deep .hero-title { color: var(--on-block); }
+.hero .hero-title { color: var(--on-brand); }
 
-.hero-deep .hero-sub { color: var(--on-block-soft); }
+.hero .hero-sub { color: var(--on-brand-soft); }
 
-.hero-deep .astro .ar { background: var(--on-block-faint); }
+.hero .astro .ar { background: var(--on-brand-faint); }
 
 /* 场景描述卡折叠交互：标签左上角 + 展开提示右侧；折叠时正文只留一行预览 */
 .scene-desc-head {

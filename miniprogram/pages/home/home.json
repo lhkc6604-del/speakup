@@ -1,9 +1,9 @@
 {
   "navigationBarTitleText": "九言表达训练",
   "navigationStyle": "custom",
-  "enablePullDownRefresh": true,
+  "enablePullDownRefresh": false,
   "backgroundTextStyle": "dark",
-  "backgroundColor": "#E6EEE7",
+  "backgroundColor": "#EAF7EE",
   "usingComponents": {
     "jy-nav": "/components/jy-nav/jy-nav"
   }

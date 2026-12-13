@@ -1,8 +1,8 @@
 <view class="page {{themeCls}}">
-  <!-- 龙哥需求 1：主标题按模块切换；需求 2：绿卡三行文案双分支 -->
-  <view class="page-h2">{{todayMode ? '今日推荐' : '随机话题'}}</view>
+  <!-- 龙哥需求 2（2026-12-13）：删正文重复页标题（导航栏已有「随机话题/今日推荐」），
+       介绍卡上移避开胶囊；hero 双分支文案保留 -->
 
-  <!-- hero（demo sp-story-hero：绿渐变 + ✳ 装饰） -->
+  <!-- hero（需求 03/07：与「开始准备」同色 --brand/--on-brand） -->
   <view class="hero">
     <text class="hero-deco">✳</text>
     <block wx:if="{{todayMode}}">

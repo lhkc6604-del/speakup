@@ -16,21 +16,15 @@ page {
   padding-right: var(--page-pad);
 }
 
-.page-h2 {
-  margin: 22rpx 0 26rpx; /* h2 margin 0 0 14px */
-  font-size: 46rpx; /* 旧 clamp≈23.4px */
-  font-weight: 700;
-  color: var(--green-text);
-}
 
-/* ---------- hero（浅绿板块头） ---------- */
+/* ---------- hero（需求 03/07：与「开始准备」同色 --brand/--on-brand） ---------- */
 .hero {
   position: relative;
   isolation: isolate;
   margin-bottom: 26rpx; /* 14px */
   padding: 34rpx 38rpx; /* 18px 20px */
   border-radius: var(--radius-card);
-  background: var(--tint-green);
+  background: var(--brand);
 }
 
 .hero-deco {
@@ -41,13 +35,14 @@ page {
   transform: translateY(-50%);
   font-size: var(--fs-display); /* clamp(44px,14vw,84px) @390≈54.6px */
   line-height: 1;
-  color: var(--brand-strong);
+  color: var(--on-brand); /* 需求 03：深底上星芒随前景色 */
   opacity: 0.18;
 }
 
 .hero-overline {
   font-size: var(--fs-caption);
-  color: var(--green-deep);
+  color: var(--on-brand);
+  opacity: 0.78;
 }
 
 .hero-title {
@@ -55,13 +50,14 @@ page {
   font-size: 44rpx; /* 旧 clamp=22px */
   font-weight: 700;
   line-height: 1.35;
-  color: var(--text-primary);
+  color: var(--on-brand);
 }
 
 .hero-sub {
   margin: 0;
   font-size: var(--fs-body); /* p 16px */
-  color: var(--text-secondary);
+  color: var(--on-brand);
+  opacity: 0.82;
 }
 
 /* ---------- 规则两行 ---------- */

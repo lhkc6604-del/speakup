@@ -1,7 +1,9 @@
 /**
- * utils/theme.js · 三主题（竹青 / 墨夜 / 日光白）
+ * utils/theme.js · 两主题（竹青 / 墨夜）
  *
  * 2026-12-11 UI 美化 v4 · P3：主题切换器 + 动态 tabBar + 首帧快照。
+ * 2026-12-13 新21项 #04：删日光白（paper）；#05：竹青背景改晨露绿 #EAF7EE。
+ * 历史偏好 paper / 未知值在 current() 里回退竹青并写回 storage（验收：旧用户重进不闪旧色）。
  *
  * 机制说明：
  * 1) CSS 变量在 app.wxss 的 `page` 上给默认值（竹青），三套主题各自的变量组在
@@ -21,21 +23,21 @@ const THEMES = [
     key: 'bamboo',
     name: '竹青',
     desc: '默认',
-    // 2026-12-12 v5（拍板 D3-B）：底色往绿压一档（原 #F2F6F3 与日光白 #F4F2EE 肉眼难辨），
-    // 白卡在更绿的底上才浮得起来；swatch 同步。
-    swatch: ['#DEE7DE', '#EDF3EC', '#1D5C46'],
-    navBg: '#DEE7DE',
+    // 2026-12-13 新21项 #05：竹青背景改晨露绿 #EAF7EE（原 #DEE7DE 偏灰），卡面边界更清晰
+    swatch: ['#EAF7EE', '#EDF3EC', '#1D5C46'],
+    navBg: '#EAF7EE',
     navText: '#000000', // 微信只认 #ffffff/#000000（2026-12-12 修 bug：原来传 'black' 整笔失败被静默吞）
-    tabBg: '#DEE7DE',
+    tabBg: '#EAF7EE',
     tabColor: '#4A5B52',
     tabSelected: '#1D5C46',
-    pageBg: '#DEE7DE',
+    pageBg: '#EAF7EE',
     icons: { home: 'home', growth: 'growth', me: 'me' },
     // canvas / 内联 SVG 拿不到 CSS 变量，这里维护一份同口径的色值
     canvas: {
       icon: '#1D5C46', // 线性图标描边（浅底）
       iconAlt: '#143F31', // 次按钮内的描边（浅底）
-      iconSolid: '#FFFFFF', // 主按钮内的实心图标
+      // 2026-12-13 新21项 #17：竹青「就它了」白底 + #1D5C46 文字与麦克风 → 实心图标改绿（原 #FFFFFF 白上白不可见）
+      iconSolid: '#1D5C46', // 主按钮内的实心图标
       grid: 'rgba(29, 92, 70, 0.14)',
       axis: 'rgba(29, 92, 70, 0.10)',
       area: 'rgba(29, 92, 70, 0.16)',
@@ -65,30 +67,6 @@ const THEMES = [
       line: '#8CC5A5',
       label: 'rgba(228, 235, 230, 0.78)'
     }
-  },
-  {
-    key: 'paper',
-    name: '日光白',
-    desc: '暖白纸感',
-    // 2026-12-12 v5（拍板 D3-B）：往暖纸压一档（原 #F4F2EE 近似竹青），色温拉开后切换一眼可辨
-    swatch: ['#F4EFE3', '#EFE8D7', '#1F5040'],
-    navBg: '#F4EFE3',
-    navText: '#000000', // 2026-12-12 修 bug：原来传 'black' 不是合法值
-    tabBg: '#F4EFE3',
-    tabColor: '#4F5A52',
-    tabSelected: '#1F5040',
-    pageBg: '#F4EFE3',
-    icons: { home: 'home-paper', growth: 'growth-paper', me: 'me-paper' },
-    canvas: {
-      icon: '#1F5040',
-      iconAlt: '#16382C',
-      iconSolid: '#FFFFFF',
-      grid: 'rgba(31, 80, 64, 0.14)',
-      axis: 'rgba(31, 80, 64, 0.10)',
-      area: 'rgba(31, 80, 64, 0.16)',
-      line: '#1F5040',
-      label: 'rgba(29, 42, 35, 0.72)'
-    }
   }
 ]
 
@@ -102,11 +80,18 @@ function byKey(key) {
   return null
 }
 
-/** 当前主题 key：storage 同步读；异常/未知值一律回退竹青（防闪白闪黑的第一道闸） */
+/** 当前主题 key：storage 同步读；异常/未知值一律回退竹青（防闪白闪黑的第一道闸）
+ *  2026-12-13 #04：日光白已删——历史 paper 偏好在首次读取时写回竹青（验收要求「回退并保存」） */
 function current() {
   try {
     const k = wx.getStorageSync(STORAGE_KEY)
-    return byKey(k) ? k : DEFAULT_KEY
+    if (byKey(k)) return k
+    if (k) {
+      try {
+        wx.setStorageSync(STORAGE_KEY, DEFAULT_KEY)
+      } catch (e2) {}
+    }
+    return DEFAULT_KEY
   } catch (e) {
     return DEFAULT_KEY
   }

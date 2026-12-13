@@ -1,5 +1,5 @@
 <wxs src="./home.wxs" module="deck" />
-<view class="page jy-home {{themeCls}}">
+<view class="page jy-home {{themeCls}} {{compact ? 'jy-home-compact' : ''}}">
   <jy-nav title="九言表达训练" />
   <!-- ══════════ 开屏层（2026-12-11 UI 美化 v4 · A）══════════
        机制：首页内容区之上的 fixed overlay；每天首次打开播一次；
@@ -84,14 +84,11 @@
                 <text class="jy-hero-tag" wx:for="{{layerItem.tags}}" wx:for-item="tagItem" wx:key="*this">{{tagItem}}</text>
               </view>
               <view class="jy-hero-meta">准备 30 秒 · 表达时长 30–90 秒</view>
+              <!-- 需求 16（2026-12-13）：删「换一道题」按钮及图标预留列，就它了通栏；换题只靠左右滑动 -->
               <view class="jy-hero-actions" wx:if="{{layerItem.layer === 'l1'}}">
                 <view class="jy-hero-go" catchtap="goDaily">
                   <image class="jy-hero-ico" src="{{icons['mic-solid']}}" mode="aspectFit"/>
                   <text>就它了</text>
-                </view>
-                <view class="jy-hero-change" catchtap="swapDaily">
-                  <image class="jy-hero-ico" src="{{icons.refresh}}" mode="aspectFit"/>
-                  <text>{{swapping ? '换题中…' : '换一道题'}}</text>
                 </view>
               </view>
             </block>

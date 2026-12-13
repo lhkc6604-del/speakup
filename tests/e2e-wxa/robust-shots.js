@@ -1,7 +1,7 @@
 // 稳健截图：每页独立 browser，崩了重试一次
 const { chromium } = require("playwright");
 const fs = require("fs");
-const theme = process.argv[2] || "paper";
+const theme = process.argv[2] || "bamboo"; // 2026-12-13 #04：paper 已删
 const outDir = `artifacts/shots/${theme}`;
 fs.mkdirSync(outDir, { recursive: true });
 const setup = require("fs").readFileSync(`setup-shots-${theme}.js`, "utf8").length > 0;

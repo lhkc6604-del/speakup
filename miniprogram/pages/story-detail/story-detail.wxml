@@ -11,15 +11,14 @@
 
   <block wx:else>
     <view class="card story-card">
-      <!-- 阅读倒计时大卡（demo d21 1:1：渐变条 + 深绿大数字）；归零自动进录音页 -->
+      <!-- 需求 09（2026-12-13）：计时条与主按钮同色 --brand、缩至一行；
+           材料图案缩小移入计时条与秒数同排（只显示一次）；标题左对齐紧凑；正文 17px -->
       <view class="read-count" wx:if="{{countdown > 0}}">
+        <text class="read-count-emoji">{{emoji}}</text>
         <text class="read-count-num">{{countdown}}</text>
         <text class="read-count-unit">秒</text>
       </view>
-      <view class="story-cover">
-        <view class="cover-emoji">{{emoji}}</view>
-        <view class="cover-title">{{title}}</view>
-      </view>
+      <view class="story-title-bar">{{title}}</view>
       <view class="story-body">
         <view class="para" wx:for="{{paragraphs}}" wx:key="*this">{{item}}</view>
         <view class="para muted" wx:if="{{!paragraphs.length}}">这篇故事暂时没有正文</view>

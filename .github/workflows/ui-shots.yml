@@ -32,7 +32,7 @@ jobs:
         run: |
           export TZ=Asia/Shanghai
           bash tests/e2e-wxa/run-shots.sh
-          python3 tests/e2e-wxa/montage.py bamboo ink paper
+          python3 tests/e2e-wxa/montage.py bamboo ink  # 2026-12-13 #04：日光白已删
           echo "DATE=$(date +%F)" >> "$GITHUB_ENV"
 
       - name: 归档到 docs/ui-shots/<日期>/ + 同步 latest/（失败重试：rebase 后再推）
@@ -40,14 +40,12 @@ jobs:
           DEST="docs/ui-shots/${DATE}"
           mkdir -p "$DEST" docs/ui-shots/latest
           cp -r tests/e2e-wxa/artifacts/shots/bamboo tests/e2e-wxa/artifacts/shots/ink \
-                tests/e2e-wxa/artifacts/shots/paper \
                 tests/e2e-wxa/artifacts/shots/montage-*.png "$DEST/"
           # latest/ = 固定路径快照（rm 旧换新，外部模型对齐话术用常青链接）
           git rm -r --cached docs/ui-shots/latest --quiet 2>/dev/null || true
           rm -rf docs/ui-shots/latest
           mkdir -p docs/ui-shots/latest
           cp -r tests/e2e-wxa/artifacts/shots/bamboo tests/e2e-wxa/artifacts/shots/ink \
-                tests/e2e-wxa/artifacts/shots/paper \
                 tests/e2e-wxa/artifacts/shots/montage-*.png docs/ui-shots/latest/
           echo "SHOTS_DATE=${DATE}" > docs/ui-shots/latest/_VERSION.txt
           git config user.name "github-actions[bot]"
@@ -63,7 +61,7 @@ jobs:
       - name: 汇报直链
         run: |
           echo "## 截图已推送 🎉" >> "$GITHUB_STEP_SUMMARY"
-          for t in bamboo ink paper; do
+          for t in bamboo ink; do
             echo "- montage-$t（常青链接）: https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/master/docs/ui-shots/latest/montage-$t.png" >> "$GITHUB_STEP_SUMMARY"
           done
           echo "- 当日目录: https://github.com/${GITHUB_REPOSITORY}/tree/master/docs/ui-shots/${DATE}" >> "$GITHUB_STEP_SUMMARY"

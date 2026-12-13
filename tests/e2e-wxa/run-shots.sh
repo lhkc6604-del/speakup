@@ -22,7 +22,7 @@ run_theme() {
 
 run_theme bamboo
 run_theme ink
-run_theme paper
+# run_theme paper  # 2026-12-13 #04：日光白已删
 
 kill_port
 echo "ALL THEMES DONE"

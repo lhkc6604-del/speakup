@@ -2,35 +2,24 @@
   padding: 30rpx 32rpx;
 }
 
-.story-cover {
-  padding: 40rpx 20rpx 34rpx;
-  border-radius: var(--radius-ctl);
-  background: var(--sand);
-  text-align: center;
-}
-
-.cover-emoji {
-  font-size: var(--fs-display);
-  line-height: 1;
-}
-
-.cover-title {
-  margin-top: 16rpx;
-  font-size: var(--fs-title);
+.story-title-bar {
+  /* 需求 09：标题左对齐紧凑换行（原大封面区删除，标题直排正文上） */
+  margin: 0 0 16rpx;
+  font-size: 34rpx;
   font-weight: 700;
-  color: var(--green-text);
-  letter-spacing: 2rpx;
+  line-height: 1.4;
+  color: var(--text-primary);
 }
 
 .story-body {
-  padding: 24rpx 8rpx 4rpx;
+  padding: 0 0 4rpx;
 }
 
 .para {
-  margin-bottom: 26rpx;
-  /* v0.2.23 铺满收紧：正文回 v0.2.18 实值 31rpx（15.5px）+ 行距 2，一屏内容量与昨天一致 */
-  font-size: 31rpx;
-  line-height: 2;
+  margin-bottom: 24rpx;
+  /* 需求 05.3（2026-12-13）：正文 17px、行高 1.8，段距 12px——可读性优先 */
+  font-size: 34rpx;
+  line-height: 1.8;
   color: var(--text-primary);
   text-align: justify;
 }
@@ -60,29 +49,34 @@
   flex: 0 0 170rpx;
 }
 
-/* ---------- 阅读倒计时大卡（2026-12-10 对齐审计，demo d21 1:1：渐变条 + 深绿大数字） ---------- */
+/* ---------- 阅读倒计时（需求 09：一行 + 同色 --brand + 图案同排；归零自动进录音页） ---------- */
 .read-count {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: center;
-  gap: 10rpx;
-  margin-bottom: 22rpx;
-  padding: 30rpx 0;
+  gap: 14rpx;
+  margin-bottom: 16rpx;
+  padding: 14rpx 0;
   border-radius: var(--radius-ctl);
-  background: linear-gradient(90deg, var(--accent-soft) 0%, var(--tint-green) 100%);
+  background: var(--brand);
+}
+
+.read-count-emoji {
+  font-size: 40rpx;
+  line-height: 1;
 }
 
 .read-count-num {
-  font-size: 76rpx; /* 旧版手写 76，防 token 回 108 爆大 */
+  font-size: 40rpx;
   font-weight: 700;
   line-height: 1;
-  color: var(--green-deep);
+  color: var(--on-brand);
 }
 
 .read-count-unit {
   font-size: var(--fs-body);
   font-weight: 600;
-  color: var(--green-deep);
+  color: var(--on-brand-soft);
 }
 
 /* v0.2.23 铺满收紧：本页卡内留白回 v0.2.18 实值 30×32rpx（token 全局值偏大，只覆写阅读页） */
