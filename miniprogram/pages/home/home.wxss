@@ -368,7 +368,9 @@
 }
 
 /* 图标：圆形/方形浅色底 = 三类练习的分组语义（替代被删掉的区块标题）
- * 需求 16 一屏预算（2026-12-13）：ico 实宽 54rpx（原 64）→ desc 对齐边 70rpx 同步 */
+ * 需求 16 一屏预算（2026-12-13）：ico 实宽 54rpx（原 64）→ desc 对齐边 70rpx 同步
+ * 墨菲修复（2026-12-13 v0.2.26 走查）：八卡两主题都纯白，ico 底色也固定竹青浅色 hex——
+ * 墨夜 tint token 是深色变体，深绿描边图标在深底上对比崩（截图实测发暗） */
 .jy-tile-ico {
   flex: 0 0 auto;
   width: 30rpx;
@@ -376,15 +378,19 @@
   padding: 12rpx;
   box-sizing: content-box;
   border-radius: var(--radius-ctl);
-  background: var(--surface-3);
+  background: #EDF3EC;
 }
 
 .jy-tile-blue .jy-tile-ico {
-  background: var(--tint-cool);
+  background: #E1E3EA;
 }
 
 .jy-tile-sand .jy-tile-ico {
-  background: var(--tint-warm);
+  background: #EFE5D8;
+}
+
+.jy-tile-green .jy-tile-ico {
+  background: #E4E8DF;
 }
 
 .jy-tile-name {
