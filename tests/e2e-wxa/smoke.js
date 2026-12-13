@@ -52,6 +52,9 @@ const HOME_TITLE = '如果可以回到十年前，你会对当时的自己说什
     // v0.2.17 止损回滚：前端回到 v0.2.15 牌堆 UI，断言同步改回（PR#2 视觉层回退，功能层 v0.2.18 重接）
     hasDailyTopic: text.includes(HOME_TITLE),
     hasDeckHint: text.includes('今日推荐') && text.includes('左右滑动换题'),
+    // 牌堆下层渲染真实内容（2026-12-13 沉浸式滑动）：
+    // 夹具的 /v1/content/daily/queue 给了候选题，下两层应能看到队列题的标题。
+    hasDeckQueue: text.includes('你最近一次和人起冲突') && text.includes('你最近一次拒绝别人'),
     hasModules: text.includes('复述总结') && text.includes('随机话题'),
     hasScenes: text.includes('求职面试') && text.includes('冲突处理'),
     hasActions: text.includes('就它了') && text.includes('换一道题'),
@@ -63,7 +66,7 @@ const HOME_TITLE = '如果可以回到十年前，你会对当时的自己说什
   await browser.close();
 
   const homeOk = checks.hasTitle && checks.hasTabbar && checks.hasDailyTopic &&
-    checks.hasDeckHint && checks.hasModules && checks.hasScenes && checks.hasActions &&
+    checks.hasDeckHint && checks.hasDeckQueue && checks.hasModules && checks.hasScenes && checks.hasActions &&
     checks.consoleErrors === 0;
   console.log(homeOk ? 'SMOKE PASS ✅（首页正常态：夹具数据全渲染、console 零报错）' : 'SMOKE FAIL ❌');
   process.exit(homeOk ? 0 : 1);

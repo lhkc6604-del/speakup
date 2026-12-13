@@ -125,13 +125,9 @@
   position: relative;
 }
 
-.jy-deck .jy-deck-l1 {
-  position: relative;
-  z-index: 3;
-}
-
-/* 注意：幽灵卡同时带 .jy-hero 类，其 position:relative 在文件靠后处声明；
-   这里必须用 .jy-deck 前缀提高优先级，否则幽灵卡会掉回文档流纵向堆叠（真机截图实锤） */
+/* 牌堆层叠（2026-12-13 沉浸式）：对标「稳稳表达」的 deck rc0/rc1/rc2
+   —— 底层用真实卡片内容，越往下越缩越小越透明（transform-origin 50% 100%，像一叠牌）。
+   旧参数（3px/7px + scale .97/.94 + opacity .55/.3）纵深太弱，看不出是「一叠卡」。 */
 .jy-deck .jy-deck-l2,
 .jy-deck .jy-deck-l3 {
   position: absolute;
@@ -140,18 +136,31 @@
   top: 0;
   bottom: 0;
   pointer-events: none;
+  transform-origin: 50% 100%;
+  will-change: transform, opacity;
+}
+
+.jy-deck .jy-deck-l1 {
+  position: relative;
+  z-index: 3;
 }
 
 .jy-deck .jy-deck-l2 {
   z-index: 2;
-  transform: translateY(3px) scale(0.97);
-  opacity: 0.55;
+  transform: translate3d(0, 9px, 0) scale(0.955);
+  opacity: 0.9;
+}
+
+/* 下层卡压暗：让它读作「背面那张卡」而不是另一张同样亮的卡。
+   用 inset 大阴影罩住整张卡，不改 DOM（不引入额外节点）。 */
+.jy-deck .jy-deck-l2 .jy-hero {
+  box-shadow: inset 0 0 0 999rpx rgba(0, 0, 0, 0.07), 0 12rpx 32rpx var(--hero-shadow);
 }
 
 .jy-deck .jy-deck-l3 {
   z-index: 1;
-  transform: translateY(7px) scale(0.94);
-  opacity: 0.3;
+  transform: translate3d(0, 17px, 0) scale(0.91);
+  opacity: 0;
 }
 
 /* 幽灵卡：与实卡同底色同圆角，内部只留骨架线条（浅色卡上用品牌绿淡底） */

@@ -157,6 +157,20 @@ module.exports = defineSetup({
       // ---- 首页 / 门禁 ----
       'GET **/v1/gate': { body: { gate_enabled: false, activated: false, free_trial_total: 3, free_trial_left: 3 } },
       'GET **/v1/home': { body: HOME },
+
+      // ---- 今日推荐预取队列（2026-12-13 沉浸式滑动）：对齐 handleDailyQueue 的真实形状 ----
+      'GET **/v1/content/daily/queue': {
+        body: {
+          queue: [
+            { module: 'topic', id: 102, title: '你最近一次和人起冲突，是怎么收场的', body: '回想当时的具体场景：你说了什么，对方说了什么，最后怎么结束的。', tags: ['人际冲突', '复盘'], hint: '先说清楚当时在哪、对方说了什么' },
+            { module: 'topic', id: 103, title: '你最近一次拒绝别人，是怎么说的', body: '说清楚你拒绝的是什么、为什么，以及你给了什么替代方案。', tags: ['边界表达'], hint: '把拒绝和理由连成一句完整的话' },
+            { module: 'topic', id: 104, title: '你最近一次做决定，是怎么权衡利弊的', body: '说清楚你在哪几个选项之间犹豫，最后的决定依据是什么。', tags: ['决策'], hint: '先讲当时有哪些选项' },
+            { module: 'topic', id: 105, title: '你最近一次道歉，是怎么说的', body: '说清楚你为什么道歉，以及你希望对方听到什么。', tags: ['沟通'], hint: '把原因和态度讲成一句完整的话' },
+            { module: 'topic', id: 106, title: '你最近一次坚持己见，结果怎么样', body: '讲清楚你坚持的是什么、当时怎么说的、结果如何。', tags: ['表达'], hint: '先说结论再说过程' },
+          ]
+        }
+      },
+      'POST **/v1/content/daily/commit': { body: { ok: true } },
       'POST **/v1/content/daily/swap': { body: { daily: HOME.daily_topic } },
 
       // ---- 成长 ----

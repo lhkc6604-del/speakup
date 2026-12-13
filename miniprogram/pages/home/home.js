@@ -93,6 +93,14 @@ Page({
     dailyTopic: null,
     dailyTags: [],
     dailyExpanded: false,
+    // 滑动牌堆的三层内容（2026-12-13 沉浸式滑动）：
+    //   槽位式实现（对标「稳稳表达」）：3 个固定槽 deckCards，deckOrder 记录层→槽的映射。
+    //   滑动完成时只轮转 deckOrder（内容不变）→ 动画连贯不闪；
+    //   再把队列里的下一题填进新的第二层位 → 随时有内容垫底。
+    //   队列空时后两层渲染骨架卡（老形态），接口不可用时页面仍可用。
+    deckCards: [null, null, null],
+    deckOrder: [0, 1, 2],
+    deckTags: [[], [], []],
     modules: [],
     sceneCats: [],
     // 开屏层（2026-12-11）：初始就为 true —— 首帧直接是开屏，不闪一下骨架再盖上来；
@@ -102,7 +110,9 @@ Page({
     splashSlogan: SPLASH_SLOGAN,
     splashSkipHint: false,
     // 手势：WXS 视图层拖拽（home.wxs）直接改样式，JS 只接提交/取消回调；deckBusy 通知 WXS 重排期间禁触
-    deckBusy: false,
+    // deckBusy 是给 WXS 看的状态协议（字符串）：
+    //   'idle' 有预取下一题 / 'noqueue' 无预取（走服务端老路径）/ 'reset' 换内容 / 'lock' 归位
+    deckBusy: 'noqueue',
     swiping: false,
     swipeDir: 0,
     // 批次D：门禁态（gate_enabled 且未激活且试用用尽 → 显示未激活卡）
@@ -286,6 +296,8 @@ Page({
           return
         }
         that.setDaily(daily)
+        // 换题后队列失效（当前题变了），重新预取下一批（沉浸式滑动的补给）
+        that.loadDeckQueue(daily)
       })
       .catch((err) => {
         const msg = (err && (err.message || (err.data && err.data.message))) || ''
@@ -340,16 +352,145 @@ Page({
   },
 
   onDeckCommit() {
-    // 手势达标：吞掉后续可能的 click（防误触就它了）+ 立即换题（一次手势一次服务端换题，契约不变）
+    // 手势达标：吞掉后续可能的 click（防误触就它了）
+    this._swallowTap = true
+    this.setData({ swiping: false })
+    // 【2026-12-13 沉浸式滑动】滑动完成 → 后台 commit 落库 + 拉新队列补位（fire-and-forget）。
+    // 注意：不在这里换内容——L1 还在飞出动画中，换内容会让旧题在飞出途中突然变字。
+    // 内容轮转等飞出动画结束（WXS prop 回调 → onDeckReset）再做。
+    const order = this.data.deckOrder || [0, 1, 2]
+    const cards = this.data.deckCards || []
+    const next = cards[order[1]]
+    this._pendingNext = next && next.id ? next : null
+    if (this._pendingNext) {
+      this.commitDeck(this._pendingNext)
+    } else {
+      // 队列空（接口不可用或池空）：回落到老路径，等服务端换题
+      this.doSwap()
+    }
+    // 飞出动画（0.34s）结束 → 阶段 1：通知 WXS 请求换内容（此时 L1 还在屏外，不能归位）
+    clearTimeout(this._deckResetT)
+    this._deckResetT = setTimeout(() => {
+      this.setData({ deckBusy: 'reset' })
+    }, 340)
+  },
+
+  // 没有预取内容时的滑动（2026-12-13）：卡片不飞出，走服务端老路径换题
+  // 老路径有骨架提示 + 换题中状态，不会出现「卡片飞走 → 空等」的问题。
+  onDeckCommitNoNext() {
     this._swallowTap = true
     this.setData({ swiping: false })
     this.doSwap()
-    clearTimeout(this._deckResetT)
-    this._deckResetT = setTimeout(() => {
-      // 飞出动画结束后通知 WXS 瞬时重排：L1 归位（旧内容，swap 成功后 setDaily 更新），幽灵卡回层位
-      // v5 拍板 D1-B：冷却 380→900ms（手势冷却期，防连滑撞限流；也符合「换完稍等半拍」的节奏）
-      this.setData({ deckBusy: false })
-    }, 900)
+  },
+
+  // 阶段 1 回调（2026-12-13）：换内容（槽位轮转），渲染完成后再让 WXS 归位（阶段 2）
+  onDeckReset() {
+    const next = this._pendingNext
+    this._pendingNext = null
+    if (!next) {
+      // 队列空走的老路径：内容由服务端 swap 返回，直接归位解锁
+      this.setData({ deckBusy: 'lock' })
+      return
+    }
+    this.promoteDeck(next, () => {
+      // 内容已上屏 → 让 WXS 把三层拉回原位并解锁下一次手势
+      this.setData({ deckBusy: 'lock' })
+    })
+  },
+
+  // 滑动完成：槽位轮转（内容不变 → 动画连贯不闪）+ 队列里的下一题填进新的第二层
+  // 对标「稳稳表达」的 flown()：
+  //   轮转前 order = [A, B, C]（A 在顶，B/C 在下面）
+  //   轮转后 order = [B, C, A] → B 升到顶（B 本来就是 queue[0] = 下一题，内容不用换）
+  //   然后把队列里的新题填进新的第二层位（order[1] = C 槽）
+  // 关键：轮转只改索引不改内容，所以飞出动画期间屏幕上不会突然换字。
+  promoteDeck(next, done) {
+    const cards = (this.data.deckCards || []).slice()
+    const order = (this.data.deckOrder || [0, 1, 2]).slice()
+    const tags = (this.data.deckTags || []).slice()
+    // 轮转：[l2槽, l3槽, l1槽]（原 l1 退到最底层作为深度）
+    const newOrder = [order[1], order[2], order[0]]
+    // 新内容：槽 order[1] 已经是 next（本来就是 queue[0]），不动；
+    // 槽 order[0]（原 l1）内容沉底保留；槽 order[2]（原 l3）待补。
+    const newCards = cards.slice()
+    const newTags = tags.slice()
+    // 补位：轮转后新 L2 已有内容（原 L3 上移），只需要给新 L3 补一道队列题。
+    // 新 L3 = newOrder[2] = 原 L1 槽（原题沉底，这槽正好拿来放新题）。
+    // 对标「稳稳表达」的 backCards()：队列题逐个上移，一次消费一道。
+    if (this._queueRest && this._queueRest.length) {
+      const more = this._queueRest.shift()
+      newCards[newOrder[2]] = more
+      newTags[newOrder[2]] = tagsOf(more)
+    }
+    this.setData({
+      dailyTopic: {
+        module: next.module || 'topic',
+        id: next.id,
+        title: next.title,
+        body: next.body || next.desc || '',
+        hint: next.hint || ''
+      },
+      dailyTags: tagsOf(next),
+      dailyExpanded: false,
+      deckCards: newCards,
+      deckTags: newTags,
+      deckOrder: newOrder,
+      // 一次性把三层描述算好（标签用刚算出的 newTags，不用 this.data 的旧值）
+      deckLayers: this.buildLayers(newCards, newTags, newOrder)
+    }, done)
+  },
+
+  // 重算三层描述（deckOrder/deckCards 变化后调用）
+  // 标签数组要显式传：setData 是异步的，this.data.deckTags 此刻可能还是旧值
+  refreshLayers() {
+    this.setData({
+      deckLayers: this.buildLayers(this.data.deckCards || [], this.data.deckTags || [], this.data.deckOrder || [0, 1, 2])
+    })
+  },
+
+  // 后台确认换题（落库）+ 拉新队列补位（fire-and-forget，失败不回滚 UI）
+  commitDeck(daily) {
+    const that = this
+    api
+      .commitDaily(daily)
+      .then(() => {
+        api.invalidate('/v1/home')
+        // 补位：拿新一批队列（排除当前题）
+        return api.dailyQueue(3)
+      })
+      .then((queue) => {
+        if (!Array.isArray(queue) || !queue.length) {
+          that.setData({ deckBusy: 'noqueue' })
+          return
+        }
+        const cur = that.data.dailyTopic
+        const exclude = cur && cur.id ? cur.id : 0
+        const clean = queue.filter((q) => q && q.id && (!exclude || q.id !== exclude))
+        // 追加到待补位队列（不能覆盖：promoteDeck 可能正在消费）
+        that._queueRest = (that._queueRest || []).concat(clean)
+        // 最底层还空着的话立刻补上（refill）。
+        // 这里绝不能去动 L1/L2 槽 —— 那些位置归 promoteDeck 轮转管，
+        // 两边同时改会抢槽位，滑出来的题就可能不是队列里的下一道。
+        const order = that.data.deckOrder || [0, 1, 2]
+        const cards = (that.data.deckCards || []).slice()
+        const tags = (that.data.deckTags || []).slice()
+        const bottom = order[2]
+        if (!cards[bottom] && that._queueRest.length) {
+          const more = that._queueRest.shift()
+          cards[bottom] = more
+          tags[bottom] = tagsOf(more)
+          that.setData({
+            deckCards: cards,
+            deckTags: tags,
+            deckLayers: that.buildLayers(cards, tags, order)
+          })
+        }
+        // 队列补上了 → 后续滑动继续走「飞出 + 本地换题」
+        that.setData({ deckBusy: 'idle' })
+      })
+      .catch(() => {
+        // 落库失败：不影响已显示的新题；下次滑动或刷新时服务端会纠正
+      })
   },
 
   onDeckCancel() {
@@ -465,6 +606,81 @@ Page({
       modules: enrichModules(home.modules, this._newSet),
       sceneCats: sceneCats
     })
+
+    // 预取滑动队列（2026-12-13）：当前题上屏后，后台拉下一批候选题。
+    // 拉到就绪，滑动时直接用队列内容上屏（0 等待）；拉失败不影响当前题展示。
+    this.loadDeckQueue(home.daily_topic)
+  },
+
+  /* ══════════ 滑动牌堆队列（2026-12-13 沉浸式滑动）══════════
+   * 旧实现：滑动松手 → 调 swapDaily（写接口，服务端抽题+落库）→ 等往返才出新题，
+   * 用户看到「卡片飞出后空屏等 0.5–1s」。
+   * 新实现：进首页后台预取队列（只读，不落库）→ 滑动纯本地切换（0ms）→
+   *          切完后台 commit 落库 + 拉新队列补位。
+   * 服务端队列接口挂了也能用：队列空时下两层回落到骨架卡，滑动走老 swapDaily 路径。 */
+  loadDeckQueue(current) {
+    const that = this
+    const cur = current || this.data.dailyTopic
+    const exclude = cur && cur.id ? cur.id : 0
+    api
+      .dailyQueue(3)
+      .then((queue) => {
+        // 队列首题若与当前题重复（服务端 exclude 未生效的兜底），丢掉它
+        const clean = Array.isArray(queue) ? queue.filter((q) => q && q.id && (!exclude || q.id !== exclude)) : []
+        // 槽位：0 = 当前题，1 = 下一题，2 = 下下题
+        that.setDeck([cur, clean[0] || null, clean[1] || null], that.data.dailyTags)
+        // 队列剩余的第三题存起来，下次滑完补位用（不丢）
+        that._queueRest = clean.slice(2)
+        // 有预取内容 → 滑动走「飞出 + 本地换题」；没有 → 滑动走服务端老路径
+        that.setData({ deckBusy: clean[0] ? 'idle' : 'noqueue' })
+      })
+      .catch(() => {
+        that.setDeck([cur, null, null], that.data.dailyTags)
+        that.setData({ deckBusy: 'noqueue' })
+      })
+  },
+
+  // 把三层内容写入 deck（下两层为 null 时渲染骨架卡）
+  // tags0：当前题的标签（在 dailyTags 里，dailyTopic 本身不带 tags）
+  setDeck(list, tags0) {
+    const arr = [list[0] || null, list[1] || null, list[2] || null]
+    const tagArr = arr.map((d, i) => (i === 0 ? tags0 || tagsOf(d) : tagsOf(d)))
+    this.setData({
+      deckCards: arr,
+      deckTags: tagArr
+    })
+    // buildLayers 必须拿到刚算好的标签（setData 是异步的，this.data.deckTags 还是旧值）
+    this.setData({ deckLayers: this.buildLayers(arr, tagArr, this.data.deckOrder || [0, 1, 2]) })
+  },
+
+  // 由「层→槽」映射生成 WXML 可遍历的三层描述
+  //   layer: l1（顶层实卡）/ l2 / l3（底层）
+  //   content: 该层的真实题目（null → 渲染骨架卡）
+  buildLayers(cards, tagArr, order) {
+    const layers = []
+    const names = ['l1', 'l2', 'l3']
+    const tags = tagArr || this.data.deckTags || []
+    for (let i = 0; i < 3; i++) {
+      const slot = order[i]
+      const c = cards[slot] || null
+      layers.push({
+        layer: names[i],
+        slot: slot,
+        // 保留完整字段（body/hint 后面要用，不能只存标题）
+        content: c
+          ? {
+              title: c.title,
+              module: c.module || 'topic',
+              id: c.id,
+              body: c.body || c.desc || '',
+              hint: c.hint || ''
+            }
+          : null,
+        tags: tags[slot] || [],
+        cls: i === 0 ? (this.data.swapping ? 'jy-hero-busy' : '') : ''
+      })
+    }
+    return layers
   },
 
   /* ══════════ 交互 ══════════ */
