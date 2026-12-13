@@ -54,13 +54,13 @@
       <!-- 试用余量轻提示（门禁开 + 未激活 + 还有免费次数）：内容照常放行；审核联动时隐藏 -->
       <view class="trial-tip" wx:if="{{gate.showTrial && !gate.memberUiHidden}}">新用户福利：还剩 {{gate.trialLeft}} 次免费 AI 点评 · <text class="trial-link" bindtap="goActivate">激活会员不限次</text></view>
 
-      <!-- ══════════ 今日推荐大卡 · 堆叠式（2026-12-12 v4.1）══════════
-           对标语落/稳稳的堆叠卡：顶层实卡（当前题）+ 两层半透明幽灵卡做深度。
+      <!-- ══════════ 今日推荐大卡 · 堆叠式（2026-12-13 v5 沉浸式）══════════
+           对标「稳稳表达」的槽位式牌堆：3 个固定层，每层内容真实存在（服务端预取队列）。
            · 拖拽/飞出/回弹全在 WXS 视图层（home.wxs），60fps 不掉帧
-           · 松手达标 → 顶层飞出、幽灵卡浮起补位，服务端 swap 结果填入（写接口契约不变）
+           · 滑动完成 → 索引轮转（内容不变，动画连贯不闪）+ 队列里的下一题填进新的第二层
+           · 松手后后台 commit 落库 + 拉新队列补位（fire-and-forget，用户零等待）
            · 点卡任意处 = 换一道题；按钮区 catchtap 阻断；滑后吞 click
-           · 服务端 pickFromDailyPool 是 ORDER BY RANDOM()（非确定性），下层卡无法
-             预知下一题，故用幽灵卡而非预取内容（客户端不预取是 12-11 审查结论） -->
+           · 队列空（接口不可用/池空）→ 后两层退化为骨架卡，滑动走老 swapDaily 路径 -->
       <view class="jy-deck" wx:if="{{dailyTopic}}"
             bindtouchstart="{{deck.touchstart}}"
             bindtouchmove="{{deck.touchmove}}"
@@ -68,40 +68,43 @@
             bindtouchcancel="{{deck.touchcancel}}"
             change:prop="{{deck.prop}}"
             prop="{{deckBusy}}">
-        <view class="jy-hero jy-hero-ghost jy-deck-l3" aria-hidden="true">
-          <view class="jy-hero-wave"></view>
-          <view class="jy-ghost-lines"><view class="jy-ghost-line jy-ghost-w1"></view><view class="jy-ghost-line jy-ghost-w2"></view></view>
-        </view>
-        <view class="jy-hero jy-hero-ghost jy-deck-l2" aria-hidden="true">
-          <view class="jy-hero-wave"></view>
-          <view class="jy-ghost-lines"><view class="jy-ghost-line jy-ghost-w1"></view><view class="jy-ghost-line jy-ghost-w2"></view></view>
-        </view>
-        <view class="jy-hero jy-deck-l1 {{swapping ? 'jy-hero-busy' : ''}}"
-              bindtap="swapDaily">
-        <view class="jy-hero-wave"></view>
-        <view class="jy-hero-top">
-          <view class="jy-hero-chip">今日推荐</view>
-          <view class="jy-hero-hint {{swiping ? 'jy-hero-hint-on' : ''}}">{{swiping ? (swipeDir > 0 ? '下一题' : '上一题') : '左右滑动换题'}}</view>
-        </view>
-        <view class="jy-hero-title {{dailyExpanded ? 'jy-hero-title-open' : ''}}">
-          {{dailyTopic.title}}
-        </view>
-        <view class="jy-hero-tags" wx:if="{{dailyTags.length}}">
-          <text class="jy-hero-tag" wx:for="{{dailyTags}}" wx:key="*this">{{item}}</text>
-        </view>
-        <view class="jy-hero-meta">准备 30 秒 · 表达时长 30–90 秒</view>
-        <view class="jy-hero-actions">
-          <view class="jy-hero-go" catchtap="goDaily">
-            <image class="jy-hero-ico" src="{{icons['mic-solid']}}" mode="aspectFit"/>
-            <text>就它了</text>
+        <block wx:for="{{deckLayers}}" wx:for-item="layerItem" wx:key="layer">
+          <view class="jy-hero jy-deck-{{layerItem.layer}} {{layerItem.cls}}"
+                data-layer="{{layerItem.layer}}"
+                aria-hidden="{{layerItem.layer === 'l1' ? 'false' : 'true'}}">
+            <!-- 真实内容层（队列里有题） -->
+            <block wx:if="{{layerItem.content}}">
+              <view class="jy-hero-wave"></view>
+              <view class="jy-hero-top">
+                <view class="jy-hero-chip">今日推荐</view>
+                <view class="jy-hero-hint {{layerItem.layer === 'l1' && swiping ? 'jy-hero-hint-on' : ''}}">{{layerItem.layer === 'l1' && swiping ? (swipeDir > 0 ? '下一题' : '上一题') : '左右滑动换题'}}</view>
+              </view>
+              <view class="jy-hero-title {{layerItem.layer === 'l1' && dailyExpanded ? 'jy-hero-title-open' : ''}}">
+                {{layerItem.content.title}}
+              </view>
+              <view class="jy-hero-tags" wx:if="{{layerItem.tags.length}}">
+                <text class="jy-hero-tag" wx:for="{{layerItem.tags}}" wx:for-item="tagItem" wx:key="*this">{{tagItem}}</text>
+              </view>
+              <view class="jy-hero-meta">准备 30 秒 · 表达时长 30–90 秒</view>
+              <view class="jy-hero-actions" wx:if="{{layerItem.layer === 'l1'}}">
+                <view class="jy-hero-go" catchtap="goDaily">
+                  <image class="jy-hero-ico" src="{{icons['mic-solid']}}" mode="aspectFit"/>
+                  <text>就它了</text>
+                </view>
+                <view class="jy-hero-change" catchtap="swapDaily">
+                  <image class="jy-hero-ico" src="{{icons.refresh}}" mode="aspectFit"/>
+                  <text>{{swapping ? '换题中…' : '换一道题'}}</text>
+                </view>
+              </view>
+              <view class="jy-hero-expand {{layerItem.layer === 'l1' && dailyExpanded ? 'jy-hero-expand-on' : ''}}" wx:if="{{layerItem.layer === 'l1'}}" catchtap="toggleDailyExpand">{{dailyExpanded ? '收起' : '展开全文'}}</view>
+            </block>
+            <!-- 骨架层（队列空时的兜底） -->
+            <block wx:else>
+              <view class="jy-hero-wave"></view>
+              <view class="jy-ghost-lines"><view class="jy-ghost-line jy-ghost-w1"></view><view class="jy-ghost-line jy-ghost-w2"></view></view>
+            </block>
           </view>
-          <view class="jy-hero-change" catchtap="swapDaily">
-            <image class="jy-hero-ico" src="{{icons.refresh}}" mode="aspectFit"/>
-            <text>{{swapping ? '换题中…' : '换一道题'}}</text>
-          </view>
-        </view>
-        <view class="jy-hero-expand {{dailyExpanded ? 'jy-hero-expand-on' : ''}}" catchtap="toggleDailyExpand">{{dailyExpanded ? '收起' : '展开全文'}}</view>
-        </view>
+        </block>
       </view>
       <view class="card empty empty-sm daily-empty" wx:else>
         <view>今日推荐还没准备好</view>

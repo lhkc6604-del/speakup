@@ -3,13 +3,23 @@
 // WXS 直接在视图线程 setStyle，60fps 跟手 + 飞出/回弹一次内联过渡到位。
 // 状态机：idle → dragging →（达标 commit | 未达标 bounce）→ JS 回调 → deckBusy=false 瞬时重排回 idle。
 // 纵向滑动一律放行给页面滚动（先锁主轴）。
+//
+// 【2026-12-13 沉浸式滑动】层叠参数改成「稳稳表达」口径：
+//   下层卡是真实卡片内容（服务端预取队列），不再只是骨架线；
+//   纵深用 translate3d(0,14px/28px,0) + scale(.94/.88)，像一叠牌；
+//   飞出时透明度同步渐变（沉浸感，不是硬切消失）。
 var TH = 48 // 换题阈值（px，与旧逻辑一致）
 var LOCK = 10 // 轴锁死区（px）
 var DAMP = 420 // 阻尼：位移越大阻力越大，卡片拖不出屏
 var FLY_EASE = 'transform 0.34s cubic-bezier(0.30, 0.72, 0.33, 1), opacity 0.30s ease'
 var BACK_EASE = 'transform 0.26s cubic-bezier(0.34, 1.4, 0.44, 1), opacity 0.22s ease' // 轻微过冲回弹
 
-var st = { x: 0, y: 0, axis: '', moved: false, busy: false }
+// 三层的静息样式（与 home.wxss 的 .jy-deck-l2/l3 保持一致）
+// 缩放加大 + 下移收窄：静止时只露「叠卡厚度」，滑动时下层卡再向上长出来。
+var REST_L2 = 'translate3d(0, 9px, 0) scale(0.955)'
+var REST_L3 = 'translate3d(0, 17px, 0) scale(0.91)'
+
+var st = { x: 0, y: 0, axis: '', moved: false, busy: false, hasNext: false }
 
 function clamp(v, lo, hi) {
   return Math.max(lo, Math.min(hi, v))
@@ -20,6 +30,31 @@ function deck(owner) {
     l1: owner.selectComponent('.jy-deck-l1'),
     l2: owner.selectComponent('.jy-deck-l2'),
     l3: owner.selectComponent('.jy-deck-l3')
+  }
+}
+
+// 三层归位（瞬时重排，无过渡；被顶层卡遮住看不见）
+function rest(d) {
+  if (d.l1) d.l1.setStyle({ transition: 'none', transform: 'translateX(0) rotate(0deg)', opacity: '1' })
+  if (d.l2) d.l2.setStyle({ transition: 'none', transform: REST_L2, opacity: '0.9' })
+  if (d.l3) d.l3.setStyle({ transition: 'none', transform: REST_L3, opacity: '0' })
+}
+
+// 下层卡跟随拖拽进度生长（跟手感的关键：拖得越多，下层卡越接近实位）
+function follow(d, p) {
+  if (d.l2) {
+    d.l2.setStyle({
+      transition: 'none',
+      transform: 'translate3d(0, ' + 9 * (1 - p) + 'px, 0) scale(' + (0.955 + 0.045 * p) + ')',
+      opacity: String(0.9 + 0.1 * p)
+    })
+  }
+  if (d.l3) {
+    d.l3.setStyle({
+      transition: 'none',
+      transform: 'translate3d(0, ' + 17 * (1 - p) + 'px, 0) scale(' + (0.91 + 0.045 * p) + ')',
+      opacity: String(0.24 * p)
+    })
   }
 }
 
@@ -49,12 +84,11 @@ function move(e, owner) {
   if (st.axis !== 'x') return
   st.moved = true
   var damp = dx / (1 + Math.abs(dx) / DAMP)
-  var p = clamp(Math.abs(damp) / (TH * 1.7), 0, 1) // 换题进度（幽灵卡跟随预期的生长量）
+  var p = clamp(Math.abs(damp) / (TH * 1.7), 0, 1) // 换题进度（下层卡跟随预期的生长量）
   var rot = clamp(dx * 0.045, -9, 9)
   var d = deck(owner)
   if (d.l1) d.l1.setStyle({ transition: 'none', transform: 'translateX(' + damp + 'px) rotate(' + rot + 'deg)' })
-  if (d.l2) d.l2.setStyle({ transition: 'none', transform: 'translateY(' + 3 * (1 - p) + 'px) scale(' + (0.97 + 0.03 * p) + ')' })
-  if (d.l3) d.l3.setStyle({ transition: 'none', transform: 'translateY(' + 7 * (1 - p) + 'px) scale(' + (0.94 + 0.03 * p) + ')' })
+  follow(d, p)
   owner.callMethod('onDeckDrag', { dir: damp > 0 ? 1 : -1 })
 }
 
@@ -62,49 +96,64 @@ function end(e, owner) {
   if (st.busy) return
   var t = e.changedTouches && e.changedTouches[0]
   var dx = t ? t.clientX - st.x : 0
+  var d0 = deck(owner)
   if (!st.moved || st.axis !== 'x' || Math.abs(dx) < TH) {
     // 未达标：回弹，什么都不换
-    var d0 = deck(owner)
     if (d0.l1) d0.l1.setStyle({ transition: BACK_EASE, transform: 'translateX(0) rotate(0deg)', opacity: '1' })
-    if (d0.l2) d0.l2.setStyle({ transition: BACK_EASE, transform: 'translateY(3px) scale(0.97)', opacity: '0.55' })
-    if (d0.l3) d0.l3.setStyle({ transition: BACK_EASE, transform: 'translateY(7px) scale(0.94)', opacity: '0.30' })
+    if (d0.l2) d0.l2.setStyle({ transition: BACK_EASE, transform: REST_L2, opacity: '0.9' })
+    if (d0.l3) d0.l3.setStyle({ transition: BACK_EASE, transform: REST_L3, opacity: '0' })
     owner.callMethod('onDeckCancel', {})
     return
   }
-  // 达标：顶层卡飞出，下层浮起补位（内容由 JS 侧 swap 结果填充）
+  // 达标但没有预取内容：卡片不飞出（飞出去就等于「空等」），回弹到原位走服务端老路径
+  if (!st.hasNext) {
+    if (d0.l1) d0.l1.setStyle({ transition: BACK_EASE, transform: 'translateX(0) rotate(0deg)', opacity: '1' })
+    if (d0.l2) d0.l2.setStyle({ transition: BACK_EASE, transform: REST_L2, opacity: '0.9' })
+    if (d0.l3) d0.l3.setStyle({ transition: BACK_EASE, transform: REST_L3, opacity: '0' })
+    owner.callMethod('onDeckCommitNoNext', {})
+    return
+  }
+  // 达标：顶层卡飞出（透明度同步渐变 → 沉浸感，不是硬切），下层卡浮起补位
   var dir = dx > 0 ? 1 : -1
   st.busy = true
-  var d = deck(owner)
-  if (d.l1) {
-    d.l1.setStyle({
+  if (d0.l1) {
+    d0.l1.setStyle({
       transition: FLY_EASE,
       transform: 'translateX(' + dir * 110 + 'vw) rotate(' + dir * 16 + 'deg)',
       opacity: '0'
     })
   }
-  if (d.l2) d.l2.setStyle({ transition: FLY_EASE, transform: 'translateX(0) translateY(0px) scale(1)', opacity: '1' })
-  if (d.l3) d.l3.setStyle({ transition: FLY_EASE, transform: 'translateY(3px) scale(0.97)', opacity: '0.55' })
+  if (d0.l2) d0.l2.setStyle({ transition: FLY_EASE, transform: REST_L2, opacity: '1' })
+  if (d0.l3) d0.l3.setStyle({ transition: FLY_EASE, transform: REST_L3, opacity: '0.9' })
   owner.callMethod('onDeckCommit', { dir: dir })
 }
 
 function cancel(e, owner) {
   if (st.busy) return
-  var d = deck(owner)
-  if (d.l1) d.l1.setStyle({ transition: BACK_EASE, transform: 'translateX(0) rotate(0deg)', opacity: '1' })
-  if (d.l2) d.l2.setStyle({ transition: BACK_EASE, transform: 'translateY(3px) scale(0.97)', opacity: '0.55' })
-  if (d.l3) d.l3.setStyle({ transition: BACK_EASE, transform: 'translateY(7px) scale(0.94)', opacity: '0.30' })
+  rest(deck(owner))
   owner.callMethod('onDeckCancel', {})
 }
 
-// JS 侧飞出动画结束后把 deckBusy 置回 false：瞬时重排回 idle（无过渡，被顶层卡遮住看不见）
+// 【2026-12-13】状态协议（deckBusy 传字符串，WXS 用 change:prop 监听）：
+//   'idle'    ：可滑动，且有预取的下一题（滑动 = 飞出 + 本地换题，零等待）
+//   'noqueue' ：可滑动，但没有预取内容（滑动 = 卡片不飞出，走服务端老路径换题）
+//   'reset'   ：阶段 1 —— 飞出动画结束，通知 JS 去换内容（此时 L1 在屏外，不能归位）
+//   'lock'    ：阶段 2 —— 内容已换完，把三层拉回原位并解锁下一次手势
+// 顺序是「先换内容，再归位」：归位早一步，旧题会闪回一下。
 function prop(v, old, owner) {
-  if (v === false && st.busy) {
-    st.busy = false
-    var d = deck(owner)
-    if (d.l1) d.l1.setStyle({ transition: 'none', transform: 'translateX(0) rotate(0deg)', opacity: '1' })
-    if (d.l2) d.l2.setStyle({ transition: 'none', transform: 'translateY(3px) scale(0.97)', opacity: '0.55' })
-    if (d.l3) d.l3.setStyle({ transition: 'none', transform: 'translateY(7px) scale(0.94)', opacity: '0.30' })
+  if (v === 'reset') {
+    owner.callMethod('onDeckReset')
+    return v
   }
+  if (v === 'lock') {
+    if (st.busy) {
+      st.busy = false
+      rest(deck(owner))
+    }
+    return v
+  }
+  // 'idle' / 'noqueue'：更新「有没有预取内容」
+  st.hasNext = v === 'idle'
   return v
 }
 

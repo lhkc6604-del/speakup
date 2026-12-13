@@ -577,5 +577,36 @@ ck pw-restore-login true "$([ -n "$AT4" ] && [ "$AT4" != "None" ] && echo true |
 C=$(curl -s -o /dev/null -w '%{http_code}' $BASE${ADMIN_BASE:-/admin}/api/stats -H "X-Admin-Token: $AT4")
 ck admin-path-stats 200 "$C"
 
+# 23 今日推荐预取队列（2026-12-13 沉浸式滑动）
+# 契约：GET queue 只读预取（不动 user_daily）→ POST commit 才落库。
+# 关键红线：预取即落库会导致卡面与服务端当前题不一致（12-11 审查 A3），必须断言预取后当前题不变。
+ATQ=$(curl -s $BASE${ADMIN_BASE:-/admin}/api/login -H 'Content-Type: application/json' -d '{"password":"'$PW'"}' | jget "['token']")
+for i in 1 2 3; do
+  curl -s -o /dev/null -X POST $BASE${ADMIN_BASE:-/admin}/api/daily-pool/publish -H "X-Admin-Token: $ATQ" \
+    -H 'Content-Type: application/json' -d '{"title":"队列冒烟题 '$i'","body":"预取队列冒烟用题目正文 '$i'","tags":"测试","hint":"慢慢说"}'
+done
+TKD=$(curl -s $BASE/v1/auth/dev-login -H 'Content-Type: application/json' -d '{"device_id":"dq-smoke-'$RANDOM'"}' | jget "['token']")
+BKD="Authorization: Bearer $TKD"
+DQCUR=$(curl -s $BASE/v1/home -H "$BKD" | jget "['daily_topic']['id']")
+ck dq-home-has-daily true "$([ -n "$DQCUR" ] && [ "$DQCUR" != "None" ] && echo true || echo false)"
+DQN=$(curl -s "$BASE/v1/content/daily/queue?n=3" -H "$BKD" | jget "['queue']" | grep -c "id")
+ck dq-queue-nonempty true "$([ "${DQN:-0}" -gt 0 ] && echo true || echo false)"
+DQAFTER=$(curl -s $BASE/v1/home -H "$BKD" | jget "['daily_topic']['id']")
+ck dq-prefetch-no-side-effect true "$([ "$DQCUR" = "$DQAFTER" ] && echo true || echo false)"
+DQID=$(curl -s "$BASE/v1/content/daily/queue?n=1" -H "$BKD" | jget "['queue'][0]['id']")
+if [ -n "$DQID" ] && [ "$DQID" != "None" ]; then
+  DQOK=$(curl -s -X POST $BASE/v1/content/daily/commit -H "$BKD" -H 'Content-Type: application/json' -d "{\"module\":\"topic\",\"id\":$DQID}" | jget "['ok']")
+  ck dq-commit-ok true "$([ "$DQOK" = "True" ] && echo true || echo false)"
+  DQHOME=$(curl -s $BASE/v1/home -H "$BKD" | jget "['daily_topic']['id']")
+  ck dq-commit-applied true "$([ "$DQHOME" = "$DQID" ] && echo true || echo false)"
+else
+  ck dq-commit-ok true false
+  ck dq-commit-applied true false
+fi
+C=$(curl -s -o /dev/null -w '%{http_code}' -X POST $BASE/v1/content/daily/commit -H "$BKD" -H 'Content-Type: application/json' -d '{"module":"topic","id":999999999}')
+ck dq-commit-reject-unknown true "$([ "$C" = "400" ] || [ "$C" = "404" ] && echo true || echo false)"
+C=$(curl -s -o /dev/null -w '%{http_code}' $BASE/v1/content/daily/queue)
+ck dq-queue-auth-401 401 "$C"
+
 echo; echo "PASS=$PASS FAIL=$FAIL"
 [ "$FAIL" = "0" ]

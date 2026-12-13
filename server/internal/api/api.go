@@ -91,6 +91,10 @@ func (s *Server) Router(demoFS, adminFS fs.FS) http.Handler {
 	// Content
 	mux.HandleFunc("GET /v1/home", s.withUser(s.withGate(s.handleHome)))
 	mux.HandleFunc("POST /v1/content/daily/swap", s.withUser(s.handleDailySwap))
+	// 今日推荐预取队列（沉浸式滑动换题）：只读预取 + 显式确认落库，两段式。
+	// queue 不写 user_daily（预取即落库会导致卡面与服务端不一致，见 daily_queue.go 注释）。
+	mux.HandleFunc("GET /v1/content/daily/queue", s.withUser(s.handleDailyQueue))
+	mux.HandleFunc("POST /v1/content/daily/commit", s.withUser(s.handleDailyCommit))
 	mux.HandleFunc("GET /v1/topics", s.withUser(s.withGate(s.handleTopicsList)))
 	mux.HandleFunc("GET /v1/topics/random", s.withUser(s.withGate(s.handleTopicRandom)))
 	mux.HandleFunc("GET /v1/topics/{id}", s.withUser(s.withGate(s.handleTopicByID)))

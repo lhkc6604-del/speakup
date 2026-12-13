@@ -523,6 +523,24 @@ const api = {
   swapDaily() {
     return post('/v1/content/daily/swap', {}, SILENT).then((res) => unwrap(res, 'daily'))
   },
+
+  /** 今日推荐预取队列（沉浸式滑动换题）：只读预取下一批候选题，服务端不落库。
+   *  滑动时直接用队列里的题上屏（0 等待），滑完再调 commitDaily 落库。
+   *  失败不阻断：调用方回落到老路径（swapDaily）。 */
+  dailyQueue(n) {
+    return get('/v1/content/daily/queue', n ? { n: n } : {}, SILENT).then((res) => {
+      const q = (res && res.queue) || []
+      return Array.isArray(q) ? q : []
+    })
+  },
+
+  /** 确认换题：把队列里的这道题落进服务端 user_daily（滑动确认后调）。 */
+  commitDaily(daily) {
+    const d = daily || {}
+    return post('/v1/content/daily/commit', { module: d.module || 'topic', id: d.id }, SILENT).then(
+      (res) => (res && res.ok ? true : false)
+    )
+  },
   /** 龙哥需求 11：上报进入某模块题库的时间（New 提醒基准）。
    *  键口径：topic / story / scene:<大类名>；fire-and-forget，失败不阻断跳转 */
   moduleVisit(module) {
