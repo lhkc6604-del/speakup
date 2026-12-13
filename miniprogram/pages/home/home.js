@@ -92,7 +92,6 @@ Page({
     swapping: false,
     dailyTopic: null,
     dailyTags: [],
-    dailyExpanded: false,
     // 滑动牌堆的三层内容（2026-12-13 沉浸式滑动）：
     //   槽位式实现（对标「稳稳表达」）：3 个固定槽 deckCards，deckOrder 记录层→槽的映射。
     //   滑动完成时只轮转 deckOrder（内容不变）→ 动画连贯不闪；
@@ -323,13 +322,7 @@ Page({
         hint: daily.hint || ''
       },
       dailyTags: tagsOf(daily), // 与首载同口径：脏数据（JSON 串/逗号串）不让 wx:for 逐字符渲染
-      dailyExpanded: false
     })
-  },
-
-  // 题干展开/收起：默认两行，短屏大字下点开看全文
-  toggleDailyExpand() {
-    this.setData({ dailyExpanded: !this.data.dailyExpanded })
   },
 
   /* ══════════ 左右滑手势（B · 2026-12-12 堆叠重做）══════════
@@ -431,7 +424,6 @@ Page({
         hint: next.hint || ''
       },
       dailyTags: tagsOf(next),
-      dailyExpanded: false,
       deckCards: newCards,
       deckTags: newTags,
       deckOrder: newOrder,

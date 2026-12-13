@@ -173,26 +173,8 @@
  * 只作用于 .page-scene（module=scene），随机话题/故事形态不受影响。
  */
 
-/* 页头：「返回题库」文字链（浅色小字）与「第 X / N」分置两端 */
-.back-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 6rpx;
-  padding: 8rpx 4rpx;
-  font-size: var(--fs-caption);
-  color: var(--text-secondary);
-  line-height: 1.2;
-}
-
-.back-link-press {
-  opacity: 0.6;
-}
-
-.pill-quiet {
-  background: var(--line);
-  color: var(--text-secondary);
-  font-weight: 500;
-}
+/* 龙哥需求 9 + D4（2026-12-13）：页头辅助栏已删，back-link/back-link-press/pill-quiet 一并移除；
+   sceneIndex/sceneTotal 数据保留（换一题逻辑仍用，仅不再展示题号） */
 
 /* 场景形态整体收紧卡片间距与内边距（紧凑白卡） */
 .page-scene .card {

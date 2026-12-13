@@ -10,7 +10,8 @@
  */
 
 .jy-home.page {
-  padding: 24rpx 32rpx 56rpx;
+  /* 龙哥需求 13：三 tab 页 nav→首卡统一间距 12rpx（原 24rpx 偏低） */
+  padding: 12rpx 32rpx 56rpx;
 }
 
 /* ══════════════════ 开屏层（A） ══════════════════ */
@@ -273,20 +274,18 @@
 .jy-hero-title {
   position: relative;
   margin-top: 20rpx;
-  font-size: 40rpx;
+  /* 龙哥需求 11：40→32rpx 调小一档，加粗/颜色/左对齐不动 */
+  font-size: 32rpx;
   font-weight: 700;
-  line-height: 1.38;
+  /* 行高与两行最小高硬编码同源：单行/两行题卡高恒定 → 换题时下方模块纹丝不动（需求 1 前置） */
+  line-height: 44rpx;
+  min-height: 88rpx;
   color: var(--hero-fg);
-  /* 默认两行，展开后放开（短屏/大字不删关键条件） */
+  /* 锁两行；3 行截尾是极端长题的隐形兜底（运营录入限 40 字） */
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
   overflow: hidden;
-}
-
-.jy-hero-title-open {
-  display: block;
-  -webkit-line-clamp: none;
 }
 
 .jy-hero-tags {
@@ -352,19 +351,6 @@
   flex: 0 0 auto;
   width: 32rpx;
   height: 32rpx;
-}
-
-.jy-hero-expand {
-  position: relative;
-  margin-top: 18rpx;
-  text-align: right;
-  font-size: 24rpx;
-  color: var(--hero-fg-soft);
-}
-
-.jy-hero-expand-on {
-  color: var(--hero-fg);
-  font-weight: 600;
 }
 
 /* ══════════════════ 入口卡（C） ══════════════════ */

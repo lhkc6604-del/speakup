@@ -453,7 +453,9 @@ view, text, scroll-view, button, input, textarea, canvas {
 }
 
 .sec-title {
-  font-size: var(--fs-title);
+  /* 龙哥需求 14（2026-12-13）：36→32rpx 调小一档（打卡日历/练习记录/外观三处共用，
+     条件区块「练习提醒/诊断信息」同类连带，视觉统一）；字重/颜色/对齐不动 */
+  font-size: 32rpx;
   font-weight: 800;
   color: var(--green-text);
 }

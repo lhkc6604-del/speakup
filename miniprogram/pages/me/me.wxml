@@ -1,5 +1,6 @@
 <view class="page jy-me {{themeCls}}">
-  <jy-nav title="我的" />
+  <jy-nav title="" />
+  <!-- 龙哥需求 8（2026-12-13）：删导航栏居中「我的」二字；jy-nav 保留高度占位（沉浸背景/胶囊避让），标题传空不渲染 -->
   <!-- 龙哥 2026-12-11（阶段三）：删左上角大标题「我的」，下方内容自然上移不保留空白 -->
 
   <!-- 身份卡：头像 + 昵称 + 身份口径（会员有效期 / 余量） -->
@@ -33,9 +34,9 @@
     </view>
   </view>
 
-  <!-- 激活与兑换入口卡（需求 1）：点击弹窗不跳页（需求 2）。
+  <!-- 激活与兑换入口卡（需求 1）：点击弹窗不跳页（需求 2）。act-card：高度收到原 75%（需求 15）。
        member_ui_visible 开关/review_mode 时隐藏（审核联动） -->
-  <view class="card" wx:if="{{gate && !gate.memberUiHidden}}">
+  <view class="card act-card" wx:if="{{gate && !gate.memberUiHidden}}">
     <view class="set-item" bindtap="openRedeem">
       <view class="set-icon ticket">🎟️</view>
       <view class="set-main">

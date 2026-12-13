@@ -1,6 +1,6 @@
 <wxs src="./home.wxs" module="deck" />
 <view class="page jy-home {{themeCls}}">
-  <jy-nav title="九言" />
+  <jy-nav title="九言表达训练" />
   <!-- ══════════ 开屏层（2026-12-11 UI 美化 v4 · A）══════════
        机制：首页内容区之上的 fixed overlay；每天首次打开播一次；
        点任意处可跳过；不调 hideTabBar（原生导航与胶囊不受影响）；
@@ -79,9 +79,7 @@
                 <view class="jy-hero-chip">今日推荐</view>
                 <view class="jy-hero-hint {{layerItem.layer === 'l1' && swiping ? 'jy-hero-hint-on' : ''}}">{{layerItem.layer === 'l1' && swiping ? (swipeDir > 0 ? '下一题' : '上一题') : '左右滑动换题'}}</view>
               </view>
-              <view class="jy-hero-title {{layerItem.layer === 'l1' && dailyExpanded ? 'jy-hero-title-open' : ''}}">
-                {{layerItem.content.title}}
-              </view>
+              <view class="jy-hero-title">{{layerItem.content.title}}</view>
               <view class="jy-hero-tags" wx:if="{{layerItem.tags.length}}">
                 <text class="jy-hero-tag" wx:for="{{layerItem.tags}}" wx:for-item="tagItem" wx:key="*this">{{tagItem}}</text>
               </view>
@@ -96,7 +94,6 @@
                   <text>{{swapping ? '换题中…' : '换一道题'}}</text>
                 </view>
               </view>
-              <view class="jy-hero-expand {{layerItem.layer === 'l1' && dailyExpanded ? 'jy-hero-expand-on' : ''}}" wx:if="{{layerItem.layer === 'l1'}}" catchtap="toggleDailyExpand">{{dailyExpanded ? '收起' : '展开全文'}}</view>
             </block>
             <!-- 骨架层（队列空时的兜底） -->
             <block wx:else>

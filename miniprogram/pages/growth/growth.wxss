@@ -1,6 +1,9 @@
 /* 龙哥 2026-12-11（阶段二）：主标题单行，字号由 titleCls 按数字位数自适应 */
 .hero-title { white-space: nowrap; }
 
+/* 龙哥需求 13（2026-12-13）：三 tab 页 nav→首卡统一间距 12rpx（与首页/我的同口径） */
+.hero { margin-top: 12rpx; }
+
 /* 成长主题卡深绿（参照题库页 bank-hero）+ 星芒半透明浅色 */
 .hero-deep { background: var(--brand-block); }
 

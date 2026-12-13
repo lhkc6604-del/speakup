@@ -1,4 +1,4 @@
-.user-hero { padding: 32rpx 34rpx 36rpx; }
+.user-hero { margin-top: 12rpx; padding: 32rpx 34rpx 36rpx; }
 
 .user-row {
   display: flex;
@@ -413,6 +413,19 @@ button.foot-link::after {
 /* 需求 1：票券图标红色底（沿用现有图标底样式口径） */
 .set-icon.ticket {
   background: var(--danger-soft);
+}
+
+/* ---------- 激活与兑换入口卡：总高收到原 75%（需求 15） ----------
+   只收上下留白：图标/字号/箭头不动，点击弹窗逻辑不动。
+   原 215rpx（card-pad 40×2 + set-item 26×2 + 内容 83）→ 新 163rpx ≈ 75.8% */
+.act-card {
+  padding-top: 22rpx;
+  padding-bottom: 22rpx;
+}
+
+.act-card .set-item {
+  padding-top: 18rpx;
+  padding-bottom: 18rpx;
 }
 
 /* ---------- 外观：主题切换器（2026-12-11 v4 · P3） ---------- */

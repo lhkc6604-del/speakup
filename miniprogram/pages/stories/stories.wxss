@@ -14,9 +14,10 @@ page {
   padding-right: var(--page-pad);
 }
 
+/* 龙哥需求 3（2026-12-13）：内容区绿色大标题已删，.page-h2 仅剩导入材料页「用自己的材料练复述 */
 .page-h2 {
-  margin: 22rpx 0 26rpx; /* h2 margin 0 0 14px */
-  font-size: 46rpx; /* 旧 clamp≈23.4px，回档后单点覆写 */
+  margin: 22rpx 0 26rpx;
+  font-size: 46rpx;
   font-weight: 700;
   color: var(--green-text);
 }

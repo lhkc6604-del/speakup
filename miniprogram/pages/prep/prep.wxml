@@ -1,11 +1,7 @@
 <view class="page page-with-cta {{module === 'scene' ? 'page-scene' : ''}} {{themeCls}}">
-  <!-- 页头：场景形态「返回题库」左侧文字链 + 「第 X / N 题」右侧，分两端不挤在一排 -->
-  <view class="page-head">
-    <navigator class="back-link" wx:if="{{module === 'scene'}}" open-type="navigateBack" hover-class="back-link-press">‹ 返回题库</navigator>
-    <view class="head-left" wx:else>{{moduleLabel}}</view>
-    <view class="pill pill-quiet" wx:if="{{module === 'scene'}}">{{sceneIndex > 0 ? '第 ' + sceneIndex + ' / ' + sceneTotal + ' 题' : '准备好就开口'}}</view>
-    <view class="pill" wx:else>{{limited ? '准备中' : '准备好就开口'}}</view>
-  </view>
+  <!-- 龙哥需求 9 + D4 拍板（2026-12-13）：删页头辅助栏——scene 形态「返回题库+第 X 题」、
+       topic 形态「模块名+准备好就开口」整块删（D4：话题练习顺带统一删）；
+       导航栏「准备」与左上角返回箭头（原生导航栈）保留 -->
 
   <!-- 复述总结已删独立准备页（龙哥需求 6：阅读页直达录音），此页只剩 topic/scene 两形态 -->
   <!-- 龙哥 2026-12-11（阶段一）：场景形态顶部主题卡统一深绿（参照题库页深绿大卡） -->

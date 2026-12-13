@@ -3,7 +3,7 @@ const { chromium } = require("playwright");
   const b = await chromium.launch();
   const p = await b.newPage({ viewport: { width: 390, height: 844 } });
   const pages = [
-    ["pages/stories/stories", [".page-h2", ".hero-overline"]],
+    ["pages/stories/stories", [".hero-overline"]], // 2026-12-13 需求 3：.page-h2 大标题已删
     ["pages/growth/growth", [".gt-title-md", ".sec-title", ".cal-month"]],
     ["pages/scenes/scenes", [".bank-hero-title", ".row-cat"]],
     ["pages/me/me", [".metric-num", ".set-title"]],
