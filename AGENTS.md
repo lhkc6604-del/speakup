@@ -36,3 +36,10 @@
 - **IP 白名单**：注定要关（dell 家宽动态 IP + Actions 动态 IP），主人一次性操作：MP 后台下载上传密钥 + 关白名单。
 - 正本对齐页：929 `90-归档/对齐页-2026-12/AIOS-九言开发动线提速-2026-12-11.html` §V2。
 - **SOP 正本（活文档，先读）**：929 `50-基建/工作流/小程序开发动线v3-无头E2E与云发版.md`（三方案命令/踩坑/新项目冷启动 checklist；任何机器新会话说「跑E2E/出体验版」触发 wxapp-dev Skill）。
+
+## 发版话术（方案三全链 · 2026-12-13 本机实测跑通 v0.2.24）
+
+- 日常迭代（云端只测不发版）：「小程序工作流：改 <需求>，推 master 让 Actions 跑 E2E」
+- 全链发版（云端测试+传体验版）：「小程序工作流：出体验版，版本号递增」——bump APP_VERSION + CHANGELOG 待传行→push master 等 smoke 绿→tag v*→云端 smoke+upload 双绿→回填 run 号/包体
+- 一句话全包：「小程序工作流：改<需求>，本地 dev_smoke 过了就 push master 跑 Actions，绿了打 tag 出体验版并回填 CHANGELOG，全程贴 run 链接」
+- 纪律：tag 前必须 master smoke 绿（needs 闸挡坏版本，但号烧了）；CHANGELOG 每传必记；体验版二维码自动接班，真机扫码即新版。
