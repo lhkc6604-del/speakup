@@ -10,8 +10,11 @@
  */
 
 .jy-home.page {
-  /* 龙哥需求 13：三 tab 页 nav→首卡统一间距 12rpx（原 24rpx 偏低） */
-  padding: 12rpx 32rpx 56rpx;
+  /* 需求 01（2026-12-14 · 龙哥9项）：顶部导航下沿→今日推荐 12–16px → 28rpx=14px；
+   * 末排→底栏上沿 16–24px → 20px。
+   * 需求 03：custom tabBar 后系统不再扣底栏高度，页面要自己留出
+   * 底栏 50px + 安全区，否则末排被浮层 tab bar 遮住（v0.2.33 截图实测踩坑） */
+  padding: 28rpx 32rpx calc(70rpx + 50px + env(safe-area-inset-bottom));
 }
 
 /* ══════════════════ 开屏层（A） ══════════════════ */
@@ -270,14 +273,15 @@
   /* 龙哥需求 11：40→32rpx 调小一档，加粗/颜色/左对齐不动 */
   font-size: 32rpx;
   font-weight: 700;
-  /* 行高与两行最小高硬编码同源：单行/两行题卡高恒定 → 换题时下方模块纹丝不动（需求 1 前置） */
+  /* 行高与两行最小高硬编码同源：单行/两行题卡高恒定 → 换题时下方模块纹丝不动
+   * （需求 02.3：题干区固定两行实际行高，所有档位统一——原 compact 单行位已删） */
   line-height: 40rpx;
   min-height: 80rpx;
   color: var(--hero-fg);
-  /* 锁两行；3 行截尾是极端长题的隐形兜底（运营录入限 40 字） */
+  /* 需求 02.3：较长题干首页限两行，详情页保留全文（原 clamp 3 已升为两行口径） */
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: 2;
   overflow: hidden;
 }
 
@@ -342,12 +346,13 @@
 .jy-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12rpx;
-  margin-top: 8rpx;
+  /* 需求 01：功能卡行间距、列间距 10–12px → 24rpx=12px；deck→第一排同目标 */
+  gap: 24rpx;
+  margin-top: 24rpx;
 }
 
 .jy-grid-cat {
-  margin-top: 8rpx;
+  margin-top: 24rpx;
 }
 
 .jy-tile {
@@ -412,12 +417,17 @@
 
 .jy-tile-desc {
   margin-top: 8rpx;
-  /* 需求 01.2：说明左边缘对齐标题文字（ico 实宽 64+gap 16=80rpx，原 68 偏 6px 的根因） */
-  padding-left: 70rpx; /* 与 ico 实宽 54+gap 16 对齐 */
+  /* 需求 01.2：说明左边缘对齐标题文字（ico 实宽 54+gap 16） */
+  padding-left: 70rpx;
   font-size: var(--fs-caption);
   line-height: 1.45;
   color: rgba(22, 36, 29, 0.72);
   white-space: pre-line;
+  /* 需求 02.4：tile 等高拉伸时 desc 限两行，防极端文案撑破等高 */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
 }
 
 /* ── 需求 01.2（2026-12-13）：八卡统一纯白，删 tier 色阶递进（tier 类名保留在结构里作数据语义）──
@@ -539,18 +549,15 @@
   text-decoration: underline;
 }
 
-/* ── 需求 16（2026-12-13）：小屏紧凑档（windowHeight≤667 → jy-home-compact）──
- * 先收紧留白/行距/卡内边距，保证推荐卡+八卡+底栏一屏放下；不动文案与点击区。
- * 小屏预算实测（390 逻辑宽校准 runner=屏高-64 导航-49 tabBar）：667 机可用 ≈554px。
- * 标题单行位：换题时单/双行题切换有 ~20px 微跳（大屏两行锁定不受影响，需求 1 主场在常规屏）。 */
+/* ── 紧凑档（需求 01/02 量屏分档：常规间距放不下 tile 自然高时由 measureLayout 触发）──
+ * 收紧顺序按需求 02.5：先上下留白 → 推荐卡内边距/行距 → 卡片内边距；不隐藏说明、不裁切末排。
+ * 题干两行所有档位统一（02.3），desc 两行保留（02.5 禁隐藏说明）——高度全部走 tileH 量屏公式。 */
+.jy-home-compact.page {
+  padding-top: 16rpx; /* 紧凑档顶部 8px */
+}
 .jy-home-compact .jy-hero {
   padding: 16rpx 22rpx 12rpx;
   border-radius: 34rpx;
-}
-.jy-home-compact .jy-hero-title {
-  margin-top: 6rpx;
-  line-height: 40rpx;
-  min-height: 40rpx;
 }
 .jy-home-compact .jy-hero-tags,
 .jy-home-compact .jy-hero-meta {
@@ -589,10 +596,9 @@
   margin-top: 4rpx;
   padding-left: 54rpx; /* compact ico 实宽 42+gap 12 */
   line-height: 1.4;
-  /* 小屏一屏预算：副标题单行（主屏两行锁定不变，仅 ≤667 触发） */
+  /* 需求 02.5：不隐藏说明——desc 两行保留（与主屏一致），高度由量屏公式容纳 */
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 1;
+  -webkit-line-clamp: 2;
   overflow: hidden;
-  white-space: normal;
 }

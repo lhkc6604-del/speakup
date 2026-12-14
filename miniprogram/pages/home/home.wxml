@@ -110,7 +110,7 @@
            删掉「选择练习 / 场景模拟」两个区块标题：分组靠卡内图标色相 + 间距表达。
            练习 = 复述（蓝）/ 话题（绿）；场景 = 四卡（琥珀）。功能模块一个不少。 -->
       <view class="jy-grid jy-grid-mod">
-        <view class="jy-tile jy-tile-{{item.tone}}" wx:for="{{modules}}" wx:key="key" data-key="{{item.key}}" bindtap="goModule">
+        <view class="jy-tile jy-tile-{{item.tone}}" style="{{tileH ? 'min-height:' + tileH + 'px' : ''}}" wx:for="{{modules}}" wx:key="key" data-key="{{item.key}}" bindtap="goModule">
           <view class="jy-tile-head">
             <image class="jy-tile-ico" src="{{item.iconSvg}}" mode="aspectFit"/>
             <text class="jy-tile-name">{{item.title}}</text>
@@ -121,7 +121,7 @@
       </view>
 
       <view class="jy-grid jy-grid-cat">
-        <view class="jy-tile jy-tier-{{item.tier}} jy-tile-sand" wx:for="{{sceneCats}}" wx:key="name" data-cat="{{item.name}}" bindtap="goSceneCat">
+        <view class="jy-tile jy-tier-{{item.tier}} jy-tile-sand" style="{{tileH ? 'min-height:' + tileH + 'px' : ''}}" wx:for="{{sceneCats}}" wx:key="name" data-cat="{{item.name}}" bindtap="goSceneCat">
           <view class="jy-tile-head">
             <image class="jy-tile-ico" src="{{item.iconSvg}}" mode="aspectFit"/>
             <text class="jy-tile-name">{{item.name}}</text>

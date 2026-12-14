@@ -1,0 +1,61 @@
+/* 需求 03：底栏配色表（竹青 背景#EAF7EE / 选中#1E5C47 / 未选中#4A5B52；
+ * 墨夜 #0E1211 / #8CC5A5 / #A3B0A8）。图标 24×24px、图文 4px、文字 12px。
+ * 高度与原生对齐（50px + 安全区），不加胶囊/短线/圆形底板/厚重阴影。 */
+.bar {
+  display: flex;
+  align-items: stretch;
+  background: #EAF7EE;
+  box-sizing: content-box;
+  height: 50px;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.bar-ink {
+  background: #0E1211;
+}
+
+.item {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  /* 松开/取消：150ms 平滑恢复（需求 03 交互规格） */
+  transition: transform 0.15s ease-out;
+  will-change: transform;
+}
+
+.item.press {
+  /* 按下：约 80ms 内缩至 92% */
+  transform: scale(0.92);
+  transition: transform 0.08s ease-out;
+}
+
+.ico {
+  width: 24px;
+  height: 24px;
+  display: block;
+}
+
+.txt {
+  font-size: 12px;
+  line-height: 1;
+  font-weight: 400;
+  color: #4A5B52;
+  transition: color 0.15s ease-out;
+}
+
+.item.on .txt {
+  color: #1E5C47;
+  font-weight: 600;
+}
+
+.bar-ink .txt {
+  color: #A3B0A8;
+}
+
+.bar-ink .item.on .txt {
+  color: #8CC5A5;
+}

@@ -67,6 +67,10 @@ Page({
 
   onShow() {
     theme.apply(this) // 主题同步：切换主题后回页即时生效
+    // 需求 03：custom tabBar 路由/主题同步（组件自渲染，原生 setTabBarItem 已停用）
+    if (typeof this.getTabBar === 'function' && this.getTabBar()) {
+      this.getTabBar().sync(theme.current())
+    }
     this.load()
   },
 

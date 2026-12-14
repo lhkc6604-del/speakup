@@ -98,7 +98,8 @@ Page({
     failed: false,
     hasData: false, // 拿到过一次数据之后，刷新失败只出顶部轻提示，不整页打回失败态
     swapping: false,
-    compact: false, // 需求16：小屏紧凑档
+    compact: false, // 需求01/02：紧凑档（量屏分档，onReady/apply 回调里由 measureLayout 写）
+    tileH: 0,       // 需求02.4：四排等高（px，量屏公式算出；0=未量屏用 CSS min-height 兜底）
     dailyTopic: null,
     dailyTags: [],
     // 滑动牌堆的三层内容（2026-12-13 沉浸式滑动）：
@@ -148,15 +149,110 @@ Page({
 
   onLoad() {
     this.startSplash()
-    // 需求 16（2026-12-13）：一屏九入口——小屏（≤667px）启用紧凑档收紧留白/行距/卡内边距
+  },
+
+  /* 需求 01/02（2026-12-14 · 龙哥9项批B）：首页量屏 —— 见 measureLayout 注释 */
+  onReady() {
+    this.measureLayout()
+  },
+
+  /** 尺寸变化（旋转/分屏）重算（需求 02.2「屏幕尺寸或可用区域变化时重新计算」） */
+  onResize() {
+    this.measureLayout()
+  },
+
+  /**
+   * 量屏分档 + 四排等高（需求 01/02）：
+   * · 内容区 = 导航可见下沿（胶囊 bottom+6px）→ 窗口底（底栏上沿；custom tabBar 占位与原生一致）
+   * · 大屏自动舒展（常规间距 12px 行距 + tile 等高拉伸均分余量），放不下自动进紧凑档（收紧间距）
+   * · 四排等高 =（内容区 − 顶部间距 − 叠卡占用 − 提示条 − 三处行距 − 末排下间距）÷ 4
+   * · 叠卡/提示条首帧用预算值，数据渲染后（apply 的 setData 回调）实测重算一次
+   * · 滑动/换题不重排：只在 onReady、apply 回调、onResize 三处触发；题干两行+标签单行
+   *   已锁定（需求 02.3）→ deck 高度恒定 → tileH 稳定
+   */
+  measureLayout() {
+    let win = null
     try {
-      const win = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync()
-      this.setData({ compact: !!win.windowHeight && win.windowHeight <= 667 })
-    } catch (e) {}
+      win = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync()
+    } catch (e0) {}
+    if (!win || !win.windowHeight || !win.windowWidth) return
+    const wh = win.windowHeight
+    const sw = win.windowWidth
+    // 需求 03：custom tabBar 后系统不再扣 tabBar 高度（windowHeight 变全屏口径，v0.2.33
+    // 截图实测踩坑：844 屏 wh=844 而非旧 731）——组件浮在内容上，量屏必须减去
+    // tab 占位（组件高 50px + 底部安全区），否则末排会被 tab bar 遮住
+    let tabTotal = 50
+    try {
+      const sa = win.safeArea
+      if (sa && win.screenHeight && win.screenHeight > sa.bottom) {
+        tabTotal += win.screenHeight - sa.bottom
+      }
+    } catch (e1) {}
+    let navBottom = 64
+    try {
+      const menu = wx.getMenuButtonBoundingClientRect()
+      if (menu && menu.bottom) navBottom = menu.bottom + 6
+    } catch (e2) {}
+    const px = (r) => (r * sw) / 750
+    // 叠卡占用（deck 实高 + margin-bottom 厚度 13px）。
+    // 实测前用预算 203px（hero ~190 + 叠卡厚度 13）——deck 未渲染时 deckOcc=0 会把
+    // tileH 虚大一倍，八卡直接溢出一屏（v0.2.33 截图实测踩坑）；
+    // 一旦实测写入 _deckOcc 就以实测为准（deck 结构锁定后高度恒定，预算与实测差 <10px）。
+    let deckOcc = this._deckOcc || 203
+    let hintH = this._hintH || 0
+    try {
+      const q = wx.createSelectorQuery().in(this)
+      q.select('.jy-deck').boundingClientRect()
+      q.select('.trial-tip').boundingClientRect()
+      q.select('.jy-grid-cat').boundingClientRect()
+      q.exec((rects) => {
+        if (rects && rects[0] && rects[0].height) {
+          this._deckOcc = rects[0].height + px(26)
+          deckOcc = this._deckOcc
+        }
+        if (rects && rects[1] && rects[1].height) {
+          this._hintH = rects[1].height + px(20) // tip 自带 margin-bottom 20rpx
+          hintH = this._hintH
+        }
+        // 闭环校准（需求 01 验收：末排完整可见）：实测末排底边 vs 目标线（tab 上沿−末排下间距
+        // 20px），超出部分从四排均扣——hero 渲染高度与预算的几像素差在这里自动收敛
+        this._gridOver = 0
+        if (rects && rects[2] && rects[2].bottom) {
+          const over = rects[2].bottom - (wh - tabTotal - px(40))
+          if (over > 1) this._gridOver = Math.ceil(over / 4)
+        }
+        this.applyLayout(wh, navBottom, deckOcc, hintH, tabTotal)
+      })
+    } catch (e3) {
+      this.applyLayout(wh, navBottom, deckOcc, hintH, tabTotal)
+    }
+  },
+
+  /** 量屏结果 → 档位 + tile 等高（需求 02.4 公式；02.5 收紧顺序已固化在两档参数里） */
+  applyLayout(wh, navBottom, deckOcc, hintH, tabTotal) {
+    // 内容底 = tab bar 上沿；页面 padding-bottom 已含末排下间距 20px + tab 占位
+    const avail = wh - navBottom - (tabTotal || 50)
+    if (avail <= 0) return
+    // 常规档固定间距（px）：顶部 14 + 三处行距 36（deck→grid 12 / grid 行 gap 12 / mod→cat 12）+ 末排下 20
+    let rowH = (avail - 14 - 36 - 20 - deckOcc - hintH) / 4
+    let compactMode = rowH < 72 // 常规间距放不下 tile 内容自然高（~72px）→ 紧凑档
+    if (compactMode) {
+      // 紧凑档：顶部 8 + 三处行距 15（5px×3）+ 末排下 20；compact hero 省 ~15px（padding 8 + 按钮 7）
+      rowH = (avail - 8 - 15 - 20 - (deckOcc - 15) - hintH) / 4
+    }
+    const tileH = Math.min(Math.max(0, Math.round(rowH)), 160) - (this._gridOver || 0)
+    const patch = {}
+    if (compactMode !== this.data.compact) patch.compact = compactMode
+    if (tileH > 0 && tileH !== this.data.tileH) patch.tileH = tileH
+    if (Object.keys(patch).length) this.setData(patch)
   },
 
   onShow() {
     theme.apply(this) // 主题同步：切换主题后回页即时生效
+    // 需求 03：custom tabBar 路由/主题同步（组件自渲染，原生 setTabBarItem 已停用）
+    if (typeof this.getTabBar === 'function' && this.getTabBar()) {
+      this.getTabBar().sync(theme.current())
+    }
     this.refreshThemeIcons() // 图标描边色在 SVG 里，跟着主题换
     this.load()
   },
@@ -206,10 +302,12 @@ Page({
   },
 
   /* ══════════ 加载 ══════════ */
-  load(fromPull, fresh) {
+  // 需求 02.1（2026-12-14）：首页下拉刷新已关（home.json enablePullDownRefresh:false），
+  // 原 fromPull 参数链与 stopPullDownRefresh 收尾一并清理（死代码）
+  load(fresh) {
     const that = this
     const seq = (this._seq = (this._seq || 0) + 1)
-    const force = !!(fromPull || fresh)
+    const force = !!fresh
     // 首次进入显示骨架；之后每次回到首页静默刷新，保留已有内容不闪白
     if (!this.data.hasData && !force) this.setData({ loading: true, failed: false })
     api
@@ -224,11 +322,7 @@ Page({
         ])
       )
       .then(([gate, home]) => {
-        if (seq !== that._seq) {
-          if (fromPull) wx.stopPullDownRefresh() // 被后到的 onShow 加载取代：下拉动画也要收起
-          return
-        }
-        if (fromPull) wx.stopPullDownRefresh()
+        if (seq !== that._seq) return
         // 门禁锁死时 /v1/home 403 gate_locked：不算网络失败，按门禁态渲染未激活卡
         if (home && home.code === 'gate_locked') {
           that.applyGateOnly(gate)
@@ -241,11 +335,7 @@ Page({
         that.apply(home, gate)
       })
       .catch(() => {
-        if (seq !== that._seq) {
-          if (fromPull) wx.stopPullDownRefresh()
-          return
-        }
-        if (fromPull) wx.stopPullDownRefresh()
+        if (seq !== that._seq) return
         that.setData({ loading: false, failed: true })
       })
   },
@@ -253,7 +343,7 @@ Page({
   onRetry() {
     this.setData({ failed: false })
     if (!this.data.hasData) this.setData({ loading: true })
-    this.load(false, true)
+    this.load(true)
   },
 
   /* ══════════ 换题（B）══════════ */
@@ -596,6 +686,14 @@ Page({
       modules: enrichModules(home.modules, this._newSet),
       sceneCats: sceneCats
     })
+
+    // 需求 01/02：deck/提示条渲染完成后实测重算四排等高（首帧是预算 203px）。
+    // 不用 setData 回调——部分环境（wxa-runner 实测）不触发；双 setTimeout 保险，
+    // deck 结构锁定后高度恒定，重算只是把预算修正为实测（差 <10px，无跳动感）。
+    clearTimeout(this._measureT1)
+    clearTimeout(this._measureT2)
+    this._measureT1 = setTimeout(() => this.measureLayout(), 60)
+    this._measureT2 = setTimeout(() => this.measureLayout(), 400)
 
     // 预取滑动队列（2026-12-13）：当前题上屏后，后台拉下一批候选题。
     // 拉到就绪，滑动时直接用队列内容上屏（0 等待）；拉失败不影响当前题展示。

@@ -163,45 +163,11 @@ function applyChrome(key) {
       fail: function () {}
     })
   } catch (e) {}
-  // tabBar 配色
-  // 2026-12-12 修白块 bug：与导航栏同参数——参数本身合法，疑似转场竞态 fail，同样重试一次
-  try {
-    wx.setTabBarStyle({
-      color: t.tabColor,
-      selectedColor: t.tabSelected,
-      backgroundColor: t.tabBg,
-      borderStyle: 'white',
-      success: function () {},
-      fail: function (e) {
-        setTimeout(function () {
-          wx.setTabBarStyle({
-            color: t.tabColor,
-            selectedColor: t.tabSelected,
-            backgroundColor: t.tabBg,
-            borderStyle: 'white',
-            success: function () {},
-            fail: function (e2) {
-              console.warn('[theme] setTabBarStyle fail:', (e2 && e2.errMsg) || e)
-            }
-          })
-        }, 300)
-      }
-    })
-  } catch (e) {}
-  // tabBar 图标（位图按主题换一套）
-  const names = ['home', 'growth', 'me']
-  for (let i = 0; i < names.length; i++) {
-    const n = names[i]
-    try {
-      wx.setTabBarItem({
-        index: i,
-        iconPath: '/assets/tabbar/' + t.icons[n] + '.png',
-        selectedIconPath: '/assets/tabbar/' + t.icons[n] + '-active.png',
-        success: function () {},
-        fail: function () {}
-      })
-    } catch (e) {}
-  }
+  // tabBar 配色/图标
+  // 需求 03（2026-12-14）：启用 custom-tab-bar 后原生 tabBar 不再渲染，setTabBarStyle /
+  // setTabBarItem 均无效——底栏配色与图标改由 custom-tab-bar 组件自渲染：
+  // 每个一级页 onShow 调 getTabBar().sync(theme.current())；me 页切主题时也直接 sync。
+  // 原生调用段（setTabBarStyle/setTabBarItem）已整体移除，回滚需求时随 git 历史找回。
 }
 
 /**
@@ -223,6 +189,7 @@ module.exports = {
   THEMES: THEMES,
   STORAGE_KEY: STORAGE_KEY,
   DEFAULT_KEY: DEFAULT_KEY,
+  byKey: byKey,
   current: current,
   currentTheme: currentTheme,
   cls: cls,

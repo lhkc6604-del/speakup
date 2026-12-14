@@ -89,6 +89,10 @@ Page({
 
   onShow() {
     theme.apply(this) // 主题同步：切换主题后回页即时生效
+    // 需求 03：custom tabBar 路由/主题同步（组件自渲染，原生 setTabBarItem 已停用）
+    if (typeof this.getTabBar === 'function' && this.getTabBar()) {
+      this.getTabBar().sync(theme.current())
+    }
     this.setData({ remindOn: !!wx.getStorageSync(REMIND_KEY) })
     this.load()
     // 需求 2：record 升级引导 / growth / home 会员卡跳过来时自动弹出激活窗
@@ -235,6 +239,10 @@ Page({
     theme.set(key)
     this.setData({ themeKey: key })
     theme.apply(this)
+    // 需求 03：切主题当页不重播 onShow，直接让 custom tabBar 换配色/图标
+    if (typeof this.getTabBar === 'function' && this.getTabBar()) {
+      this.getTabBar().sync(theme.current())
+    }
     wx.showToast({ title: '已切换到「' + theme.currentTheme().name + '」', icon: 'none' })
   },
 

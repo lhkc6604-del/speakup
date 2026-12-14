@@ -513,3 +513,9 @@ button.foot-link::after {
 .jy-theme-bamboo .user-hero .astro .ar {
   background: rgba(255, 255, 255, 0.35);
 }
+
+/* 需求 03（2026-12-14 · 龙哥9项）：custom tabBar 后系统不再扣底栏高度，
+ * 页面底部自己留出 tab 占位（50px）+ 安全区 + 原留白 24px，防末尾内容被浮层 tab bar 遮住 */
+.page {
+  padding-bottom: calc(48rpx + 50px + env(safe-area-inset-bottom));
+}

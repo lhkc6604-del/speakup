@@ -1,0 +1,16 @@
+<!-- 需求 03：三入口横向等分，上图下文，水平居中；按压 92% 只缩图标文字不动 -->
+<view class="bar {{themeKey === 'ink' ? 'bar-ink' : ''}}">
+  <view
+    wx:for="{{tabs}}"
+    wx:key="pagePath"
+    class="item {{selected === index ? 'on' : ''}} {{press === index ? 'press' : ''}}"
+    data-idx="{{index}}"
+    bindtap="onTap"
+    bindtouchstart="onTouchStart"
+    bindtouchend="onTouchEnd"
+    bindtouchcancel="onTouchCancel"
+  >
+    <image class="ico" src="{{selected === index ? item.iconActPath : item.iconPath}}" mode="aspectFit" />
+    <text class="txt">{{item.text}}</text>
+  </view>
+</view>
