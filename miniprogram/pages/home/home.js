@@ -17,7 +17,9 @@ const nav = require('../../utils/nav')
 const refUtil = require('../../utils/ref')
 const theme = require('../../utils/theme')
 
-/** 主题化图标缓存：描边色写在 SVG 里，切主题要换一张表 */
+/** 主题化图标缓存：描边色写在 SVG 里，切主题要换一张表。
+ * 2026-12-14 深色适配后宫格图标也走同一条路（原 tileIcons 固定竹青表是配「白卡」的，
+ * 卡面已 token 换肤，描边同口径换挡——墨夜浅荷绿描边配深色 ico 底，对比过线）。 */
 let _iconCache = { key: '', map: null }
 function themedIcons() {
   const key = theme.current()
@@ -26,14 +28,7 @@ function themedIcons() {
   }
   return _iconCache.map
 }
-
-  // 需求 01.2（2026-12-13）：八卡白底深图标——两主题宫格图标固定用竹青深墨绿描边，
-  // 墨夜白卡上浅荷绿描边对比不足；主按钮 mic-solid 仍跟随主题（icons data）。
-  let _tileIconCache = null
-  function tileIcons() {
-    if (!_tileIconCache) _tileIconCache = icons.forTheme(theme.canvasColors('bamboo'))
-    return _tileIconCache
-  }
+const tileIcons = themedIcons
 
   // 六大类线性图标映射（正本 8 图标逐字对应；文案以 scene_categories 库内两行无标点为准）
 const CAT_META = {

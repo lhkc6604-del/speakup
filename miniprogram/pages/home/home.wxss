@@ -360,8 +360,10 @@
   min-height: 144rpx;
   padding: 18rpx 20rpx;
   border-radius: var(--radius-ctl);
-  /* 需求 01.2（2026-12-13）：八卡纯白 100% 不透明，两主题同值；墨夜用深色卡内字与图标 */
-  background: #FFFFFF;
+  /* 2026-12-14 深色适配：八卡走 token 换肤（竹青纯白 / 墨夜深卡+hairline 分层），
+   * 废除 2026-12-13 需求 01.2 的「两主题固定纯白」——深底白卡实测突兀 */
+  background: var(--surface);
+  border: 1rpx solid var(--line);
   box-shadow: 0 6rpx 20rpx var(--shadow);
 }
 
@@ -373,8 +375,8 @@
 
 /* 图标：圆形/方形浅色底 = 三类练习的分组语义（替代被删掉的区块标题）
  * 需求 16 一屏预算（2026-12-13）：ico 实宽 54rpx（原 64）→ desc 对齐边 70rpx 同步
- * 墨菲修复（2026-12-13 v0.2.26 走查）：八卡两主题都纯白，ico 底色也固定竹青浅色 hex——
- * 墨夜 tint token 是深色变体，深绿描边图标在深底上对比崩（截图实测发暗） */
+ * 2026-12-14 深色适配：ico 底色走 tint token（墨夜自动深色变体），SVG 描边由
+ * home.js tileIcons() 按主题重建——深底配浅荷绿描边，对比同口径换挡 */
 .jy-tile-ico {
   flex: 0 0 auto;
   width: 30rpx;
@@ -382,19 +384,19 @@
   padding: 12rpx;
   box-sizing: content-box;
   border-radius: var(--radius-ctl);
-  background: #EDF3EC;
+  background: var(--tint-green);
 }
 
 .jy-tile-blue .jy-tile-ico {
-  background: #E1E3EA;
+  background: var(--tint-cool);
 }
 
 .jy-tile-sand .jy-tile-ico {
-  background: #EFE5D8;
+  background: var(--tint-warm);
 }
 
 .jy-tile-green .jy-tile-ico {
-  background: #E4E8DF;
+  background: var(--tint-green);
 }
 
 .jy-tile-name {
@@ -408,8 +410,8 @@
   flex: 0 0 auto;
   padding: 3rpx 14rpx;
   border-radius: var(--radius-pill);
-  background: rgba(29, 92, 70, 0.10);
-  color: #1D5C46;
+  background: var(--brand-soft);
+  color: var(--brand);
   font-size: var(--fs-caption);
   font-weight: 700;
   line-height: 1.4;
@@ -421,7 +423,7 @@
   padding-left: 70rpx;
   font-size: var(--fs-caption);
   line-height: 1.45;
-  color: rgba(22, 36, 29, 0.72);
+  color: var(--text-secondary);
   white-space: pre-line;
   /* 需求 02.4：tile 等高拉伸时 desc 限两行，防极端文案撑破等高 */
   display: -webkit-box;
@@ -431,10 +433,8 @@
 }
 
 /* ── 需求 01.2（2026-12-13）：八卡统一纯白，删 tier 色阶递进（tier 类名保留在结构里作数据语义）──
- * 卡内文字/图标固定深墨色（白底 >=4.5:1，两主题同值，墨夜不再反色） */
-.jy-tile-head .jy-tile-name {
-  color: #16241D;
-}
+ * 2026-12-14 深色适配：卡内文字回归 token——.jy-tile-name 用 var(--text-primary)、
+ * .jy-tile-desc 用 var(--text-secondary)，白底深字/深卡浅字由主题自动换挡 */
 
 /* ══════════════════ 骨架 / 失败 / 门禁 ══════════════════ */
 .sk {
