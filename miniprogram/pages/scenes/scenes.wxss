@@ -324,3 +324,26 @@ page {
 .scene-list {
   margin-top: 2rpx;
 }
+
+/* ── 需求 05（2026-12-14 · 龙哥9项）：竹青下介绍卡/随机按钮/两行筛选选中统一 #1E5C47 ──
+ * 同 stories #04：局部写死文档精确色值，墨夜保留原 token；随机入口外层白卡不动（只改按钮本体）；
+ * 两行筛选采用 #04 的高度/圆角/字号/字重基准（.filter-chip 基类已共用）。 */
+.jy-theme-bamboo .bank-hero {
+  background: #1E5C47;
+  color: #FFFFFF;
+}
+.jy-theme-bamboo .btn-random {
+  background: #1E5C47;
+  color: #FFFFFF;
+  border-color: #1E5C47;
+}
+.jy-theme-bamboo .filter-chip-on {
+  border-color: #1E5C47;
+  background: #1E5C47;
+  color: #FFFFFF;
+}
+.jy-theme-bamboo .cat-pill-on {
+  border-color: #1E5C47;
+  background: #1E5C47;
+  color: #FFFFFF;
+}

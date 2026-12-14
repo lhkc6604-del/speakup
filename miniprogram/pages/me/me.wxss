@@ -487,3 +487,29 @@ button.foot-link::after {
   font-weight: 700;
   color: var(--brand-strong);
 }
+
+/* ── 需求 08（2026-12-14 · 龙哥9项）：竹青下用户信息卡 #1E5C47 纯色 ──
+ * 昵称/编辑图标纯白（昵称字重 700 沿用），登录状态/会员浅白，头像白底竹青字，
+ * 星芒低透明白保留细线形状尺寸；墨夜不写分支 → 原配色不变。 */
+.jy-theme-bamboo .user-hero {
+  background: #1E5C47;
+}
+.jy-theme-bamboo .user-hero .hero-overline {
+  color: rgba(255, 255, 255, 0.72);
+}
+.jy-theme-bamboo .user-hero .user-name {
+  color: #FFFFFF;
+}
+.jy-theme-bamboo .user-hero .edit-ico {
+  color: #FFFFFF;
+}
+.jy-theme-bamboo .user-hero .user-sub {
+  color: rgba(255, 255, 255, 0.72);
+}
+.jy-theme-bamboo .user-hero .avatar {
+  background: #FFFFFF;
+  color: #1E5C47;
+}
+.jy-theme-bamboo .user-hero .astro .ar {
+  background: rgba(255, 255, 255, 0.35);
+}

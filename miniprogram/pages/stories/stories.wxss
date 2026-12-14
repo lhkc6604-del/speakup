@@ -122,8 +122,7 @@ page {
   font-weight: 700;
 }
 
-/* 需求 10（2026-12-13）：状态行选中项实底突出，颜色与标题卡/导入按钮一致；
- * 小类目行（.cat-row 内）复用同名类但保持原浅底样式，不随状态行变色 */
+/* 需求 04（2026-12-14）：两行筛选选中项统一实底——见文末 .jy-theme-bamboo 覆写块 */
 .filter-row .filter-chip-on {
   border-color: var(--brand);
   background: var(--brand);
@@ -407,4 +406,21 @@ page {
 .filter-row > .filter-chip {
   flex: 1 1 0;
   padding: 0 10rpx;
+}
+
+/* ── 需求 04（2026-12-14 · 龙哥9项）：竹青下介绍卡/导入按钮/两行筛选选中统一 #1E5C47 ──
+ * 文档精确色值（与全局 --brand #1D5C46 差一色阶），按文档要求用局部样式写死、不全局替换；
+ * 墨夜不写 .jy-theme-ink 分支 → 自动保留原 token 配色。选中项无深色描边（边框同底色），
+ * 外框尺寸不变（border 仍在、字重 700 与基准一致）。 */
+.jy-theme-bamboo .hero {
+  background: #1E5C47;
+}
+.jy-theme-bamboo .import-entry-btn {
+  background: #1E5C47;
+}
+.jy-theme-bamboo .filter-row .filter-chip-on,
+.jy-theme-bamboo .cat-row .filter-chip-on {
+  border-color: #1E5C47;
+  background: #1E5C47;
+  color: #FFFFFF;
 }

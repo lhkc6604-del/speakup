@@ -384,3 +384,19 @@
   font-weight: 650;
   text-decoration: underline;
 }
+
+/* ── 需求 09（2026-12-14 · 龙哥9项）：练习记录分类 chips 竹青下统一 ──
+ * 选中 #1E5C47 白字加粗无描边；未选中白底深灰常规字+浅灰细描边（inset shadow 不占布局，
+ * 切换零位移）；高度/圆角/字号沿用 .chip 基类。墨夜不写分支 → 原配色不变。 */
+.jy-theme-bamboo .chip {
+  background: #FFFFFF;
+  color: var(--text-secondary);
+  font-weight: 400;
+  box-shadow: inset 0 0 0 1rpx var(--line);
+}
+.jy-theme-bamboo .chip-on {
+  background: #1E5C47;
+  color: #FFFFFF;
+  font-weight: 700;
+  box-shadow: none;
+}

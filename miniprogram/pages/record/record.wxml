@@ -23,7 +23,6 @@
     </view>
     <view class="topic-title" wx:if="{{module === 'story'}}">{{snapshot.title}}（正文已隐藏，凭记忆复述）</view>
     <view class="topic-title" wx:else>{{snapshot.body || snapshot.title}}</view>
-    <view class="topic-hint" wx:if="{{module === 'scene' && snapshot.opener}}">对方开场：{{snapshot.opener}}</view>
     <view class="topic-hint">{{stuckHint}}</view>
   </view>
   <view class="card empty empty-sm" wx:elif="{{loading}}">题目加载中…</view>

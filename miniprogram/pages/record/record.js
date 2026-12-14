@@ -33,10 +33,9 @@ const theme = require('../../utils/theme')
 
 const DOTS = 16
 const MAX_SEC = 180
-// 可提交的最短时长：与服务端 too_short 阈值同源（config.MIN_DURATION_SEC）
+// 可提交的最短时长：前后端统一 10,000ms（需求 06 · 2026-12-14：删旧 +200ms 额外门槛，
+// 10,001ms 起一律放行；9,999ms 由本值拦截，服务端 too_short 同口径兜底）
 const MIN_MS = config.MIN_DURATION_SEC * 1000
-// 服务端按 mp3 帧算时长，可能比客户端记录的少几十毫秒：卡线停止（不足 10.2s）不自动提交
-const TOO_SHORT_MS = MIN_MS + 200
 const AUTO_START_MS = 500 // 2026-12-08 PRD v2：进录音页约 0.5 秒自动开录（旧 1.5s 口径作废）
 const SUGGEST_TEXT = '建议表达 30–90 秒' // 需求 14（2026-12-13）：各入口统一 30–90；90s 后可继续，180s 自动停录不变
 
@@ -634,7 +633,7 @@ Page({
     if (this._tooShort) {
       // 本地已判定卡线不足：不再白跑一趟服务端，直接引导重录
       const d = session.getDraft() || {}
-      this.askTooShort(Math.round(Number(d.durationMs || 0) / 1000))
+      this.askTooShort(Math.floor(Number(d.durationMs || 0) / 1000))
       return
     }
     this.gateThenSubmit()
@@ -650,7 +649,10 @@ Page({
     // 草稿一定先落 session 再谈提交：收尾结果无论何时回来，用户回来点按钮要用它
     if (hasAudio) session.setDraft(result)
     else session.clearDraft()
-    const tooShort = hasAudio && Number(result.durationMs || 0) < TOO_SHORT_MS
+    // 时长未知（0/undefined）不按零秒拦：放行到提交链，由音频字节口径（audioDurationMs）
+    // 与服务端权威判定；只有「确有正值时长且 <10s」才在本页预检拦截
+    const pageMs = Number(result.durationMs)
+    const tooShort = hasAudio && pageMs > 0 && pageMs < MIN_MS
     this._tooShort = tooShort
     // PRD v2：3 分钟自动停止 = 保留已录内容、显示可提交状态，等用户手动点「结束并提交」
     const maxStop = reason === 'max'
@@ -673,7 +675,7 @@ Page({
     // 3 分钟自动停、隐藏态（右上角菜单/主页/切后台）收尾都不自动提交，等用户点按钮。
     if (this._navigated || paused || maxStop) return
     if (tooShort) {
-      this.askTooShort(Math.round(Number(result.durationMs || 0) / 1000))
+      this.askTooShort(Math.floor(Number(result.durationMs) / 1000))
       return
     }
     this.afterRecordEnd()
@@ -770,6 +772,32 @@ Page({
     })
   },
 
+  /** 实际音频毫秒值（需求 06）：Σ 段字节折算。wav 段扣 44B 头按 32000B/s；裸流段直接按
+   *  32000B/s（误差 ≤1.4ms/段）。任一段读不到或全场字节为 0 → 返回 null（时长未知，
+   *  调用方按文件异常处理，禁止按零秒判「不足」） */
+  audioDurationMs(draft) {
+    const segs = (draft && draft.segments) || []
+    if (!segs.length) return null
+    const fs = wx.getFileSystemManager()
+    let bytes = 0
+    let readable = 0
+    for (let i = 0; i < segs.length; i++) {
+      const path = segs[i] && segs[i].tempFilePath
+      if (!path) continue
+      let buf = null
+      try {
+        buf = fs.readFileSync(path)
+      } catch (e) {
+        buf = null
+      }
+      if (!buf || !buf.byteLength) continue
+      readable += 1
+      bytes += /\.wav$/i.test(path) ? Math.max(0, buf.byteLength - 44) : buf.byteLength
+    }
+    if (!readable || bytes <= 0) return null
+    return Math.round(bytes / 32) // 32000 B/s → ms
+  },
+
   submitNow() {
     if (this.data.submitting || this._submitted) return
     const that = this
@@ -786,6 +814,31 @@ Page({
           if (res.confirm) that.resetForRetry()
           else that.submitNow() // 仍要提交：走正常链（P2-5，服务端还有 empty_transcript 兜底）
         }
+      })
+      return
+    }
+    // 需求 06（2026-12-14）：提交判断用「实际音频的毫秒值」——按段文件字节折算
+    // （wav 44B 头 + PCM 32000B/s，与服务端 wav.Seconds 完全同口径），页面计时只做展示。
+    // 读取失败/时长未知 → 按音频文件异常提示，不按零秒判「不足」。
+    const audioMs = this.audioDurationMs(draft)
+    if (audioMs === null) {
+      wx.showModal({
+        title: '音频文件异常',
+        content: '录音文件读取失败，可能已被系统清理。请重新录一次。',
+        showCancel: false,
+        confirmText: '重录一次',
+        success: () => that.resetForRetry()
+      })
+      return
+    }
+    if (audioMs < MIN_MS) {
+      wx.showModal({
+        title: '录音不足 10 秒',
+        content:
+          '这段录音实际 ' + Math.floor(audioMs / 1000) + ' 秒，说满 10 秒才能提交 AI 点评。请重录一次。',
+        showCancel: false,
+        confirmText: '重录一次',
+        success: () => that.resetForRetry()
       })
       return
     }
