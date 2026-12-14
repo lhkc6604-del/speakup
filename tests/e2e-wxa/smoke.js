@@ -24,6 +24,33 @@ const HOME_TITLE = '如果可以回到十年前，你会对当时的自己说什
   await page.waitForTimeout(4000); // 等基础库渲染 + onShow→load→夹具应答→apply
 
   // 小程序页面内容渲染在 shadow DOM（甚至 iframe）里，body.innerText 拿不到——递归穿透收集全文
+  // 底栏探测：在任意 frame 的视口底部三等分点取元素，命中 custom-tab-bar 产物
+  // class（index--bar/index--item，runner 给组件 class 加文件名前缀）或原生 tab 模拟
+  // class（wxa-tabbar）即认为 tab bar 在渲染——wx-* 是 closed shadow，文本拿不到
+  const probeTabbar = async (pg) => {
+    for (const f of pg.frames()) {
+      try {
+        const hit = await f.evaluate(() => {
+          const isBar = (e) => {
+            let c = e;
+            while (c) {
+              const cls = (c.className || '').toString();
+              if (/index--bar|index--item|wxa-tabbar/.test(cls)) return true;
+              c = c.parentElement;
+            }
+            return false;
+          };
+          const w = window.innerWidth;
+          const h = window.innerHeight;
+          const pts = [[w / 6, h - 40], [w / 2, h - 40], [(w * 5) / 6, h - 40], [w / 6, h - 80], [w / 2, h - 80]];
+          return pts.some(([x, y]) => { const el = document.elementFromPoint(x, y); return !!(el && isBar(el)); });
+        });
+        if (hit) return true;
+      } catch (e) { /* 跨域帧等忽略 */ }
+    }
+    return false;
+  };
+
   const collect = async (ctx) => ctx.evaluate(() => {
     const chunks = [document.body ? document.body.innerText : ''];
     const walk = (root) => {
@@ -56,7 +83,9 @@ const HOME_TITLE = '如果可以回到十年前，你会对当时的自己说什
     domCount,
     textLen: text.length,
     hasTitle: text.includes('九言'),
-    hasTabbar: /首页|成长|我的/.test(text),
+    // v0.2.33 custom tabBar：runner 编译组件进页面但 wx-* 用 closed shadow DOM，文本拿不到
+    // ——文本 regex（原生 tab 模拟兜底）之外，补底栏命中探测
+    hasTabbar: /首页|成长|我的/.test(text) || (await probeTabbar(page)),
     // 首页正常态专项（夹具数据驱动；v5 UI 已移除问候条，不再断言，避免时区相关 flaky）
     // v0.2.17 止损回滚：前端回到 v0.2.15 牌堆 UI，断言同步改回（PR#2 视觉层回退，功能层 v0.2.18 重接）
     hasDailyTopic: text.includes(HOME_TITLE),
