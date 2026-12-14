@@ -93,7 +93,7 @@
   <view class="exit-mask" wx:if="{{exitAsk}}">
     <view class="exit-card">
       <view class="exit-title">退出录音？</view>
-      <view class="exit-text">继续录音不会打断进度；放弃录音会清除本次录音。系统返回或切后台时会自动暂存，下次进入可恢复。</view>
+      <view class="exit-text">继续录音不会打断进度；放弃录音会清除本次录音。系统返回离开时会自动暂存本次录音，下次进入同一道题可恢复。</view>
       <view class="exit-btns">
         <button class="btn exit-keep" bindtap="onExitContinue">继续录音</button>
         <button class="btn exit-leave" bindtap="onExitConfirm">放弃录音</button>

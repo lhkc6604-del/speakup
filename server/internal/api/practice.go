@@ -708,11 +708,16 @@ func (s *Server) handleRoundFinish(w http.ResponseWriter, r *http.Request, u *st
 			httpx.Error(w, http.StatusUnprocessableEntity, "audio_required", "音频文件为空")
 			return
 		}
-		// 需求 13/T3.2（2026-12-13）：客户端分段录音 mp3→pcm+44B WAV 头，时长解析按容器识别：
-		// mp3 → wav → 48kbps 估算兕底（老客户端）。wav 若不认会被估算成 ~5.3 倍时长而 too_long 误拒。
-		sec, perr := mp3.Seconds(buf)
-		if perr != nil {
+		// 需求 13/T3.2（2026-12-13）：客户端分段录音 mp3→pcm+44B WAV 头，时长解析按容器识别。
+		// 2026-12-14 对抗审查 P0-1：解析链必须 wav 优先——非零 PCM 的 0xFF 密度会让
+		// mp3.Seconds 假同步成功（返回 ~0.03s），wav 永远轮不到 → 真机录音全量 too_short。
+		// RIFF 魔数判定便宜且 mp3 永不以 RIFF 开头，无回归；非 wav 再走 mp3 → 48kbps 估算兜底。
+		var sec float64
+		var perr error
+		if wav.IsWav(buf) {
 			sec, perr = wav.Seconds(buf)
+		} else {
+			sec, perr = mp3.Seconds(buf)
 		}
 		if perr != nil {
 			sec = mp3.Estimate48kbps(int64(len(buf)))

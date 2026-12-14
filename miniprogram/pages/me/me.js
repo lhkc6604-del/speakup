@@ -364,28 +364,58 @@ Page({
       success: (res) => {
         if (!res.confirm) return
         const fs = wx.getFileSystemManager()
-        fs.getSavedFileList({
-          success: (list) => {
-            const files = list.fileList || []
-            let pending = files.length
-            if (!pending) {
-              wx.showToast({ title: '没有可清理的文件', icon: 'none' })
-              return
-            }
-            files.forEach((f) => {
-              fs.removeSavedFile({
-                filePath: f.filePath,
+        // 两路都清（对抗审查 P1-7）：saveFile 产物走 getSavedFileList/removeSavedFile；
+        // recorder wav（USER_DATA_PATH 的 rec_*.wav）不在 savedFileList 里，
+        // 漏了这路 10MB 配额会被弃录残留耗尽（写盘 fail → 段回退裸流上传必炸）
+        let cleaned = 0
+        let remaining = 0 // 未完成的文件删除数
+        let openBranches = 2 // 未收口的列表分支（readdir / getSavedFileList）
+        const maybeFinish = () => {
+          if (openBranches === 0 && remaining === 0) {
+            wx.showToast({ title: cleaned ? '已清理 ' + cleaned + ' 个文件' : '没有可清理的文件', icon: 'none' })
+            that.load()
+          }
+        }
+        const branchDone = () => {
+          openBranches -= 1
+          maybeFinish()
+        }
+        fs.readdir({
+          dirPath: wx.env.USER_DATA_PATH,
+          success: (r) => {
+            const wavs = (r.files || []).filter((n) => /^rec_.*\.wav$/.test(n))
+            cleaned += wavs.length
+            wavs.forEach((n) => {
+              remaining += 1
+              fs.unlink({
+                filePath: wx.env.USER_DATA_PATH + '/' + n,
                 complete: () => {
-                  pending -= 1
-                  if (pending === 0) {
-                    wx.showToast({ title: '已清理 ' + files.length + ' 个文件', icon: 'none' })
-                    that.load()
-                  }
+                  remaining -= 1
+                  maybeFinish()
                 }
               })
             })
+            branchDone()
           },
-          fail: () => wx.showToast({ title: '清理失败', icon: 'none' })
+          fail: branchDone
+        })
+        fs.getSavedFileList({
+          success: (list) => {
+            const files = list.fileList || []
+            cleaned += files.length
+            files.forEach((f) => {
+              remaining += 1
+              fs.removeSavedFile({
+                filePath: f.filePath,
+                complete: () => {
+                  remaining -= 1
+                  maybeFinish()
+                }
+              })
+            })
+            branchDone()
+          },
+          fail: branchDone
         })
       }
     })

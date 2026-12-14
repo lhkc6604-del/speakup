@@ -452,6 +452,33 @@ func TestFinishWavSegment(t *testing.T) {
 	}
 }
 
+func noiseWavSegment(seconds float64) []byte {
+	base := wavSegment(seconds)
+	for i := 44; i+1 < len(base); i += 2 {
+		v := (int16)((i*7919)%9000) - 4500
+		base[i] = byte(v)
+		base[i+1] = byte(v >> 8)
+	}
+	return base
+}
+
+func TestFinishWavNoiseNotMisreadAsMp3(t *testing.T) {
+	e := newTestEnv(t)
+	rd := e.createRound(t)
+	roundID := int64(rd["id"].(float64))
+	url := fmt.Sprintf("%s/v1/practice/rounds/%d/finish", e.srv.URL, roundID)
+	status, body := finishRequest(t, url, e.token,
+		map[string]string{"transcript": "这是一段足够长的转写文本内容用于测试，验证噪声样本不被误判。", "client_duration_sec": "12"},
+		[][]byte{noiseWavSegment(12)})
+	if status != http.StatusOK || errorCode(body) != "" {
+		t.Fatalf("noise wav finish status=%d body=%v", status, body)
+	}
+	got := roundField(t, body)
+	if got["duration_sec"].(float64) != 12 {
+		t.Fatalf("duration_sec = %v, want 12 (noise wav must parse as wav)", got["duration_sec"])
+	}
+}
+
 func TestFinishValidationAndMultiSegment(t *testing.T) {
 	e := newTestEnv(t)
 	rd := e.createRound(t)

@@ -189,6 +189,9 @@ Page({
   onUnload() {
     this._unloaded = true
     this._roundSeq += 1 // 在途的建轮次回调作废（孤儿轮次交给服务端 / 下次建轮次时回收）
+    // ⚠️ 快照必须在 cancel 之前（对抗审查 P1-1）：cancel 同步换新 st（segments 清空），
+    // 之后再取就是空——录音中误触系统返回会什么都暂存不到
+    const unloadSnap = recorder.snapshotDraft()
     recorder.cancel()
     this._navigated = true
     if (this.data.submitting) wx.hideLoading() // loading 是全局的：不清会留在用户回到的那一页上
@@ -205,7 +208,7 @@ Page({
       } else {
         // 系统返回手势/来电/切后台杀页：暂存可恢复状态——段文件保留在 USER_DATA_PATH，
         // 题目快照/入口/轮次/实际时长一起落 storage；再次进入同一道练习弹恢复（applyResume）
-        const snap = recorder.snapshotDraft()
+        const snap = unloadSnap
         const draft = session.getDraft()
         const segs = draft && draft.segments && draft.segments.length ? draft.segments : snap.segments
         const hasAudio = segs.some((sg) => sg && (sg.tempFilePath || typeof sg === 'string'))
@@ -287,19 +290,23 @@ Page({
   },
 
   hydrate() {
-    const that = this
     // T3.1：有同题暂存优先问恢复（不做缓存快照短路——恢复本身会带题目快照并接管流程）
     const resume = session.getResumeDraft()
     if (resume && resume.module === this.data.module && Number(resume.refId) === Number(this.refId || 0)) {
       if (session.resumeDraftExpired(resume)) {
         // 超 24h：题目快照/轮次都可能失效了，静默按放弃清理（删文件+清暂存）后走正常流程
-        recorder.removeFiles(resume.segments || [])
-        session.clearResumeDraft()
+        this.discardResume(resume, { silent: true })
       } else {
         this.maybeOfferResume()
-        return
+        return // 恢复弹窗期间不拉题：applyResume/discardResume 各自接管后续
       }
     }
+    this.loadPractice()
+  },
+
+  /** 正常拉题流程（hydrate 主体）：恢复弹窗「放弃录音」后也要续走这里（对抗审查 P1-3） */
+  loadPractice() {
+    const that = this
     const cached = session.getPractice()
     if (cached && cached.module === this.data.module && Number(cached.refId) === this.refId) {
       this.setData({ snapshot: cached, loading: false, failed: false })
@@ -564,6 +571,7 @@ Page({
     recorder.removeFiles(draftFiles())
     session.clearDraft()
     this._tooShort = false
+    this._waveBars = null // 上一场的条高残留清掉（P2-3）
     this.setData({
       hasRecord: false,
       statusText: '录音中',
@@ -771,11 +779,12 @@ Page({
     if (draft.hasVoice === false) {
       wx.showModal({
         title: '没有录到声音',
-        content: '这一场没有检测到说话声，可能是麦克风被挡住或音量太低。建议检查后重录一次。',
+        content: '这一场没有检测到说话声，可能是麦克风被挡住或音量太低。提交后 AI 无法点评，建议重录一次。',
         confirmText: '重录一次',
-        cancelText: '返回',
+        cancelText: '仍要提交',
         success: (res) => {
           if (res.confirm) that.resetForRetry()
+          else that.submitNow() // 仍要提交：走正常链（P2-5，服务端还有 empty_transcript 兜底）
         }
       })
       return
@@ -1032,7 +1041,6 @@ Page({
       session.clearResumeDraft()
       return
     }
-    this._resume = r
     const sec = Math.max(1, Math.round((r.durationMs || 0) / 1000))
     wx.showModal({
       title: '上次练习尚未完成',
@@ -1076,7 +1084,12 @@ Page({
       this._roundId = r.roundId || 0
       if (this._roundId) session.setRound({ id: this._roundId, module: r.module, ref_id: r.refId })
       const enough = ms >= config.MIN_DURATION_SEC * 1000
+      this._src = r.src || this._src // 来源归因（daily swap 等）随暂存回来（对抗审查 P1-2）
       this.setData({
+        // 题目快照必须一起恢复：不然 loading 骨架永久挂着、custom 材料（refId=0）重提 422
+        snapshot: r.snapshot || this.data.snapshot,
+        loading: false,
+        failed: false,
         hasRecord: true,
         statusText: '可以提交', // 恢复后显示真实状态：不把已停止的录音显示成录音中
         ctaText: '结束并提交',
@@ -1098,8 +1111,10 @@ Page({
       fs.stat({
         path: p,
         success: (st) => {
+          // 官方 success 形态是 { stats: Stats }（对抗审查 P1-4，个别基础库差异做兼容）
+          const stt = st && (st.stats || st)
           // wav 44B 头：正文按 32000B/s 折算；老格式（mp3/temp 残留）按现状收下交给服务端校验
-          const size = (st && st.size) || 0
+          const size = (stt && stt.size) || 0
           bytes += Math.max(0, size - 44)
           alive.push(p)
           i += 1
@@ -1114,10 +1129,14 @@ Page({
     next()
   },
 
-  /** 恢复弹窗「放弃录音」：删文件+清暂存 */
-  discardResume(r) {
+  /** 恢复弹窗「放弃录音」：删文件+清暂存+作废服务端轮次，然后续走正常拉题流程（P1-3） */
+  discardResume(r, opts) {
     recorder.removeFiles(r.segments || [])
     session.clearResumeDraft()
+    if (r.roundId) {
+      api.abandonRound(r.roundId).catch(() => {}) // 轮次留在服务端会卡下一次练习，作废掉
+    }
+    if (!(opts && opts.silent) && !this._unloaded) this.loadPractice()
   },
 
   exitNow() {
@@ -1131,6 +1150,7 @@ Page({
 
   resetForRetry() {
     this._navigated = false
+    this._waveBars = null // 上一场的条高残留清掉（P2-3）
     this._tooShort = false
     this.setData({
       started: false,

@@ -89,6 +89,12 @@ func Seconds(buf []byte) (float64, error) {
 	if info.DataSize == 0 {
 		return 0, ErrBadHeader
 	}
+	// byteRate 合理区间闸（对抗审查 P2-2）：头可被伪造（byteRate=1 → 天文数字时长）。
+	// 本项目客户端恒为 16kHz/16bit/mono（byteRate=32000）；超出 [8000, 2,000,000] 的
+	// 头不可信，交给上层走估算/拒收，不落库荒谬值。
+	if info.ByteRate < 8000 || info.ByteRate > 2_000_000 {
+		return 0, ErrBadHeader
+	}
 	return float64(info.DataSize) / float64(info.ByteRate), nil
 }
 

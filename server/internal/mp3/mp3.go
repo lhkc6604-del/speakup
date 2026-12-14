@@ -252,6 +252,13 @@ func Seconds(data []byte) (float64, error) {
 	if frames == 0 || rate == 0 {
 		return 0, ErrNoFrame
 	}
+	// 覆盖率闸（2026-12-14 对抗审查 P0-1）：真实 PCM（int16 非零样本）里 0xFF 字节密度
+	// ~1-3%，findFirstFrame 逐字节扫描必然挖出假同步头并连出 1-2 帧「合法 mp3 流」，
+	// 返回 ~0.03s 的荒谬时长且无错——裸 PCM 恰好全被误判成短 mp3。真 mp3 帧首尾相接
+	// 覆盖整个 payload，覆盖率 <50% 一律视为未识别，交给上层换容器/估算。
+	if float64(frames)*float64(first.frameLen) < float64(len(data)-pos)*0.5 {
+		return 0, ErrNoFrame
+	}
 	return float64(frames) * float64(first.samplesPerFrm) / float64(rate), nil
 }
 

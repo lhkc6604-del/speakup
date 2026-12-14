@@ -182,9 +182,11 @@ function onFrame(res) {
   const frameBuf = res && res.frameBuffer
   let level = -1 // -1 = 本帧没有 PCM 数据（旧回调形态/fake manager）
   if (frameBuf && frameBuf.byteLength) {
-    st.frameCount += 1
     try {
       const arr = new Int16Array(frameBuf)
+      // frameCount 只在解析成功后自增（对抗审查 P1-6）：畸形帧不计入，避免
+      // 「有帧但全部解析失败」被误判成全程静音（hasVoice=false）而锁死用户
+      st.frameCount += 1
       let sum = 0
       let n = 0
       for (let i = 0; i < arr.length; i += RMS_STEP) {
@@ -200,7 +202,7 @@ function onFrame(res) {
       }
       if (level < 0 || rms / LEVEL_FULL_SCALE > level) level = Math.min(1, rms / LEVEL_FULL_SCALE)
     } catch (e) {
-      /* frameBuffer 形态异常：按无响度帧处理 */
+      /* frameBuffer 形态异常（奇数字节/非 ArrayBuffer）：不计帧，hasVoice 落 null 放行 */
     }
   }
   if (now - lastFrameAt < FRAME_TICK_MS) return
@@ -284,7 +286,10 @@ function beginSegment() {
       format: 'pcm', // T3.2：裸 PCM（16kHz/16bit/mono），帧拿得到响度；停段后加 WAV 头持久化
       sampleRate: 16000,
       numberOfChannels: 1,
-      encodeBitRate: 48000
+      encodeBitRate: 48000,
+      // onFrameRecorded 按帧大小回调（官方文档仅 mp3/pcm 支持）：4KB≈128ms@32KB/s，
+      // 正好贴 FRAME_TICK_MS=120 的节流节奏；不传部分平台不出帧（对抗审查 P1-5）
+      frameSize: 4
     })
   } catch (e) {
     onError({ errMsg: '录音启动失败' })
