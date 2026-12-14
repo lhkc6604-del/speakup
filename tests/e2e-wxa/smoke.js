@@ -33,11 +33,20 @@ const HOME_TITLE = '如果可以回到十年前，你会对当时的自己说什
     walk(document);
     return chunks.join('\n');
   });
-  const texts = [await collect(page)];
-  for (const f of page.frames()) {
-    if (f !== page.mainFrame()) { try { texts.push(await collect(f)); } catch (e) { /* 跨域帧忽略 */ } }
+  const collectAll = async () => {
+    const out = [await collect(page)];
+    for (const f of page.frames()) {
+      if (f !== page.mainFrame()) { try { out.push(await collect(f)); } catch (e) { /* 跨域帧忽略 */ } }
+    }
+    return out.join('\n');
+  };
+  let text = await collectAll();
+  // v0.2.33 custom tabBar：底栏改为独立组件渲染，慢机器（CI）上 attach 晚于首采——
+  // tabBar 文本缺失时补采一轮再判（页本体内容两轮合并，不会丢断言）
+  if (!/首页|成长|我的/.test(text)) {
+    await new Promise((r) => setTimeout(r, 900));
+    text += '\n' + (await collectAll());
   }
-  const text = texts.join('\n');
   const domCount = await page.evaluate(() => document.querySelectorAll('*').length);
   const shot = path.join(OUT, PAGE.replace(/\//g, '_') + '.png');
   await page.screenshot({ path: shot, fullPage: true });
