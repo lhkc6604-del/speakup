@@ -12,7 +12,6 @@ const session = require('../../utils/session')
 const ref = require('../../utils/ref')
 const copy = require('../../utils/copy')
 const nav = require('../../utils/nav')
-const recorder = require('../../utils/recorder')
 const theme = require('../../utils/theme')
 
 const TOPIC_COUNTDOWN = 60 // 2026-12-07 拍板：随机话题准备 60 秒
@@ -62,7 +61,10 @@ Page({
     // 龙哥需求 1：今日推荐（src=daily）全链路名称——准备页/录音页的模块名显示「今日推荐」。
     // 快照在 topic-detail.start() 已写入（snap.source='daily'），onLoad 时直接可读。
     const cached = session.getPractice()
-    const isToday = module === 'topic' && cached && cached.source === 'daily'
+    const cachedToday = !!(cached && cached.source === 'daily' &&
+      cached.module === module && Number(cached.refId) === Number(refId))
+    // 审查 F-16：今日推荐标识统一——URL 带 src=daily 或同一题缓存快照带 source=daily
+    const isToday = this._dailySrc || cachedToday
     this.setData({
       module: module,
       moduleLabel: isToday ? '今日推荐' : meta.label,
@@ -75,9 +77,7 @@ Page({
       countdown: limitSec || 0
     })
     this.hydrate()
-    // 2026-12-07 拍板：准备页提前要麦克风权限——倒计时走完直接开录，别让授权弹窗打断流程。
-    // 静默预检（首次会弹微信授权框）；被拒了不打扰，录音页里有完整的「去设置」引导。
-    recorder.checkPermission().catch(() => {})
+    // 审查 F-17：移除准备页麦克风/隐私授权预检，授权只在录音页由用户点击触发
   },
 
   onShow() {
@@ -119,8 +119,14 @@ Page({
     const seq = ++this._loadSeq
     const cached = session.getPractice()
     if (cached && Number(cached.refId) === Number(this.refId) && cached.module === this.data.module) {
-      this.setData({ snapshot: cached, loading: false, failed: false })
-      this.applySceneMeta(cached)
+      // 审查 F-16：缓存命中也要按 URL 的 src=daily 注入来源（克隆后再存，不污染共享缓存对象）
+      let snap = cached
+      if (this._dailySrc && snap.source !== 'daily') {
+        snap = Object.assign({}, snap, { source: 'daily' })
+        session.setPractice(snap)
+      }
+      this.setData({ snapshot: snap, loading: false, failed: false })
+      this.applySceneMeta(snap)
       this.startCountdown()
       this.loadScenePool()
       return
@@ -139,10 +145,14 @@ Page({
         }
         // 龙哥需求 1：场景/复述被今日推荐换出或指定时（URL 带 src=daily），快照注入来源——
         // 录音页 createRound 据此上报 source=daily，rounds.source 统计口径全模块贯通
-        if (this._dailySrc && snap.module !== 'topic') snap.source = 'daily'
-        session.setPractice(snap)
-        that.setData({ snapshot: snap, loading: false, failed: false })
-        that.applySceneMeta(snap)
+        // 审查 F-16：统一按 URL src=daily 注入；克隆后再改，避免污染 ref 缓存对象
+        let snapOut = snap
+        if (that._dailySrc && snapOut.source !== 'daily') {
+          snapOut = Object.assign({}, snapOut, { source: 'daily' })
+        }
+        session.setPractice(snapOut)
+        that.setData({ snapshot: snapOut, loading: false, failed: false })
+        that.applySceneMeta(snapOut)
         that.startCountdown()
         that.loadScenePool()
       })

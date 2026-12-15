@@ -51,7 +51,7 @@
        复述总结的搜索不受影响 -->
 
   <!-- 结果计数：筛选生效时显示；需求 11 分批后提示已显示窗口 -->
-  <view class="list-summary" wx:if="{{!loading && !failed && (status !== 'all' || subId)}}">
+  <view class="list-summary" wx:if="{{!loading && !failed && (status !== 'all' || subId || rootId)}}">
     <text class="list-count">共 {{shownTotal || shown.length}} 题{{hasMore ? '（已显示 ' + shown.length + ' 题，下滑加载更多）' : ''}}</text>
   </view>
 
@@ -76,7 +76,7 @@
     <button class="btn btn-ghost btn-sm mt16" bindtap="onRetry">重新加载</button>
   </view>
   <view class="bank-empty" wx:else>
-    <block wx:if="{{status !== 'all' || subId}}">
+    <block wx:if="{{status !== 'all' || subId || rootId}}">
       <view>没有找到相关题目</view>
       <button class="btn btn-ghost btn-sm mt16" bindtap="onClearFilter">清除筛选</button>
     </block>

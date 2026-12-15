@@ -96,6 +96,8 @@ Page({
     dims: [],
     praise: '',
     improvement: '',
+    hasPraise: false,
+    hasImprovement: false,
     quote: '',
     nextTip: '',
     degraded: false,
@@ -175,6 +177,9 @@ Page({
         // 龙哥需求 1（2026-12-10）：今日推荐全链路名称——报告页也显示「今日推荐」。
         // 只信服务端 round.source（rounds 落库）：本地快照兜底会给旧轮次误挂「今日推荐」（审查修正 12）
         const isDaily = round.source === 'daily'
+        // 审查 F-10：后台关闭字段时服务端不下发 key；空串与缺省必须区分（hasOwnProperty）
+        const hasPraise = Object.prototype.hasOwnProperty.call(report, 'praise') && report.praise !== undefined && report.praise !== null
+        const hasImprovement = Object.prototype.hasOwnProperty.call(report, 'improvement') && report.improvement !== undefined && report.improvement !== null
         session.setReport({ round: round, report: report })
         that.round = round // 本页自己留一份：session.round 可能被录音页卸载时清掉
         that.setData({
@@ -185,8 +190,10 @@ Page({
           total: Math.round(Number(report.total) || 0),
           badge: report.badge || '勇敢开口了',
           dims: parseDims(report.dims),
-          praise: report.praise || '',
-          improvement: report.improvement || '',
+          praise: hasPraise ? String(report.praise || '') : '',
+          improvement: hasImprovement ? String(report.improvement || '') : '',
+          hasPraise: hasPraise,
+          hasImprovement: hasImprovement,
           quote: report.quote || '',
           nextTip: report.next_tip || '',
           degraded: !!report.degraded,

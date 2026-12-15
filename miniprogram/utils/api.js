@@ -42,7 +42,7 @@ const ERROR_TEXT = {
   not_reviewable: '这一轮不能再点评，请重新录一轮',
   not_finishable: '这次练习已失效，请重录一次',
   rate_limited: '操作太频繁了，请稍后再试',
-  too_short: '录音不足 30 秒，请重新录制',
+  too_short: '录音不足 10 秒，请重新录制',
   empty_transcript: '没有识别到有效内容，请重新录制',
   duration_mismatch: '这段录音无法确认时长，请重新录制',
   audio_required: '没有读到录音文件，请重新录制',

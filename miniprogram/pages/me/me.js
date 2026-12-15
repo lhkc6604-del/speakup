@@ -33,6 +33,11 @@ function gateView(gate) {
   }
 }
 
+/** 审查 F-12：makeError 返回 {code,message,status}（无 error 字段），status 是数字即失败 */
+function isErr(x) {
+  return !x || !!x.error || typeof x.status === 'number'
+}
+
 /** 把 gate 结果并进本页 patch；查询失败不影响其它区块 */
 function patchGate(patch, gate) {
   if (!gate || gate.error) return
@@ -131,7 +136,7 @@ Page({
       const growth = res[2]
       const patch = { loading: false }
       patchGate(patch, res[3])
-      if (user && !user.error) {
+      if (!isErr(user)) {
         patch.failed = false
         patch.user = user
         patch.nickname = user.nickname || ''
@@ -143,12 +148,11 @@ Page({
         patch.failed = true
         patch.user = null
       }
-      if (!quota || quota.error) {
+      if (isErr(quota)) {
         // 次数没拿到：别停在「0 / 1 次」上误导用户
         patch.quotaFailed = true
         patch.quotaPill = '次数加载失败，点击重试'
-      }
-      if (quota && !quota.error) {
+      } else {
         patch.quotaFailed = false
         const isMember = !!quota.is_member
         // bonus = 后台赠送次数（2026-12-10）：永久不过期，叠加进余量展示
@@ -173,8 +177,8 @@ Page({
           ? '会员 · 今日剩余 ' + baseLeft + ' 次' + (bonus ? '，另赠 ' + bonus + ' 次' : '')
           : '未激活会员'
       }
-      // err 形状（{code,message,status:0}）没有 error 字段，status===0 才是断网/请求失败
-      if (growth && !growth.error && growth.status !== 0) {
+      // 审查 F-12：err 形状 {code,message,status} 没有 error 字段，status 数字即失败
+      if (!isErr(growth)) {
         patch.totalRounds = Number(growth.total_rounds || 0)
         // 累计打卡天数；旧版服务端没有 checkin_days 时退回连续天数
         patch.totalDays = Number(growth.checkin_days != null ? growth.checkin_days : growth.streak || 0)
@@ -186,6 +190,11 @@ Page({
   onRetry() {
     this.setData({ failed: false })
     if (!this.data.user) this.setData({ loading: true })
+    this.load(false, true)
+  },
+  /** 次数加载失败时点击 pill 重试（审查 F-29） */
+  onTapQuota() {
+    if (!this.data.quotaFailed) return
     this.load(false, true)
   },
 

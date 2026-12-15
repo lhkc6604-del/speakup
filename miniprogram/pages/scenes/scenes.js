@@ -270,9 +270,9 @@ Page({
     this.setData({ status: status }, () => this.apply())
   },
 
-  // 无结果页的「清除筛选」：状态与小类目一起清（搜索已删，需求 01）
+  // 无结果页的「清除筛选」：状态、小类目、大类一起清（审查 F-33/F-51）
   onClearFilter() {
-    this.setData({ status: 'all', subId: 0 }, () => this.apply())
+    this.setData({ status: 'all', subId: 0, rootId: 0, rootName: '' }, () => this.apply())
   },
 
   goScene(id) {

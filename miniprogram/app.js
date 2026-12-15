@@ -48,19 +48,10 @@ App({
         top.handlePrivacyNeed(resolve)
         return
       }
-      // 兜底（当前页面没有弹层能力时）：系统弹窗，「拒绝」原样回给平台
-      wx.showModal({
-        title: '隐私授权提示',
-        content: '为了录制你的口头表达并生成 AI 点评，需要你同意《用户隐私保护指引》。',
-        confirmText: '同意',
-        cancelText: '拒绝',
-        success: (res) => {
-          resolve({ event: res.confirm ? 'agree' : 'disagree' })
-        },
-        fail: () => {
-          resolve({ event: 'disagree' })
-        }
-      })
+      // 审查 F-17：隐私同意只能由录音页的官方 agreePrivacyAuthorization 按钮完成，
+      // 其它页兜底绝不代用户回 agree——一律保守拒绝并提示去录音页操作
+      resolve({ event: 'disagree' })
+      wx.showToast({ title: '请在录音页同意隐私授权后再开始录音', icon: 'none' })
     })
   }
 })

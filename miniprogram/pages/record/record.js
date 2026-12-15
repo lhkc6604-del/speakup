@@ -805,13 +805,13 @@ Page({
     return Math.round(bytes / 32) // 32000 B/s → ms
   },
 
-  submitNow() {
+  submitNow(force) {
     if (this.data.submitting || this._submitted) return
     const that = this
     const draft = session.getDraft() || {}
     // 需求 13/T3.2：全程静音（帧数据明确说没声音）提交前拦截——不进点评、不扣次数、
     // 不计已练。hasVoice=null（平台没给帧/fake manager）放行；轮次保留，用户可重录覆盖。
-    if (draft.hasVoice === false) {
+    if (draft.hasVoice === false && !force) {
       wx.showModal({
         title: '没有录到声音',
         content: '这一场没有检测到说话声，可能是麦克风被挡住或音量太低。提交后 AI 无法点评，建议重录一次。',
@@ -819,7 +819,7 @@ Page({
         cancelText: '仍要提交',
         success: (res) => {
           if (res.confirm) that.resetForRetry()
-          else that.submitNow() // 仍要提交：走正常链（P2-5，服务端还有 empty_transcript 兜底）
+          else that.submitNow(true) // 仍要提交：带 force 跳过静音拦截，避免重入死循环（审查 F-08）
         }
       })
       return
@@ -1298,6 +1298,10 @@ Page({
 
   onChangeTopic() {
     if (!this.data.canSwitchTopic) return
+    if (this.data.submitting) {
+      wx.showToast({ title: '正在提交录音，请稍候', icon: 'none' })
+      return
+    }
     const that = this
     if (this.data.recording) {
       wx.showToast({ title: '先结束录音再换题', icon: 'none' })
@@ -1315,6 +1319,8 @@ Page({
   },
 
   switchTopic() {
+    // 审查 F-35：提交中禁止换题，避免轮次/回调串数据
+    if (this.data.submitting) return
     const that = this
     const seq = ++this._roundSeq // 让在途的旧建轮次回调作废
     this._roundPending = false

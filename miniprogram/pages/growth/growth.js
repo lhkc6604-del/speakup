@@ -11,6 +11,11 @@ const copy = require('../../utils/copy')
 const nav = require('../../utils/nav')
 const theme = require('../../utils/theme')
 
+/** 审查 F-12：makeError 返回 {code,message,status}（无 error 字段），status 是数字即失败 */
+function isErr(x) {
+  return !x || !!x.error || typeof x.status === 'number'
+}
+
 // 练习记录筛选 chips：固定全套（2026-12-10 对齐审计，demo 0 条也显示；逐字与 demo 一致）
 const HIST_CHIPS = [
   { name: '全部' },
@@ -87,9 +92,9 @@ Page({
         }
         that.finishPull(fromPull)
         // 批1 v2：成长接口无门禁，gate_locked 特判与 gate 拉取一并移除
-        // reject 后被 .catch((err) => err) 接住的 err 是 {code,message,status:0} 形状，
-        // 没有 error 字段——只判 res.error 会把断网当成功滑进 apply 渲染假空日历
-        if (!res || res.error || res.status === 0) {
+        // reject 后被 .catch((err) => err) 接住的 err 是 {code,message,status} 形状，
+        // 没有 error 字段——审查 F-12：统一按 isErr + calendar 数组判定，避免假空日历
+        if (isErr(res) || !Array.isArray(res.calendar)) {
           that.failLoad()
           return
         }
@@ -151,8 +156,13 @@ Page({
       return {
         id: r.id,
         title: r.title || meta.label || '练习',
+        // 审查 F-13：场景按服务端返回的 category（大类）归入筛选芯片
         moduleLabel:
-          r.source === 'daily' ? '今日推荐' : meta.label || r.module || '练习',
+          r.source === 'daily'
+            ? '今日推荐'
+            : r.module === 'scene'
+            ? r.category || meta.label || '场景模拟'
+            : meta.label || r.module || '练习',
         date: r.date || '',
         score: Number(r.total) || 0
       }

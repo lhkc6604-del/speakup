@@ -301,7 +301,9 @@ func (s *Server) handleCheckins(w http.ResponseWriter, r *http.Request, u *store
 // 产生可打开条目；③ 普通题库题目被管理员下架后，旧历史报告不再从历史入口可查（EXISTS 过滤）。
 func (s *Server) handleGrowthHistory(w http.ResponseWriter, r *http.Request, u *store.User) {
 	module := strings.TrimSpace(r.URL.Query().Get("module"))
-	q := `SELECT rd.id, rd.module, rd.ref_id, rd.topic_snapshot, rd.created_at, COALESCE(rp.total,0)
+	q := `SELECT rd.id, rd.module, rd.ref_id, rd.topic_snapshot, rd.created_at, COALESCE(rp.total,0),
+		COALESCE(rd.source,''),
+		COALESCE((SELECT sc.category FROM scenes sc WHERE rd.module='scene' AND sc.id=rd.ref_id), '')
 		FROM rounds rd
 		JOIN reports rp ON rp.round_id = rd.id
 		WHERE rd.user_id=? AND rd.status='reviewed' AND rd.committed=1 AND rd.ref_id > 0
@@ -328,9 +330,9 @@ func (s *Server) handleGrowthHistory(w http.ResponseWriter, r *http.Request, u *
 	}
 	for rows.Next() {
 		var id, refID int64
-		var roundModule, snapJSON, createdAt string
+		var roundModule, snapJSON, createdAt, source, category string
 		var total int
-		if err := rows.Scan(&id, &roundModule, &refID, &snapJSON, &createdAt, &total); err != nil {
+		if err := rows.Scan(&id, &roundModule, &refID, &snapJSON, &createdAt, &total, &source, &category); err != nil {
 			s.writeErr(w, err)
 			return
 		}
@@ -345,6 +347,7 @@ func (s *Server) handleGrowthHistory(w http.ResponseWriter, r *http.Request, u *
 		out = append(out, map[string]any{
 			"id": id, "module": roundModule, "ref_id": refID, "title": title,
 			"total": total, "created_at": createdAt, "date": date,
+			"source": source, "category": category,
 		})
 	}
 	if err := rows.Err(); err != nil {
