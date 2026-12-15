@@ -173,6 +173,8 @@ func (s *Server) Router(demoFS, adminFS fs.FS) http.Handler {
 	adminMux.HandleFunc("PUT /api/scenes/{id}", s.withAdmin(s.handleAdminScenes))
 	// 批5 PRD §9：题目复制（批量建题）；草稿流走 PUT publish_draft/discard_draft 动作，不加新路由
 	adminMux.HandleFunc("POST /api/{table}/{id}/copy", s.withAdmin(s.handleAdminCopy))
+	// 已下架题目彻底删除（物理 DELETE，仅 enabled=0）：与软下架 DELETE /api/{table}/{id} 区分，用 /purge 后缀
+	adminMux.HandleFunc("DELETE /api/{table}/{id}/purge", s.withAdmin(s.handleAdminPurge))
 	adminMux.HandleFunc("DELETE /api/scenes/{id}", s.withAdmin(s.handleAdminScenes))
 	adminMux.HandleFunc("GET /api/scene-categories", s.withAdmin(s.handleAdminSceneCategories))
 	adminMux.HandleFunc("POST /api/scene-categories", s.withAdmin(s.handleAdminSceneCategories))

@@ -1982,6 +1982,11 @@
   }
   // 支持题库上下排序的板块：六个场景板块 + 复述总结（各自独立表/接口）
   function canReorder(k) { return k === 'stories' || isSceneBoardKey(k); }
+  // 九大题库板块（真正的「题目」）：上架行保留「下架」去掉「复制」，下架行把「复制」换成「删除」（物理删除）。
+  // 配置类资源（小类目 / 模板 / 场景大类）不是题目，保持原有按钮，避免误把配置物理删掉。
+  function isQuestionBoardKey(k) {
+    return k === 'topics' || k === 'stories' || k === 'scenes' || k === 'daily_pool' || isSceneBoardKey(k);
+  }
   function sceneBoardOfView(k) {
     for (var i = 0; i < SCENE_GROUPS.length; i++) if (SCENE_GROUPS[i].key === k) return SCENE_GROUPS[i];
     return null;
@@ -3008,7 +3013,11 @@
           '<button class="btn sm" data-action="scene-move" data-key="' + esc(key) + '" data-id="' + esc(it.id) + '" data-dir="1" title="下移一位">↓</button>'
         : '') +
       '<button class="btn sm" data-action="edit-item" data-key="' + esc(key) + '" data-id="' + esc(it.id) + '">编辑</button>' +
-      '<button class="btn sm" data-action="copy-item" data-key="' + esc(key) + '" data-id="' + esc(it.id) + '">复制</button>' +
+      // 九大题库板块：上架行不再提供「复制」；已下架行把「复制」换成「删除」（物理删除，不可恢复）。
+      (isQuestionBoardKey(key)
+        ? (enabled ? ''
+            : '<button class="btn sm danger" data-action="purge-item" data-key="' + esc(key) + '" data-id="' + esc(it.id) + '" title="物理删除，不可恢复">删除</button>')
+        : '<button class="btn sm" data-action="copy-item" data-key="' + esc(key) + '" data-id="' + esc(it.id) + '">复制</button>') +
       (hasDraft ? '<button class="btn sm primary" data-action="draft-view" data-key="' + esc(key) + '" data-id="' + esc(it.id) + '">草稿</button>' : '') +
       (enabled ? '<button class="btn sm danger" data-action="delete-item" data-key="' + esc(key) + '" data-id="' + esc(it.id) + '">下架</button>' : '') +
       '</div></td></tr>';
@@ -3297,7 +3306,7 @@
     }
     html += '</div>';
 
-    html += '<p class="muted" style="font-size:11.5px;margin:12px 2px 0">「下架」= 软删除（enabled=0），不会物理删除；下架后学员端接口不再返回该条内容，可通过启用开关恢复。</p>';
+    html += '<p class="muted" style="font-size:11.5px;margin:12px 2px 0">「下架」= 软删除（enabled=0），不会物理删除，可通过启用开关恢复；已下架的行会多出「删除」按钮，点击后【物理删除、不可恢复】，请谨慎操作。</p>';
     html += '</div>';
     return { html: html };
   }
@@ -3816,6 +3825,36 @@
       showToast(err.message || '复制失败', true);
     } finally {
       _copying = false;
+    }
+  }
+
+  // 已下架题目：物理删除（DELETE FROM），不可恢复。仅 enabled=0 的行显示「删除」按钮。
+  // 今日推荐池条目走 /api/daily-pool/{id}/purge（移出题池）；三库题目走 /api/{table}/{id}/purge。
+  var _purging = false;
+  async function purgeItem(key, id) {
+    var cfg = resourceCfg(key);
+    if (!cfg) return;
+    if (_purging) return; // 飞行中挡重复点击，防止重复提交
+    var item = (state.lists[key] || []).filter(function (it) { return String(it.id) === String(id); })[0] || {};
+    var label = item.title || item.name || ('#' + id);
+    var isPool = key === 'daily_pool';
+    var ok = await confirmDialog({
+      title: isPool ? '确认移出题池' : '确认彻底删除',
+      message: isPool
+        ? '确定把《' + label + '》从今日推荐题池彻底移除吗？移除后首页不再抽到它，此操作不可恢复。'
+        : '确定要【彻底删除】《' + label + '》吗？这是物理删除：记录会从后台数据库永久移除、无法恢复。请确认该题目已下架且不再需要。',
+      confirmText: isPool ? '确认移除' : '确认删除'
+    });
+    if (!ok) return;
+    _purging = true;
+    try {
+      await api(cfg.api + '/' + encodeURIComponent(id) + '/purge', { method: 'DELETE' });
+      showToast('已彻底删除：' + label);
+      reloadView();
+    } catch (err) {
+      showToast(err.message || '删除失败', true);
+    } finally {
+      _purging = false;
     }
   }
 
@@ -5246,6 +5285,10 @@
     }
     if (action === 'copy-item') {
       copyItem(el.getAttribute('data-key'), el.getAttribute('data-id'));
+      return;
+    }
+    if (action === 'purge-item') {
+      purgeItem(el.getAttribute('data-key'), el.getAttribute('data-id'));
       return;
     }
     if (action === 'draft-view') {
