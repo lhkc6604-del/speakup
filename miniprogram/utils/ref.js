@@ -39,6 +39,7 @@ function normalizeTopic(data, module) {
     // 后台可分别录入 title / body：准备页与录音页显示的是 body，缺省才回退 title
     body: data.body || data.title || '',
     tags: normalizeTags(data.tags),
+    tagColors: data.tag_colors || [],
     hint: data.hint || '',
     refAnswer: data.ref_answer || data.refAnswer || '',
     questions: [],

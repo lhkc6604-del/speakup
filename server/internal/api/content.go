@@ -763,7 +763,7 @@ func (s *Server) handleTopicRandom(w http.ResponseWriter, r *http.Request, u *st
 		s.writeErr(w, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, map[string]any{"topic": t})
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"topic": topicWithColors(t, s.topicTagColors(t.ID))})
 }
 
 func parsePositive(raw string) (int64, error) {
@@ -799,7 +799,7 @@ func (s *Server) handleTopicByID(w http.ResponseWriter, r *http.Request, u *stor
 		s.writeErr(w, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, map[string]any{"topic": t})
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"topic": topicWithColors(t, s.topicTagColors(t.ID))})
 }
 
 func (s *Server) handleStories(w http.ResponseWriter, r *http.Request, u *store.User) {
