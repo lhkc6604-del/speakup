@@ -5,3 +5,4 @@
 
 | 批次 | 问题编号 | 摘要 | 改动文件 | Commit | 回归 | 复核 | 状态 |
 |---|---|---|---|---|---|---|---|
+| 1 | F-01..F-04 | P1 前端：兑换跳转死页、redeeming 不复位、首页门禁 fail-open/开关判断、关于九言隐藏 | report-load.js, me.js, me.wxml, home.js | fd415ce | node --check 全量 JS ✅；ui_gate ✅ | 待独立复核 | FIXED |
