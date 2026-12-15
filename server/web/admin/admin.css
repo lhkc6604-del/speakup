@@ -625,6 +625,29 @@ pre.json {
 }
 @keyframes modalIn { from { opacity: 0; transform: translateY(10px) scale(.99); } to { opacity: 1; transform: none; } }
 .modal.small { max-width: 420px; }
+
+/* ===== 可拖拽缩放弹窗（批量上传 / 自动识别，全板块） ===== */
+/* 脱离 grid 居中，改由 JS 给具体 left/top/width/height，四边四角都能拉 */
+.modal.resizable { position: absolute; max-width: none !important; max-height: none !important; animation: none; }
+.rs-handle { position: absolute; z-index: 6; touch-action: none; }
+.rs-handle.rs-n { top: -4px; left: 14px; right: 14px; height: 9px; cursor: ns-resize; }
+.rs-handle.rs-s { bottom: -4px; left: 14px; right: 14px; height: 9px; cursor: ns-resize; }
+.rs-handle.rs-w { left: -4px; top: 14px; bottom: 14px; width: 9px; cursor: ew-resize; }
+.rs-handle.rs-e { right: -4px; top: 14px; bottom: 14px; width: 9px; cursor: ew-resize; }
+.rs-handle.rs-nw { left: -5px; top: -5px; width: 18px; height: 18px; cursor: nwse-resize; }
+.rs-handle.rs-ne { right: -5px; top: -5px; width: 18px; height: 18px; cursor: nesw-resize; }
+.rs-handle.rs-sw { left: -5px; bottom: -5px; width: 18px; height: 18px; cursor: nesw-resize; }
+.rs-handle.rs-se { right: -3px; bottom: -3px; width: 24px; height: 24px; cursor: nwse-resize; }
+.rs-handle:hover { background: rgba(46, 110, 86, .12); border-radius: 4px; }
+/* 右下角视觉把手（纯装饰，不拦截鼠标） */
+.rs-grip { position: absolute; right: 7px; bottom: 7px; width: 15px; height: 15px; z-index: 7;
+  border-right: 2px solid var(--muted-foreground, #7a8b82); border-bottom: 2px solid var(--muted-foreground, #7a8b82);
+  border-radius: 0 0 3px 0; opacity: .5; pointer-events: none; }
+/* 缩放后：预览区吃满弹窗剩余高度，textarea 随弹窗拉伸 */
+.modal.resizable .modal-body { display: flex; flex-direction: column; overflow: hidden; }
+.modal.resizable .batch-preview { flex: 1 1 auto; max-height: none; min-height: 160px; }
+.modal.resizable #autotagText { flex: 1 1 auto; min-height: 180px; resize: none; }
+
 /* 自动识别 / 批量上传（全板块统一放大）：输入框弹窗加宽、预览弹窗加宽加高，预览区吃满剩余高度 */
 .modal.recog-input { max-width: 1040px; }
 .modal.recog-input #autotagText { min-height: 230px; }
