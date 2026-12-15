@@ -258,7 +258,13 @@ function login() {
         // 仅当服务端未配置微信登录（503 wx_disabled）才降级 dev-login；其它失败
         // （code 无效 / 微信侧超时 / 网络不通）直接抛出，别用 dev-login 掩盖真实错误
         // （配了 WX_APPID 时 dev-login 必然 403）。
-        if (!err || err.code !== 'wx_disabled') {
+        // 审查 F-07：dev-login 兜底只允许开发版（体验版/正式版/审核版一律不降级，
+        // 防止服务端误配或返回 wx_disabled 时线上用户拿到 dev token）。
+        let envVersion = ''
+        try {
+          envVersion = ((wx.getAccountInfoSync() || {}).miniProgram || {}).envVersion || ''
+        } catch (e) { /* 取不到按非开发版处理 */ }
+        if (!err || err.code !== 'wx_disabled' || envVersion !== 'develop') {
           reject(err)
           return
         }

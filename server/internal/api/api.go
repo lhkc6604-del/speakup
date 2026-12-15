@@ -43,6 +43,10 @@ type Server struct {
 	sceneCatAt    time.Time
 	checkLimiter  *httpx.Limiter
 	swapLimiter   *httpx.Limiter
+	// 审查 F-05：queue/commit 虽为只读预取/确认落库，但 queue 每次全池扫描取卡面、
+	// commit 写 user_daily，未激活用户也能无限刷（单 SQLite 连接易被放大打满）。
+	queueLimiter  *httpx.Limiter
+	commitLimiter *httpx.Limiter
 
 	encMu   sync.Mutex
 	encSeen map[int64]int
@@ -66,10 +70,12 @@ func New(db *sql.DB, cfg config.Config, authMgr *auth.Manager, llm *review.Clien
 		finishLimiter: httpx.NewLimiter(12, time.Minute),
 		// 审查 A1/A2/B2：三个新接口原本只挂 withUser 无限速——visit 可刷表膨胀、
 		// materials/check 纯 CPU 可被打满、swap 全池 RANDOM 扫描独占写槽
-		visitLimiter: httpx.NewLimiter(10, time.Minute),
-		checkLimiter: httpx.NewLimiter(10, time.Minute),
-		swapLimiter:  httpx.NewLimiter(10, time.Minute),
-		encSeen:      make(map[int64]int),
+		visitLimiter:  httpx.NewLimiter(10, time.Minute),
+		checkLimiter:  httpx.NewLimiter(10, time.Minute),
+		swapLimiter:   httpx.NewLimiter(10, time.Minute),
+		queueLimiter:  httpx.NewLimiter(20, time.Minute),
+		commitLimiter: httpx.NewLimiter(20, time.Minute),
+		encSeen:       make(map[int64]int),
 	}
 }
 

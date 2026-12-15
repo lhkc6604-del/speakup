@@ -23,6 +23,7 @@ import (
 	"database/sql"
 	"errors"
 	"net/http"
+	"strconv"
 
 	"github.com/speakup/server/internal/httpx"
 	"github.com/speakup/server/internal/store"
@@ -32,6 +33,10 @@ import (
 // 返回下一批候选题（只读，不落 user_daily）。
 // excludeRef：当前正在展示的题，换题不能紧邻重复（与 swap 同口径）。
 func (s *Server) handleDailyQueue(w http.ResponseWriter, r *http.Request, u *store.User) {
+	if !s.queueLimiter.Allow(strconv.FormatInt(u.ID, 10)) {
+		httpx.Error(w, http.StatusTooManyRequests, "rate_limited", "请求过于频繁，请稍后再试")
+		return
+	}
 	n := 3
 	if v, err := parsePositive(r.URL.Query().Get("n")); err == nil && v > 0 && v <= 5 {
 		n = int(v)
@@ -61,7 +66,7 @@ func (s *Server) pickDailyQueue(excludeRef int64, n int) ([]map[string]any, erro
 	}
 	type poolItem struct {
 		module string
-		refID int64
+		refID  int64
 	}
 	var cands []poolItem
 	for rows.Next() {
@@ -96,6 +101,10 @@ func (s *Server) pickDailyQueue(excludeRef int64, n int) ([]map[string]any, erro
 // 客户端滑动确认后调用：把指定题落进 user_daily（换完保持到再次换题或次日）。
 // 与 swap 的差别：commit 不抽题、不换题，只确认「用户已经看到并接受了这道题」。
 func (s *Server) handleDailyCommit(w http.ResponseWriter, r *http.Request, u *store.User) {
+	if !s.commitLimiter.Allow(strconv.FormatInt(u.ID, 10)) {
+		httpx.Error(w, http.StatusTooManyRequests, "rate_limited", "操作过于频繁，请稍后再试")
+		return
+	}
 	var body struct {
 		Module string `json:"module"`
 		ID     int64  `json:"id"`

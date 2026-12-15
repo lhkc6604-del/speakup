@@ -30,6 +30,10 @@ func main() {
 	if !cfg.MockAI && (cfg.AIBaseURL == "" || cfg.AIAPIKey == "") {
 		log.Fatal("speakup: AI_BASE_URL and AI_API_KEY are required when MOCK_AI=0")
 	}
+	// 审查 F-06：免密后台仅允许 MOCK_AI=1 的本地/演示环境，生产配置误开直接拒绝启动。
+	if !cfg.MockAI && cfg.AdminNoPassword {
+		log.Fatal("speakup: ADMIN_NO_PASSWORD=1 is only allowed when MOCK_AI=1")
+	}
 
 	db, err := store.Open(cfg.DataDir)
 	if err != nil {
