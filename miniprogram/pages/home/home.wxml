@@ -82,7 +82,7 @@
               </view>
               <view class="jy-hero-title">{{layerItem.content.title}}</view>
               <view class="jy-hero-tags" wx:if="{{layerItem.tags.length}}">
-                <text class="jy-hero-tag" wx:for="{{layerItem.tags}}" wx:for-item="tagItem" wx:key="*this">{{tagItem}}</text>
+                <text class="jy-hero-tag" wx:for="{{layerItem.tags}}" wx:for-item="tagItem" wx:key="name" style="{{tagItem.color ? 'background:' + tagItem.color : ''}}">{{tagItem.name || tagItem}}</text>
               </view>
               <view class="jy-hero-meta">准备 30 秒 · 表达时长 30–90 秒</view>
               <!-- 需求 16（2026-12-13）：删「换一道题」按钮及图标预留列，就它了通栏；换题只靠左右滑动 -->

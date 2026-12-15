@@ -14,6 +14,19 @@ const theme = require('../../utils/theme')
 const PREP_SECONDS = 60 // 2026-12-07 拍板：随机话题准备 60 秒
 const DAILY_PREP_SECONDS = 30 // 今日推荐仍 30 秒（拍板决议②；换题后保持，不回落 60）
 
+/** 标签按索引合并后台自定义颜色（tagColors：[{"color":"#RRGGBB"}]），只接受不透明色。
+ *  与首页今日推荐卡同口径：后台定义什么色前端就什么色。 */
+function coloredTags(snap) {
+  if (!snap) return []
+  var names = Array.isArray(snap.tags) ? snap.tags : []
+  var colors = Array.isArray(snap.tagColors) ? snap.tagColors : []
+  return names.map(function (name, i) {
+    var c = colors[i]
+    var hex = c && typeof c === 'object' ? c.color : c
+    return { name: name, color: /^#[0-9a-fA-F]{6}$/.test(hex || '') ? hex : '' }
+  })
+}
+
 Page({
   data: {
     themeCls: '', // 主题类（竹青/墨夜/日光白）· 首帧快照，避免闪白闪黑
@@ -75,7 +88,7 @@ Page({
         loading: false,
         failed: false,
         topic: data,
-        tags: snap.tags,
+        tags: coloredTags(snap),
         level: snap.level || '初级'
       })
     }).catch(() => {
@@ -141,7 +154,7 @@ Page({
           loading: false,
           failed: false,
           topic: data,
-          tags: snap ? snap.tags : [],
+          tags: coloredTags(snap),
           level: (snap && snap.level) || '初级'
         })
       })

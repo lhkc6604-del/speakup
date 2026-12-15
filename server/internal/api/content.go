@@ -16,12 +16,23 @@ import (
 )
 
 type topicView struct {
-	ID        int64    `json:"id"`
-	Title     string   `json:"title"`
-	Body      string   `json:"body"`
-	Tags      []string `json:"tags"`
-	Hint      string   `json:"hint,omitempty"`
-	RefAnswer string   `json:"ref_answer,omitempty"`
+	ID        int64           `json:"id"`
+	Title     string          `json:"title"`
+	Body      string          `json:"body"`
+	Tags      []string        `json:"tags"`
+	Hint      string          `json:"hint,omitempty"`
+	RefAnswer string          `json:"ref_answer,omitempty"`
+	TagColors json.RawMessage `json:"tag_colors,omitempty"` // 标签颜色（后台自定义，随机话题/今日推荐共用）
+}
+
+// topicWithColors 把话题视图连同标签颜色输出为 map（随机话题详情/随机抽题接口用）。
+// 颜色存 topics.note（随机话题）或 daily_pool.note（今日推荐），topicTagColors 两条都读。
+func topicWithColors(t *topicView, colors string) map[string]any {
+	return map[string]any{
+		"id": t.ID, "title": t.Title, "body": t.Body, "tags": t.Tags,
+		"hint": t.Hint, "ref_answer": t.RefAnswer,
+		"tag_colors": rawJSON(colors, "[]"),
+	}
 }
 
 type storyView struct {
@@ -96,6 +107,22 @@ func rawJSON(raw, fallback string) json.RawMessage {
 		return json.RawMessage(raw)
 	}
 	return json.RawMessage(fallback)
+}
+
+// topicTagColors 取话题题的标签颜色：今日推荐专属池题的颜色存 daily_pool.note，
+// 随机话题题的颜色存 topics.note。两条都读，谁有值用谁（专属池优先）。
+// 返回 JSON 数组字符串，如 [{"color":"#C3DCF2"}]；没有则 "[]"。
+func (s *Server) topicTagColors(refID int64) string {
+	var poolNote, topicNote string
+	_ = s.db.QueryRow(`SELECT COALESCE((SELECT note FROM daily_pool WHERE module='topic' AND ref_id=? LIMIT 1),''),
+		COALESCE((SELECT note FROM topics WHERE id=?),'')`, refID, refID).Scan(&poolNote, &topicNote)
+	if strings.TrimSpace(poolNote) != "" {
+		return poolNote
+	}
+	if strings.TrimSpace(topicNote) != "" {
+		return topicNote
+	}
+	return "[]"
 }
 
 func scanTopic(s interface{ Scan(...any) error }) (*topicView, error) {
@@ -284,6 +311,7 @@ func (s *Server) dailyContent(u *store.User) (map[string]any, error) {
 	return map[string]any{
 		"module": "topic", "id": t.ID, "title": t.Title, "body": t.Body,
 		"tags": t.Tags, "hint": t.Hint, "icon": "💬",
+		"tag_colors": rawJSON(s.topicTagColors(t.ID), "[]"),
 	}, nil
 }
 
@@ -462,6 +490,7 @@ func (s *Server) handleDailySwap(w http.ResponseWriter, r *http.Request, u *stor
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"daily": map[string]any{
 		"module": "topic", "id": t.ID, "title": t.Title, "body": t.Body,
 		"tags": t.Tags, "hint": t.Hint, "icon": "💬",
+		"tag_colors": rawJSON(s.topicTagColors(t.ID), "[]"),
 	}})
 }
 
@@ -482,6 +511,7 @@ func (s *Server) pickView(module string, refID int64) map[string]any {
 		return map[string]any{
 			"module": "topic", "id": t.ID, "title": t.Title, "body": t.Body,
 			"tags": t.Tags, "hint": t.Hint, "icon": "💬",
+			"tag_colors": rawJSON(s.topicTagColors(t.ID), "[]"),
 		}
 	case "scene":
 		var sc sceneView
@@ -514,9 +544,11 @@ func (s *Server) pickView(module string, refID int64) map[string]any {
 	return nil
 }
 
-// excludeDailyBank SQL 片段：把「今日推荐」专属题库排除出随机抽题/话题列表（九库互不串题，PRD v2 §10）。
-// 导入脚本把网站 daily 11 题建为 topics 并挂「今日推荐」类目，专属题池（daily_pool）从这里取。
-const excludeDailyBank = " AND NOT EXISTS(SELECT 1 FROM categories dc WHERE dc.module='topic' AND dc.name='今日推荐' AND dc.id=topics.category_id)"
+// excludeDailyBank SQL 片段：把「今日推荐」专属题池的题排除出随机抽题/话题列表（九库互不串题，PRD v2 §10）。
+// 今日推荐题写进 topics 表(category_id=0)并登记到 daily_pool；早期版本靠「名为今日推荐的 category」排除，
+// 但该 category 并不存在，排除长期失效 → 今日推荐的题会串进随机话题。改为按 daily_pool 真实登记排除，
+// 使「今日推荐」与「随机话题」完全独立。
+const excludeDailyBank = " AND NOT EXISTS(SELECT 1 FROM daily_pool dp WHERE dp.module='topic' AND dp.ref_id=topics.id)"
 
 func (s *Server) dailyTopic() (*topicView, error) {
 	rows, err := s.db.Query(`SELECT id, title, body, COALESCE(tags,''), COALESCE(hint,''), COALESCE(ref_answer,'')
@@ -602,14 +634,24 @@ func (s *Server) newModulesFor(u *store.User, cats []sceneCategoryView) ([]strin
 		return u.CreatedAt
 	}
 	keys := []string{}
-	for _, pair := range [][2]string{{"topic", "topics"}, {"story", "stories"}} {
-		hit, err := store.CountNewSince(s.db, pair[1], "", base(pair[0]))
-		if err != nil {
-			return nil, err
-		}
-		if hit {
-			keys = append(keys, pair[0])
-		}
+	// 随机话题（topic）与今日推荐相互独立：今日推荐上架的题写进 topics 表(category_id=0)
+	// 并登记到 daily_pool，若不排除，今日推荐上新会让随机话题的 New 误亮。
+	// 这里排除所有在 daily_pool 里的题，只按随机话题自己的题库判 New。
+	var topicNew bool
+	if err := s.db.QueryRow(`SELECT EXISTS(SELECT 1 FROM topics t
+		WHERE t.enabled=1 AND t.created_at > ?
+		AND NOT EXISTS(SELECT 1 FROM daily_pool dp WHERE dp.ref_id=t.id AND dp.module='topic'))`,
+		base("topic")).Scan(&topicNew); err != nil {
+		return nil, err
+	}
+	if topicNew {
+		keys = append(keys, "topic")
+	}
+	// 复述总结仍按 stories 表判定
+	if hit, err := store.CountNewSince(s.db, "stories", "", base("story")); err != nil {
+		return nil, err
+	} else if hit {
+		keys = append(keys, "story")
 	}
 	for _, c := range cats {
 		key := "scene:" + c.Name
@@ -736,6 +778,7 @@ func (s *Server) handleTopicsList(w http.ResponseWriter, r *http.Request, u *sto
 			s.writeErr(w, err)
 			return
 		}
+		t.TagColors = rawJSON(s.topicTagColors(t.ID), "[]")
 		list = append(list, *t)
 	}
 	if err := rows.Err(); err != nil {
@@ -763,7 +806,7 @@ func (s *Server) handleTopicRandom(w http.ResponseWriter, r *http.Request, u *st
 		s.writeErr(w, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, map[string]any{"topic": t})
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"topic": topicWithColors(t, s.topicTagColors(t.ID))})
 }
 
 func parsePositive(raw string) (int64, error) {
@@ -799,7 +842,7 @@ func (s *Server) handleTopicByID(w http.ResponseWriter, r *http.Request, u *stor
 		s.writeErr(w, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, map[string]any{"topic": t})
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"topic": topicWithColors(t, s.topicTagColors(t.ID))})
 }
 
 func (s *Server) handleStories(w http.ResponseWriter, r *http.Request, u *store.User) {
