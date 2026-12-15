@@ -127,6 +127,12 @@
    拖拽/飞出/回弹的 transform 由 home.wxs 内联控制，这里只管静态层位与幽灵外观。 */
 .jy-deck {
   position: relative;
+  /* 2026-12-15 iOS 整页横移修复：deck 拖拽用 bindtouchmove（不拦手势），iOS WKWebView
+     根 scrollView 默认 alwaysBounceHorizontal——起手横向分量大时根视图被认领，整页
+     （含 tabBar）跟手右移 1/3~1/2 屏（安卓无此机制不复现）。touch-action: pan-y 声明
+     本区域原生层只认纵向手势：横向拖时根视图不再认领、touchmove 全程给 WXS；纵向
+     行为与现状一致（首页一屏适配无纵向滚动需求）。 */
+  touch-action: pan-y;
   /* 2026-12-13 修叠卡压宫格：底层卡用 position:absolute;bottom:0 挂在本盒底边再往下移，
      这段「叠卡厚度」原来完全溢出版面，直接压在下方宫格上（实测 L3 压进 7.6px）。
      这里把厚度算进版面：margin-bottom 给出 36rpx（18px）留白，叠卡落在这段留白里，
