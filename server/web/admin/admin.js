@@ -1410,6 +1410,7 @@
           });
         }
         renderBatchPreview();
+        autoExpandModal(batchRows.length);
         var btn = $('#batchConfirmBtn'); if (btn) btn.disabled = batchRows.length === 0;
         if (!batchRows.length) showToast('没读到有效数据行，请检查表格格式', true);
       } catch (err) {
@@ -2580,6 +2581,7 @@
           });
         }
         renderStoryBatchPreview();
+        autoExpandModal(batchRows.length);
         var btn = $('#batchConfirmBtn'); if (btn) btn.disabled = batchRows.length === 0;
         if (!batchRows.length) showToast('没读到有效数据行，请检查表格格式', true);
       } catch (err) {
