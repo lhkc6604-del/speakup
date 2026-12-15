@@ -3259,7 +3259,11 @@
           if (nm && catOrder.indexOf(nm) < 0) catOrder.push(nm);
         });
         catBtns = '<span class="fdivider"></span>' + catOrder.map(function (nm) {
-          return '<button class="fbtn" type="button" data-action="list-filter" data-kind="cat" data-value="' + esc(nm) + '">' +
+          // 拖拽调序：真实类目（storyCategories 中有同名项）带 id 且可拖；题目里出现但类目表已删的名字不可拖
+          var hit = (catSrc || []).filter(function (c) { return c.name === nm; })[0];
+          var catId = hit ? Number(hit.id) : 0;
+          var draggable = catId ? ' draggable="true" data-cat-id="' + esc(catId) + '"' : '';
+          return '<button class="fbtn fbtn-cat' + (catId ? ' is-draggable' : '') + '" type="button" data-action="list-filter" data-kind="cat" data-value="' + esc(nm) + '"' + draggable + ' title="' + (catId ? '按住拖动可调整小类目顺序' : '该类目已删除') + '">' +
             esc(nm) + ' <b data-cat-count="' + esc(nm) + '">0</b></button>';
         }).join('');
       }
@@ -4858,6 +4862,88 @@
     dragNavKey = '';
     navDragEndAt = Date.now();
   });
+  // ===== 小类目筛选胶囊拖拽调序（stories + 六场景板块通用，拖完同步小程序）=====
+  var dragCatId = '';
+  var catDragEndAt = 0;
+  function clearCatDropMarks() {
+    Array.prototype.forEach.call(document.querySelectorAll('.fbtn-cat'), function (el) {
+      el.classList.remove('cat-drop-before', 'cat-drop-after');
+    });
+  }
+  document.addEventListener('dragstart', function (ev) {
+    var el = ev.target.closest ? ev.target.closest('.fbtn-cat[data-cat-id]') : null;
+    if (!el) return;
+    dragCatId = String(el.getAttribute('data-cat-id'));
+    el.classList.add('cat-dragging');
+    if (ev.dataTransfer) {
+      ev.dataTransfer.effectAllowed = 'move';
+      ev.dataTransfer.setData('text/plain', dragCatId);
+    }
+  });
+  document.addEventListener('dragover', function (ev) {
+    if (!dragCatId) return;
+    var bar = document.querySelector('.filter-bar');
+    if (!bar || !bar.contains(ev.target)) return;
+    var over = ev.target.closest ? ev.target.closest('.fbtn-cat[data-cat-id]') : null;
+    clearCatDropMarks();
+    if (!over || String(over.getAttribute('data-cat-id')) === dragCatId) return;
+    ev.preventDefault();
+    if (ev.dataTransfer) ev.dataTransfer.dropEffect = 'move';
+    var r = over.getBoundingClientRect();
+    over.classList.add(ev.clientX < r.left + r.width / 2 ? 'cat-drop-before' : 'cat-drop-after');
+  });
+  document.addEventListener('drop', function (ev) {
+    if (!dragCatId) return;
+    var bar = document.querySelector('.filter-bar');
+    var dragged = bar ? bar.querySelector('.fbtn-cat[data-cat-id="' + dragCatId + '"]') : null;
+    var over = ev.target.closest ? ev.target.closest('.fbtn-cat[data-cat-id]') : null;
+    if (bar && dragged && over && bar.contains(over) && over !== dragged) {
+      ev.preventDefault();
+      var after = over.classList.contains('cat-drop-after');
+      bar.insertBefore(dragged, after ? over.nextSibling : over);
+      saveCatChipOrder(dragged);
+    }
+    clearCatDropMarks();
+    if (dragged) dragged.classList.remove('cat-dragging');
+    dragCatId = '';
+    catDragEndAt = Date.now();
+  });
+  document.addEventListener('dragend', function (ev) {
+    if (ev.target && ev.target.classList) ev.target.classList.remove('cat-dragging');
+    clearCatDropMarks();
+    dragCatId = '';
+    catDragEndAt = Date.now();
+  });
+  async function saveCatChipOrder(draggedEl) {
+    var dragId = Number(draggedEl.getAttribute('data-cat-id'));
+    var me = (storyCategories || []).filter(function (c) { return Number(c.id) === dragId; })[0];
+    var mod = me ? me.module : storyCatModule();
+    var parent = me ? Number(me.parent_id || 0) : 0;
+    // 只提交同库同层的可拖类目，按 DOM 当前顺序；已删/别的层不参与，避免后端 bad_scope
+    var byId = {};
+    (storyCategories || []).forEach(function (c) { byId[Number(c.id)] = c; });
+    var ids = Array.prototype.map.call(document.querySelectorAll('.filter-bar .fbtn-cat[data-cat-id]'), function (el) {
+      return Number(el.getAttribute('data-cat-id'));
+    }).filter(function (id) {
+      var c = byId[id];
+      return c && c.module === mod && Number(c.parent_id || 0) === parent;
+    });
+    if (ids.length < 2) return;
+    try {
+      await api('/admin/api/categories/reorder', {
+        method: 'POST',
+        body: { module: mod, parent: parent, ids: ids }
+      });
+      // 同步内存顺序，切筛选/重绘后仍保持
+      var rest = (storyCategories || []).filter(function (c) { return ids.indexOf(Number(c.id)) < 0; });
+      storyCategories = ids.map(function (id) { return byId[id]; }).filter(Boolean).concat(rest);
+      storyCategories.forEach(function (c, i) { c.sort = i; });
+      showToast('小类目顺序已保存，小程序稍后同步');
+    } catch (e) {
+      showToast(e.message || '保存失败，请刷新重试', true);
+    }
+  }
+
 
   document.addEventListener('click', function (ev) {
     var navEl = ev.target.closest ? ev.target.closest('[data-nav]') : null;
@@ -4901,6 +4987,7 @@
     }
     // 复述总结筛选按钮：全部题目 / 小类目 / 已上架 / 草稿（互斥单选，再点一次取消回全部）
     if (action === 'list-filter') {
+      if (Date.now() - catDragEndAt < 250) return; // 拖完胶囊不当作筛选点击
       var fKind = el.getAttribute('data-kind');
       var fVal = el.getAttribute('data-value') || 'all';
       var fState = listFilterState();
