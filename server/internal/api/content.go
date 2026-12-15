@@ -514,9 +514,11 @@ func (s *Server) pickView(module string, refID int64) map[string]any {
 	return nil
 }
 
-// excludeDailyBank SQL 片段：把「今日推荐」专属题库排除出随机抽题/话题列表（九库互不串题，PRD v2 §10）。
-// 导入脚本把网站 daily 11 题建为 topics 并挂「今日推荐」类目，专属题池（daily_pool）从这里取。
-const excludeDailyBank = " AND NOT EXISTS(SELECT 1 FROM categories dc WHERE dc.module='topic' AND dc.name='今日推荐' AND dc.id=topics.category_id)"
+// excludeDailyBank SQL 片段：把「今日推荐」专属题池的题排除出随机抽题/话题列表（九库互不串题，PRD v2 §10）。
+// 今日推荐题写进 topics 表(category_id=0)并登记到 daily_pool；早期版本靠「名为今日推荐的 category」排除，
+// 但该 category 并不存在，排除长期失效 → 今日推荐的题会串进随机话题。改为按 daily_pool 真实登记排除，
+// 使「今日推荐」与「随机话题」完全独立。
+const excludeDailyBank = " AND NOT EXISTS(SELECT 1 FROM daily_pool dp WHERE dp.module='topic' AND dp.ref_id=topics.id)"
 
 func (s *Server) dailyTopic() (*topicView, error) {
 	rows, err := s.db.Query(`SELECT id, title, body, COALESCE(tags,''), COALESCE(hint,''), COALESCE(ref_answer,'')
@@ -602,14 +604,24 @@ func (s *Server) newModulesFor(u *store.User, cats []sceneCategoryView) ([]strin
 		return u.CreatedAt
 	}
 	keys := []string{}
-	for _, pair := range [][2]string{{"topic", "topics"}, {"story", "stories"}} {
-		hit, err := store.CountNewSince(s.db, pair[1], "", base(pair[0]))
-		if err != nil {
-			return nil, err
-		}
-		if hit {
-			keys = append(keys, pair[0])
-		}
+	// 随机话题（topic）与今日推荐相互独立：今日推荐上架的题写进 topics 表(category_id=0)
+	// 并登记到 daily_pool，若不排除，今日推荐上新会让随机话题的 New 误亮。
+	// 这里排除所有在 daily_pool 里的题，只按随机话题自己的题库判 New。
+	var topicNew bool
+	if err := s.db.QueryRow(`SELECT EXISTS(SELECT 1 FROM topics t
+		WHERE t.enabled=1 AND t.created_at > ?
+		AND NOT EXISTS(SELECT 1 FROM daily_pool dp WHERE dp.ref_id=t.id AND dp.module='topic'))`,
+		base("topic")).Scan(&topicNew); err != nil {
+		return nil, err
+	}
+	if topicNew {
+		keys = append(keys, "topic")
+	}
+	// 复述总结仍按 stories 表判定
+	if hit, err := store.CountNewSince(s.db, "stories", "", base("story")); err != nil {
+		return nil, err
+	} else if hit {
+		keys = append(keys, "story")
 	}
 	for _, c := range cats {
 		key := "scene:" + c.Name
