@@ -80,6 +80,8 @@ page {
   --brand-strong: #143F31;
   --brand-soft: rgba(29, 92, 70, 0.10);
   --brand-line: rgba(29, 92, 70, 0.28);
+  --brand-cta: #A9D4AE; /* v0.2.42 兑换卡浅绿实底按钮（对标同款视觉；配 --on-brand-cta 对比度 6.5:1 已验） */
+  --on-brand-cta: #11463A;
   --on-brand: #FFFFFF;
   /* 新21项（2026-12-13）：同色系卡片（hero/坚持卡/计时条）内部前景层——配 --brand 深底用 */
   --on-brand-soft: rgba(255, 255, 255, 0.82);
@@ -153,6 +155,8 @@ page {
   --brand-strong: #B3DCC5;
   --brand-soft: rgba(140, 197, 165, 0.14);
   --brand-line: rgba(140, 197, 165, 0.32);
+  --brand-cta: rgba(140, 197, 165, 0.20); /* 墨夜：浅荷绿 20% 罩底，字用浅荷绿（5.7:1） */
+  --on-brand-cta: #8CC5A5;
   --on-brand: #0E1211;
   /* 新21项：墨夜 --brand 浅荷绿底上的深色前景层 */
   --on-brand-soft: rgba(14, 18, 17, 0.80);

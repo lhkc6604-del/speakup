@@ -553,10 +553,9 @@
 }
 
 .gsheet-title {
-  font-size: 36rpx;
+  font-size: 40rpx;
   font-weight: 700;
   color: var(--text-primary);
-  text-align: center;
 }
 
 .gsheet-perk {
@@ -582,9 +581,8 @@
 .gsheet-form {
   margin-top: 28rpx;
   padding: 24rpx 24rpx 20rpx;
-  border-radius: 20rpx;
-  background: var(--surface-3);
-  border: 1rpx solid var(--line);
+  border-radius: 24rpx;
+  background: var(--brand-soft);
 }
 
 .gsheet-code-label {
@@ -632,10 +630,16 @@
 }
 
 .gsheet-cta {
-  flex: 0 0 auto;
+  /* flex-basis 必须显式定宽：UA 的 button:not([size=mini]){width:184px} 权重 (0,1,1)
+     压过类选择器，flex:0 0 auto 时 basis 回落 width=184px =「兑换按钮巨宽」的病根 */
+  flex: 0 0 180rpx;
+  width: 180rpx;
   margin-left: 16rpx;
   height: 88rpx;
-  padding: 0 44rpx;
+  padding: 0;
+  background: var(--brand-cta);
+  color: var(--on-brand-cta);
+  box-shadow: none;
 }
 
 /* ── 紧凑档（需求 01/02 量屏分档：常规间距放不下 tile 自然高时由 measureLayout 触发）──

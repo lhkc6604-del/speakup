@@ -135,7 +135,7 @@
         <text class="gsheet-check">✓</text><text class="gsheet-perk-text">{{item}}</text>
       </view>
       <view class="gsheet-form">
-        <view class="gsheet-code-label">兑换码，激活会员权益</view>
+        <view class="gsheet-code-label">输入兑换码，开通会员或领取体验课</view>
         <view class="gsheet-row">
           <view class="gsheet-input-wrap">
             <text class="gsheet-key">🔑</text>
