@@ -50,11 +50,21 @@ const SPLASH_SLOGAN = '把下一句，说清楚。'
 // 开屏时长（毫秒）——评审定档：1.2s，点任意处可跳过
 const SPLASH_MS = 1200
 
-/** 推荐卡的标签：服务端给的是数组，脏数据可能是 JSON 串或逗号串（别让 wx:for 去遍历字符串） */
+/** 推荐卡的标签：服务端给的是数组，脏数据可能是 JSON 串或逗号串（别让 wx:for 去遍历字符串）
+ *  同时按索引合并后台自定义颜色（tag_colors）；只接受不透明 #RRGGBB，覆盖浅绿卡片背景。 */
 function tagsOf(daily) {
   const t = daily && daily.tags
-  if (Array.isArray(t)) return t.map((x) => String(x))
-  return refUtil.normalizeTags(t)
+  const names = Array.isArray(t) ? t.map((x) => String(x)) : refUtil.normalizeTags(t)
+  let rawColors = daily && daily.tag_colors
+  if (typeof rawColors === 'string') {
+    try { rawColors = JSON.parse(rawColors) } catch (e) { rawColors = [] }
+  }
+  if (!Array.isArray(rawColors)) rawColors = []
+  return names.map((name, i) => {
+    const c = rawColors[i]
+    const color = c && typeof c === 'object' ? c.color : c
+    return { name: name, color: /^#[0-9a-fA-F]{6}$/.test(color || '') ? color : '' }
+  })
 }
 
 // 龙哥需求 11（2026-12-10）：new_modules 键集合 → 「New」徽标判定。
