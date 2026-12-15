@@ -1,13 +1,19 @@
 // home.wxs · 推荐卡堆叠拖拽引擎（视图层）
 // 为什么放 WXS：拖拽跟手如果走 setData，每帧都要过逻辑层通信，真机 25fps 左右会卡顿；
 // WXS 直接在视图线程 setStyle，60fps 跟手 + 飞出/回弹一次内联过渡到位。
-// 状态机：idle → dragging →（达标 commit | 未达标 bounce）→ JS 回调 → deckBusy=false 瞬时重排回 idle。
+// 状态机：idle → dragging →（达标 commit | 未达标 bounce）→ JS 回调 → deckBusy='lock' 归位回 idle。
 // 纵向滑动一律放行给页面滚动（先锁主轴）。
 //
 // 【2026-12-13 沉浸式滑动】层叠参数改成「稳稳表达」口径：
 //   下层卡是真实卡片内容（服务端预取队列），不再只是骨架线；
 //   纵深用 translate3d(0,14px/28px,0) + scale(.94/.88)，像一叠牌；
 //   飞出时透明度同步渐变（沉浸感，不是硬切消失）。
+//
+// 【2026-12-15 拍板 A · 接力砍单跳】废弃两段式握手（'reset' → onDeckReset → setData 回调 → 'lock'），
+//   换成 JS 一次原子 setData（内容轮转 + 'lock' 同包送达）。本文件只认两种 prop：
+//   'lock' = 归位 + 解锁；'idle'/'noqueue' = 更新有没有预取内容。
+//   看门狗双保险：JS 侧 800ms 兜底补发（home.js startDeckFlight）+ 本文件 start() 时间戳自救
+//   （WXS 无定时器，>1.6s 未解锁视为卡死，下次触摸先 rest 再放行）——丢消息不许永久冻结。
 var TH = 48 // 换题阈值（px，与旧逻辑一致）
 var LOCK = 10 // 轴锁死区（px）
 var DAMP = 420 // 阻尼：位移越大阻力越大，卡片拖不出屏
@@ -25,7 +31,7 @@ var OFF_L3 = 12 // L3 露出厚度（px）
 var REST_L2 = 'translate3d(0, ' + OFF_L2 + 'px, 0) scale(0.955)'
 var REST_L3 = 'translate3d(0, ' + OFF_L3 + 'px, 0) scale(0.91)'
 
-var st = { x: 0, y: 0, axis: '', moved: false, busy: false, hasNext: false }
+var st = { x: 0, y: 0, axis: '', moved: false, busy: false, busyAt: 0, hasNext: false }
 
 function clamp(v, lo, hi) {
   return Math.max(lo, Math.min(hi, v))
@@ -66,7 +72,16 @@ function follow(d, p) {
 }
 
 function start(e, owner) {
-  if (st.busy) return
+  if (st.busy) {
+    // 看门狗（2026-12-15 拍板 A）：交接链 >1.6s 未闭合视为卡死，自救解锁——
+    // 丢一次消息不许永久冻结牌堆，卡弹回原位，本次触摸照常开始。
+    if (getDate().getTime() - (st.busyAt || 0) > 1600) {
+      st.busy = false
+      rest(deck(owner))
+    } else {
+      return
+    }
+  }
   var t = e.touches && e.touches[0]
   if (!t) return
   st.x = t.clientX
@@ -110,6 +125,7 @@ function bounce(d0) {
 // 达标飞出（全程不透明，出屏即不可见），下层卡浮起补位；无透明度过渡
 function flyOut(d0, dir) {
   st.busy = true
+  st.busyAt = getDate().getTime() // 看门狗起点
   if (d0.l1) {
     d0.l1.setStyle({
       transition: FLY_EASE,
@@ -126,7 +142,7 @@ function end(e, owner) {
   var t = e.changedTouches && e.changedTouches[0]
   var dx = t ? t.clientX - st.x : 0
   var d0 = deck(owner)
-  // 需求04（2026-12-15 左滑回看）：canReview=还有划走的题可回看；reviewing=正在回看。
+  // canReview=还有划走的题可回看；reviewing=正在回看。
   // 两个标记由 JS 写在 deck 节点 dataset（data-canreview / data-reviewing），随 setData 同步。
   var ds = (e && e.currentTarget && e.currentTarget.dataset) || {}
   var canReview = !!ds.canreview
@@ -139,26 +155,26 @@ function end(e, owner) {
   }
   var dir = dx > 0 ? 1 : -1
   if (reviewing) {
-    // 回看态：右滑=返回新题（还原，不落库）；继续左滑=看更早（有货才飞出，没有则回弹提示）
-    if (dir > 0 || canReview) {
+    // 拍板 D2（2026-12-15）：回看只留单层——右滑返回新题（还原，不落库）；
+    // 左滑尽头静默回弹（拍板 D3：无弹窗）
+    if (dir > 0) {
       flyOut(d0, dir)
-      owner.callMethod(dir > 0 ? 'onDeckCommit' : 'onDeckReview', { dir: dir })
+      owner.callMethod('onDeckCommit', { dir: dir })
     } else {
       bounce(d0)
       owner.callMethod('onDeckCommitNoNext', { dir: dir })
     }
     return
   }
-  // 需求04：左滑回看不落库——有历史就本地换上看过的题（零接口）；
-  // 没历史则左滑只回弹提示，不再换新题（换题只认右滑，落账口径见拍板 2）
+  // 左滑回看不落库——有历史就本地换上看过的题（零接口）；
+  // 没历史则左滑只静默回弹，不再换新题（换题只认右滑，落账口径见拍板 2）
   if (dir < 0 && canReview) {
     flyOut(d0, dir)
     owner.callMethod('onDeckReview', { dir: dir })
     return
   }
   // 对抗审查 B1：无回看历史时左滑绝不能落到 flyOut+commit（那是换题落账路径）。
-  // 与「达标但没有预取内容」合并兜底：卡片不飞出，回弹原位由 JS 侧提示
-  // （dir=-1 只提示不换题；dir=+1 无队列时维持服务端老路径换题）。
+  // 与「达标但没有预取内容」合并兜底：卡片不飞出，回弹原位，尽头静默（D3 无弹窗）
   if (dir < 0 || !st.hasNext) {
     bounce(d0)
     owner.callMethod('onDeckCommitNoNext', { dir: dir })
@@ -175,18 +191,17 @@ function cancel(e, owner) {
   owner.callMethod('onDeckCancel', {})
 }
 
-// 【2026-12-13】状态协议（deckBusy 传字符串，WXS 用 change:prop 监听）：
+// 【2026-12-15 拍板 A】状态协议（deckBusy 传字符串，WXS 用 change:prop 监听）：
+//   'lock<N>' ：飞出动画结束、内容已换完——把三层拉回原位并解锁下一次手势。
+//               由 JS 在飞出 340ms 后随内容轮转「同一包 setData」送达（单跳原子交换）；
+//               N 每航班递增（lock1/lock2…），快滑二次时值必变，change:prop 不丢。
 //   'idle'    ：可滑动，且有预取的下一题（滑动 = 飞出 + 本地换题，零等待）
 //   'noqueue' ：可滑动，但没有预取内容（滑动 = 卡片不飞出，走服务端老路径换题）
-//   'reset'   ：阶段 1 —— 飞出动画结束，通知 JS 去换内容（此时 L1 在屏外，不能归位）
-//   'lock'    ：阶段 2 —— 内容已换完，把三层拉回原位并解锁下一次手势
-// 顺序是「先换内容，再归位」：归位早一步，旧题会闪回一下。
+// 旧两段式（'reset' 通知换内容 → setData 回调里发 'lock'）已废：
+//   回调在部分环境不触发（CHANGELOG v0.2.33 踩坑实录），丢一棒即永久卡死。
 function prop(v, old, owner) {
-  if (v === 'reset') {
-    owner.callMethod('onDeckReset')
-    return v
-  }
-  if (v === 'lock') {
+  // 非 idle/noqueue 一律视为解锁标记（lock<N>）
+  if (v !== 'idle' && v !== 'noqueue') {
     if (st.busy) {
       st.busy = false
       rest(deck(owner))

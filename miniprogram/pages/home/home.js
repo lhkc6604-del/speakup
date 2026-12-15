@@ -114,8 +114,10 @@ Page({
     splashSlogan: SPLASH_SLOGAN,
     splashSkipHint: false,
     // 手势：WXS 视图层拖拽（home.wxs）直接改样式，JS 只接提交/取消回调；deckBusy 通知 WXS 重排期间禁触
-    // deckBusy 是给 WXS 看的状态协议（字符串）：
-    //   'idle' 有预取下一题 / 'noqueue' 无预取（走服务端老路径）/ 'reset' 换内容 / 'lock' 归位
+    // deckBusy 是给 WXS 看的状态协议（字符串）（2026-12-15 拍板 A 砍两段式，'reset' 阶段已废）：
+    //   'idle' 有预取下一题 / 'noqueue' 无预取（走服务端老路径）/ 'lock<N>' 归位并解锁。
+    //   解锁标记每航班递增（lock1/lock2…）：快滑二次时补位若还没把 'idle' 写回，
+    //   值不变的 'lock' 不会触发 change:prop（旧两段式靠 reset/lock 交替才没踩这坑）
     deckBusy: 'noqueue',
     swiping: false,
     swipeDir: 0,
@@ -262,6 +264,8 @@ Page({
 
   onUnload() {
     this.clearSplashTimers()
+    clearTimeout(this._deckFlyT)
+    clearTimeout(this._deckWatchT)
   },
 
   /* ══════════ 开屏层（A）══════════ */
@@ -377,10 +381,8 @@ Page({
         // 服务端 user_daily 已改：作废 /v1/home 短缓存，回页/刷新不再命中旧题
         // （审查 A4：与 topic-detail.switchTopic 同接口却只在这边漏了 invalidate）
         api.invalidate('/v1/home')
-        if (!daily || !daily.id) {
-          wx.showToast({ title: '没有更多题目了', icon: 'none' })
-          return
-        }
+        // 拍板 D3（2026-12-15）：池空静默——不再弹「没有更多题目了」，卡片已回弹原位
+        if (!daily || !daily.id) return
         // 需求04：老路径（无预取）换题同样把被换下的题压入回看栈，与飞出路径同口径
         const prev = that.data.dailyTopic
         if (prev && prev.id && prev.id !== daily.id) that.pushHist(prev, that.data.dailyTags)
@@ -417,7 +419,7 @@ Page({
 
   /* ══════════ 左右滑手势（B · 2026-12-12 堆叠重做）══════════
    * 拖拽跟手/飞出/回弹全部在 WXS 视图层完成（home.wxs，不经过 setData，60fps 丝滑）。
-   * JS 只接三个回调：拖动方向提示、松手达标提交、未达标回弹。
+   * JS 只接收尾回调：拖动方向提示、松手提交（换题/进回看/还原）、未达标回弹。
    * 提交走 doSwap（吞点击分支只挂在 goDaily 入口，手势调用链不过它）。
    */
   onDeckDrag(e) {
@@ -434,116 +436,111 @@ Page({
     this._swallowTap = false
   },
 
+  /* ══════════ 交接链（2026-12-15 拍板 A：接力砍单跳 + 看门狗）══════════
+   * 旧病：飞出 → 340ms 定时 → 'reset' → WXS 回调 onDeckReset → 轮转 setData 回调里发 'lock'
+   *   ——五跳接力，setData 回调在部分环境不触发（v0.2.33 踩坑实录），丢一棒 st.busy 永久 true。
+   * 新链：飞出（WXS）→ callMethod（可靠）→ 340ms 后【一次原子 setData：内容轮转 + 解锁标记同包】
+   *   → WXS 归位解锁。飞出动画 340ms 内零 setData（渲染重排会把卡冻在半空）。
+   * 看门狗：①800ms JS 兜底补发 finishDeckFlight（幂等，_deckFlight 已清则空跑）；
+   *   ②WXS start() 时间戳自救（>1.6s 未解锁先 rest 再放行）；③'reset' 阶段整个删除，少两跳。 */
+
   onDeckCommit(e) {
     const dir = (e && e.dir) || 1
     // 手势达标：吞掉后续可能的 click（防误触就它了）
     this._swallowTap = true
-    this.setData({ swiping: false })
-    // 需求04：回看态右滑 = 返回新题（还原当前题，不落库、不算新练习）
     if (this.data.reviewing && dir > 0) {
-      clearTimeout(this._deckResetT)
-      this._restoreGesture = true
-      this._deckResetT = setTimeout(() => {
-        this.setData({ deckBusy: 'reset' })
-      }, 340)
+      // 需求04：回看态右滑 = 返回新题（还原当前题，不落库、不算新练习）
+      this._flightRestore = true
+      this._flightReview = false
+      this.startDeckFlight()
       return
     }
+    this._flightRestore = false
+    this._flightReview = false
     // 需求04：右滑出新题——先把飞走的卡压入回看栈（此刻 dailyTopic 还是飞走的那张，
-    // 快照必须先于任何内容变更）；落库仍走下面的 commitDeck，口径不变
+    // 快照必须先于任何内容变更）；落库仍走 commitDeck，口径不变
     this.pushHist(this.data.dailyTopic, this.data.dailyTags)
-    // 【2026-12-13 沉浸式滑动】滑动完成 → 后台 commit 落库 + 拉新队列补位（fire-and-forget）。
-    // 注意：不在这里换内容——L1 还在飞出动画中，换内容会让旧题在飞出途中突然变字。
-    // 内容轮转等飞出动画结束（WXS prop 回调 → onDeckReset）再做。
     const order = this.data.deckOrder || [0, 1, 2]
     const cards = this.data.deckCards || []
     const next = cards[order[1]]
     this._pendingNext = next && next.id ? next : null
     if (this._pendingNext) {
+      // 【2026-12-13 沉浸式滑动】后台 commit 落库 + 拉新队列补位（fire-and-forget）
       this.commitDeck(this._pendingNext)
     } else {
-      // 队列空（接口不可用或池空）：回落到老路径，等服务端换题
+      // 队列空（接口不可用或池空）：回落老路径等服务端换题，
+      // 内容由 setDaily 上屏，飞行结束 finishDeckFlight 里 alignTopPatch 对齐槽位
       this.doSwap()
     }
-    // 飞出动画（0.34s）结束 → 阶段 1：通知 WXS 请求换内容（此时 L1 还在屏外，不能归位）
-    clearTimeout(this._deckResetT)
-    this._deckResetT = setTimeout(() => {
-      this.setData({ deckBusy: 'reset' })
-    }, 340)
+    this.startDeckFlight()
   },
 
   // 没有预取内容时的滑动（2026-12-13）：卡片不飞出，走服务端老路径换题
-  // 老路径有骨架提示 + 换题中状态，不会出现「卡片飞走 → 空等」的问题。
   onDeckCommitNoNext(e) {
     const dir = (e && e.dir) || 1
     this._swallowTap = true
-    this.setData({ swiping: false })
-    // 需求04：左滑不再换题——无可回看（或回看到头）时只提示，换题只认右滑
-    if (dir < 0) {
-      wx.showToast({
-        title: this.data.reviewing ? '没有更早的了，右滑返回新题' : '没有可回看的题，右滑换新题',
-        icon: 'none'
-      })
-      return
-    }
+    this.setData({ swiping: false, swipeDir: 0 })
+    // 拍板 D3（2026-12-15）：左滑尽头（无回看历史/回看态左滑）静默回弹，弹窗全删——
+    // WXS 已把卡弹回原位；右滑无预取走服务端老路径换题
+    if (dir < 0) return
     this.doSwap()
   },
 
-  // 需求04：左滑回看（飞出动画已由 WXS 发起）——等飞出结束后换上看过的题，
-  // 两段式时序与 commit 一致（L1 在屏外时才动内容，避免飞出途中变字）
+  // 左滑进回看（拍板 D2 单层）：飞出动画已由 WXS 发起，等结束后 L1 槽换上最近划走的题
   onDeckReview() {
     this._swallowTap = true
-    this.setData({ swiping: false })
-    clearTimeout(this._deckResetT)
-    this._reviewGesture = true
-    this._deckResetT = setTimeout(() => {
-      this.setData({ deckBusy: 'reset' })
+    this._flightRestore = false
+    this._flightReview = true
+    this.startDeckFlight()
+  },
+
+  // 飞出 340ms（动画时长）后原子交接：内容换好 + 解锁标记（lock<N>）同一包 setData 送达。
+  // 主定时器与 800ms 看门狗共用本函数，幂等：_deckFlight 清零后看门狗空跑。
+  startDeckFlight() {
+    this._deckFlight = true
+    clearTimeout(this._deckFlyT)
+    this._deckFlyT = setTimeout(() => {
+      this.finishDeckFlight()
     }, 340)
+    clearTimeout(this._deckWatchT)
+    this._deckWatchT = setTimeout(() => {
+      this.finishDeckFlight()
+    }, 800)
   },
 
-  // 阶段 1 回调（2026-12-13）：换内容（槽位轮转），渲染完成后再让 WXS 归位（阶段 2）
-  onDeckReset() {
-    // 需求04：回看两分支——进/深入回看（L1 槽换上看过的题）与右滑还原（换回当前题）
-    if (this._reviewGesture) {
-      this._reviewGesture = false
-      const depth = (this._reviewDepth || 0) + 1
-      if (depth === 1) {
-        // 进回看：先快照当前题（L1 槽内容），回看期间 L1 槽临时让给历史卡
-        const order0 = this.data.deckOrder || [0, 1, 2]
-        const slot0 = order0[0]
-        this._reviewFrom = {
-          card: (this.data.deckCards || [])[slot0] || null,
-          tags: (this.data.deckTags || [])[slot0] || []
-        }
+  finishDeckFlight() {
+    if (!this._deckFlight) return // 主定时器已送达，看门狗空跑
+    this._deckFlight = false
+    clearTimeout(this._deckFlyT)
+    this._deckFlyT = null
+    // 解锁标记递增（lock1/lock2…）：与上一航班值必不同，change:prop 必触发——
+    // 快滑二次而补位未回（deckBusy 仍是上个 lockN）时不会因同值丢消息再次卡死
+    this._flightSeq = (this._flightSeq || 0) + 1
+    const patch = { swiping: false, swipeDir: 0, deckBusy: 'lock' + this._flightSeq }
+    if (this._flightReview) {
+      this._flightReview = false
+      Object.assign(patch, this.reviewEntryPatch())
+    } else if (this._flightRestore) {
+      this._flightRestore = false
+      Object.assign(patch, this.restoreFromReviewPatch())
+    } else {
+      const next = this._pendingNext
+      this._pendingNext = null
+      if (next) {
+        Object.assign(patch, this.promoteDeckPatch(next))
+      } else {
+        // 队列空走服务端老路径：内容由 setDaily 上屏（或在途），L1 槽对齐当前题再归位
+        Object.assign(patch, this.alignTopPatch())
       }
-      this._reviewDepth = depth
-      this.applyReviewCard()
-      this.setData({ deckBusy: 'lock' })
-      return
     }
-    if (this._restoreGesture) {
-      this._restoreGesture = false
-      this.restoreFromReview()
-      this.setData({ deckBusy: 'lock' })
-      return
-    }
-    const next = this._pendingNext
-    this._pendingNext = null
-    if (!next) {
-      // 队列空走的老路径：内容由服务端 swap 返回，直接归位解锁
-      this.setData({ deckBusy: 'lock' })
-      return
-    }
-    this.promoteDeck(next, () => {
-      // 内容已上屏 → 让 WXS 把三层拉回原位并解锁下一次手势
-      this.setData({ deckBusy: 'lock' })
-    })
+    this.setData(patch)
   },
 
-  /* ══════════ 左滑回看（需求04 · 2026-12-15）══════════
+  /* ══════════ 左滑回看（需求04 · 拍板 D2 单层 · 2026-12-15）══════════
    * _histStack：右滑换题时飞走的卡（最老→最新，cap 3）；回看=纯本地恢复，零接口不落库。
-   * 回看复用牌堆槽位：L1 槽临时换成历史卡（当前题快照进 _reviewFrom），右滑还原。
-   * _reviewDepth：回看深度（1=最近划走的，2=更早…）；还原即清零，历史栈原封不动，
-   * 回看完还能再回看。canReview 在回看态下的语义是「还有更早的」而非「栈非空」。 */
+   * 回看复用牌堆槽位：L1 槽临时换成最近划走的一张（当前题快照进 _reviewFrom），右滑还原。
+   * 单层口径：只回看最近划走的一张，不再深入更早的；还原即清快照，历史栈原封不动，
+   * 回看完还能再回看。canReview = 栈非空（有划走的题可回看）。 */
 
   // 飞走的题压入回看栈（cap 3，最老挤掉）；换题（飞出/服务端老路径）两路共用
   pushHist(card, tags) {
@@ -566,65 +563,83 @@ Page({
     if (!this.data.canReview) this.setData({ canReview: true })
   },
 
-  // 把 L1 槽内容换成第 _reviewDepth 早的历史卡（进/深入回看共用）
-  applyReviewCard() {
+  // 进回看（拍板 D2 单层）：L1 槽换成最近划走的历史卡，当前题快照进 _reviewFrom。
+  // 返回 patch 而不直接 setData：换卡必须与解锁标记同包送达（拍板 A 单跳原子交换）
+  reviewEntryPatch() {
     const hist = this._histStack || []
-    const depth = this._reviewDepth || 1
-    const entry = hist[hist.length - depth]
-    if (!entry || !this._reviewFrom) {
-      // 理论不可达（WXS 侧 canReview 已闸）：兜底直接退出回看，不留半态
-      this._reviewFrom = null
-      this._reviewDepth = 0
-      this.setData({ reviewing: false, canReview: hist.length > 0 })
-      return
-    }
+    const entry = hist[hist.length - 1]
     const order = this.data.deckOrder || [0, 1, 2]
     const slot = order[0]
     const cards = (this.data.deckCards || []).slice()
     const tags = (this.data.deckTags || []).slice()
+    if (!this._reviewFrom) {
+      // 快照当前题（L1 槽内容），回看期间 L1 槽临时让给历史卡
+      this._reviewFrom = { card: cards[slot] || null, tags: tags[slot] || [] }
+    }
+    if (!entry) {
+      // 理论不可达（WXS 侧 canReview 已闸）：兜底直接退出回看，不留半态
+      this._reviewFrom = null
+      return { reviewing: false, canReview: hist.length > 0 }
+    }
     cards[slot] = entry.card
     tags[slot] = entry.tags || []
-    this.setData({
+    return {
       deckCards: cards,
       deckTags: tags,
       deckLayers: this.buildLayers(cards, tags, order),
-      canReview: hist.length > depth,
+      canReview: hist.length > 0,
       reviewing: true
-    })
+    }
   },
 
-  // 右滑还原：L1 槽换回回看前的当前题（历史栈原封不动，回看深度清零）
-  restoreFromReview() {
+  // 右滑还原：L1 槽换回回看前的当前题（历史栈原封不动，快照清零）
+  restoreFromReviewPatch() {
     const saved = this._reviewFrom
     this._reviewFrom = null
-    this._reviewDepth = 0
     const hist = this._histStack || []
-    if (!saved) {
-      this.setData({ reviewing: false, canReview: hist.length > 0 })
-      return
-    }
     const order = this.data.deckOrder || [0, 1, 2]
     const slot = order[0]
     const cards = (this.data.deckCards || []).slice()
     const tags = (this.data.deckTags || []).slice()
-    cards[slot] = saved.card
-    tags[slot] = saved.tags || []
-    this.setData({
+    if (saved) {
+      cards[slot] = saved.card
+      tags[slot] = saved.tags || []
+    }
+    return {
       deckCards: cards,
       deckTags: tags,
       deckLayers: this.buildLayers(cards, tags, order),
       canReview: hist.length > 0,
       reviewing: false
-    })
+    }
   },
 
-  // 滑动完成：槽位轮转（内容不变 → 动画连贯不闪）+ 队列里的下一题填进新的第二层
+  // 队列空兜底：飞行结束后 L1 槽内容与服务端当前题对齐（换题往返慢于飞出动画时）
+  alignTopPatch() {
+    const cur = this.data.dailyTopic
+    if (!cur || !cur.id || this.data.reviewing) return {}
+    const order = this.data.deckOrder || [0, 1, 2]
+    const slot = order[0]
+    const cards = (this.data.deckCards || []).slice()
+    const tags = (this.data.deckTags || []).slice()
+    if (cards[slot] && cards[slot].id === cur.id) return {}
+    cards[slot] = cur
+    tags[slot] = this.data.dailyTags || []
+    return {
+      deckCards: cards,
+      deckTags: tags,
+      deckLayers: this.buildLayers(cards, tags, order)
+    }
+  },
+
+  // 滑动完成（finishDeckFlight 调用）：槽位轮转（内容不变 → 动画连贯不闪）+ 队列下一题填进新的第二层。
+  // 返回 patch 而不直接 setData：内容轮转必须与解锁标记同包送达（拍板 A 单跳原子交换）。
   // 对标「稳稳表达」的 flown()：
   //   轮转前 order = [A, B, C]（A 在顶，B/C 在下面）
   //   轮转后 order = [B, C, A] → B 升到顶（B 本来就是 queue[0] = 下一题，内容不用换）
   //   然后把队列里的新题填进新的第二层位（order[1] = C 槽）
   // 关键：轮转只改索引不改内容，所以飞出动画期间屏幕上不会突然换字。
-  promoteDeck(next, done) {
+  promoteDeckPatch(next) {
     const cards = (this.data.deckCards || []).slice()
     const order = (this.data.deckOrder || [0, 1, 2]).slice()
     const tags = (this.data.deckTags || []).slice()
@@ -642,7 +657,7 @@ Page({
       newCards[newOrder[2]] = more
       newTags[newOrder[2]] = tagsOf(more)
     }
-    this.setData({
+    return {
       dailyTopic: {
         module: next.module || 'topic',
         id: next.id,
@@ -656,7 +671,7 @@ Page({
       deckOrder: newOrder,
       // 一次性把三层描述算好（标签用刚算出的 newTags，不用 this.data 的旧值）
       deckLayers: this.buildLayers(newCards, newTags, newOrder)
-    }, done)
+    }
   },
 
   // 重算三层描述（deckOrder/deckCards 变化后调用）
@@ -685,10 +700,10 @@ Page({
         const cur = that.data.dailyTopic
         const exclude = cur && cur.id ? cur.id : 0
         const clean = queue.filter((q) => q && q.id && (!exclude || q.id !== exclude))
-        // 追加到待补位队列（不能覆盖：promoteDeck 可能正在消费）
+        // 追加到待补位队列（不能覆盖：promoteDeckPatch 可能正在消费）
         that._queueRest = (that._queueRest || []).concat(clean)
         // 最底层还空着的话立刻补上（refill）。
-        // 这里绝不能去动 L1/L2 槽 —— 那些位置归 promoteDeck 轮转管，
+        // 这里绝不能去动 L1/L2 槽 —— 那些位置归 promoteDeckPatch 轮转管，
         // 两边同时改会抢槽位，滑出来的题就可能不是队列里的下一道。
         const order = that.data.deckOrder || [0, 1, 2]
         const cards = (that.data.deckCards || []).slice()
@@ -832,7 +847,6 @@ Page({
     if (rebuildDeck) {
       // 回看态随重建一并清掉：L1 槽内容即将被覆盖，_reviewFrom 快照作废
       this._reviewFrom = null
-      this._reviewDepth = 0
       patch.dailyTopic = incoming
       patch.dailyTags = tagsOf(incoming)
       if (this.data.reviewing || this.data.canReview) {
@@ -887,7 +901,7 @@ Page({
     const arr = [list[0] || null, list[1] || null, list[2] || null]
     const tagArr = arr.map((d, i) => (i === 0 ? tags0 || tagsOf(d) : tagsOf(d)))
     // 对抗审查 M1（2026-12-15）：setDeck 语义是「cur 写死索引 0」，但 deckOrder 可能已被
-    // promoteDeck 轮转成 [1,2,0] 等——沿用旧 order 会让 L1 显示队列题而非当前题。
+    // promoteDeckPatch 轮转成 [1,2,0] 等——沿用旧 order 会让 L1 显示队列题而非当前题。
     // 整表重写即槽位归零，与索引 0 = 当前题的写法重新对齐。
     this.setData({
       deckCards: arr,
@@ -970,10 +984,8 @@ Page({
       return
     }
     // 需求04：回看态不进练习——这张是划看过的旧题，右滑返回新题再练
-    if (this.data.reviewing) {
-      wx.showToast({ title: '这是划看过的题，右滑返回新题', icon: 'none' })
-      return
-    }
+    // （拍板 D3：不再弹提示，静默返回）
+    if (this.data.reviewing) return
     const daily = this.data.dailyTopic
     if (!daily) {
       wx.showToast({ title: '今日推荐还没准备好', icon: 'none' })
