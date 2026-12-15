@@ -1376,6 +1376,7 @@
       '<div class="modal-foot"><button class="btn" data-action="close-modal">取消</button>' +
       '<button class="btn primary" data-action="batch-confirm" disabled id="batchConfirmBtn">确认批量上架</button></div>' +
       '</div></div>';
+    enableModalResize(root);
     var f = $('#batchFile');
     if (f) f.addEventListener('change', function () {
       var btn = $('#batchConfirmBtn'); if (btn) btn.disabled = true;
@@ -1529,6 +1530,7 @@
       '<div class="modal-foot"><button class="btn" data-action="close-modal">取消</button>' +
       '<button class="btn primary" data-action="batch-confirm" disabled id="batchConfirmBtn">确认批量上架</button></div>' +
       '</div></div>';
+    enableModalResize(root);
     var f = $('#batchFile');
     if (f) f.addEventListener('change', function () {
       var btn = $('#batchConfirmBtn'); if (btn) btn.disabled = true;
@@ -2552,6 +2554,7 @@
       '</div><div class="modal-foot"><button class="btn" data-action="close-modal">取消</button>' +
       '<button class="btn primary" data-action="batch-confirm" disabled id="batchConfirmBtn">确认批量上架</button></div>' +
       '</div></div>';
+    enableModalResize(root);
   }
 
   function parseStoryBatchFile() {
@@ -4663,6 +4666,106 @@
       el.classList.remove('nav-drop-before', 'nav-drop-after');
     });
   }
+  // ============ 弹窗自由缩放（批量上传 / 自动识别，全板块复用） ============
+  // 给弹窗注入 8 方向手柄并脱离 grid 居中获取具体坐标；拖拽走 mousedown/mousemove/mouseup 委托。
+  var RS_MIN_W = 420, RS_MIN_H = 240, RS_PAD = 8;
+  function enableModalResize(root) {
+    var modal = root && root.querySelector ? root.querySelector('.modal') : null;
+    if (!modal || modal.classList.contains('resizable') || modal.querySelector('.rs-handle')) return;
+    // 用 offset* 取布局位置（不受入场动画 transform 影响），转为绝对定位（视觉位置不变）
+    var initL = modal.offsetLeft, initT = modal.offsetTop;
+    var initW = modal.offsetWidth, initH = modal.offsetHeight;
+    modal.style.animation = 'none';
+    modal.classList.add('resizable');
+    modal.style.left = initL + 'px';
+    modal.style.top = initT + 'px';
+    modal.style.width = initW + 'px';
+    modal.style.height = initH + 'px';
+    var dirs = ['n', 's', 'w', 'e', 'nw', 'ne', 'sw', 'se'];
+    dirs.forEach(function (d) {
+      var h = document.createElement('div');
+      h.className = 'rs-handle rs-' + d;
+      h.setAttribute('data-rs', d);
+      modal.appendChild(h);
+    });
+    var grip = document.createElement('div');
+    grip.className = 'rs-grip';
+    modal.appendChild(grip);
+  }
+
+  // 解析后自动撑满（B+C 策略）：
+  //   C —— 仅当解析行数 >= AUTO_EXPAND_MIN_ROWS 才撑满，少量题目不撑、避免空旷；
+  //   B —— 同一个弹窗只自动撑满一次；用户手动拖过尺寸后不再强制撑满（尊重用户调整）。
+  // 撑满尺寸与拖拽约束同一坐标系（RS_PAD），撑满后 8 个手柄仍可继续微调。
+  var AUTO_EXPAND_MIN_ROWS = 20;
+  function autoExpandModal(rows) {
+    if (!(rows >= AUTO_EXPAND_MIN_ROWS)) return; // C：行数不足不撑
+    var modal = document.querySelector('#modalRoot .modal.resizable');
+    if (!modal) return;
+    if (modal.dataset.autoExpanded === '1') return;          // B：本弹窗已自动撑满过
+    if (modal.dataset.userSized === '1') return;             // B：用户已手动调整过尺寸
+    var maxW = window.innerWidth - RS_PAD * 2;
+    var maxH = window.innerHeight - RS_PAD * 2;
+    var w = Math.min(maxW, 1440);
+    var h = maxH;
+    modal.style.animation = 'none';
+    modal.style.width = w + 'px';
+    modal.style.height = h + 'px';
+    modal.style.left = (RS_PAD + Math.max(0, (maxW - w) / 2)) + 'px';
+    modal.style.top = RS_PAD + 'px';
+    modal.dataset.autoExpanded = '1';
+  }
+
+  var rsState = null;
+  var rsDragEndAt = 0; // 拖拽结束后短暂抑制遮罩 click，避免松手误关弹窗
+  document.addEventListener('mousedown', function (ev) {
+    var h = ev.target && ev.target.hasAttribute ? ev.target.closest('[data-rs]') : null;
+    if (!h) return;
+    var modal = h.closest('.modal.resizable');
+    if (!modal) return;
+    var dir = h.getAttribute('data-rs');
+    modal.style.animation = 'none';
+    modal.dataset.userSized = '1'; // 用户手动调过尺寸 → 之后不再自动撑满（B 策略）
+    rsState = {
+      dir: dir, modal: modal,
+      x: ev.clientX, y: ev.clientY,
+      l: modal.offsetLeft, t: modal.offsetTop, w: modal.offsetWidth, h: modal.offsetHeight
+    };
+    ev.preventDefault();
+    document.body.style.userSelect = 'none';
+  });
+  document.addEventListener('mousemove', function (ev) {
+    if (!rsState) return;
+    var s = rsState, dx = ev.clientX - s.x, dy = ev.clientY - s.y;
+    var l = s.l, t = s.t, w = s.w, h = s.h;
+    if (s.dir.indexOf('e') >= 0) w = s.w + dx;
+    if (s.dir.indexOf('s') >= 0) h = s.h + dy;
+    if (s.dir.indexOf('w') >= 0) { w = s.w - dx; l = s.l + dx; }
+    if (s.dir.indexOf('n') >= 0) { h = s.h - dy; t = s.t + dy; }
+    // 最小尺寸约束（左/上边拖动时补偿坐标）
+    if (w < RS_MIN_W) { if (s.dir.indexOf('w') >= 0) l -= (RS_MIN_W - w); w = RS_MIN_W; }
+    if (h < RS_MIN_H) { if (s.dir.indexOf('n') >= 0) t -= (RS_MIN_H - h); h = RS_MIN_H; }
+    // 视口内约束（overlay 内坐标，用视口尺寸反推）
+    var maxW = window.innerWidth - RS_PAD * 2;
+    var maxH = window.innerHeight - RS_PAD * 2;
+    if (w > maxW) w = maxW;
+    if (h > maxH) h = maxH;
+    if (l < RS_PAD) { w -= (RS_PAD - l); l = RS_PAD; }
+    if (t < RS_PAD) { h -= (RS_PAD - t); t = RS_PAD; }
+    if (l + w > maxW + RS_PAD) l = Math.max(RS_PAD, maxW + RS_PAD - w);
+    if (t + h > maxH + RS_PAD) t = Math.max(RS_PAD, maxH + RS_PAD - h);
+    s.modal.style.left = l + 'px';
+    s.modal.style.top = t + 'px';
+    s.modal.style.width = w + 'px';
+    s.modal.style.height = h + 'px';
+  });
+  document.addEventListener('mouseup', function () {
+    if (!rsState) return;
+    rsState = null;
+    rsDragEndAt = Date.now();
+    document.body.style.userSelect = '';
+  });
+
   document.addEventListener('dragstart', function (ev) {
     var el = ev.target.closest ? ev.target.closest('.nav-item[data-nav]') : null;
     if (!el) return;
@@ -5308,6 +5411,7 @@
   });
 
   document.addEventListener('click', function (ev) {
+    if (Date.now() - rsDragEndAt < 150) return; // 刚拖拽完缩放手柄，忽略这次 click（松手位置可能落在遮罩上）
     if (!ev.target || !ev.target.hasAttribute || !ev.target.hasAttribute('data-overlay')) return;
     // 小类目弹窗是独立层，点遮罩只关它，不要连带关掉下层的编辑弹窗
     var catRoot = document.getElementById('catModalRoot');
