@@ -34,7 +34,7 @@
   <view class="topic-card" wx:if="{{topic}}">
     <view class="topic-body">{{topic.body || topic.title}}</view>
     <view class="tag-row" wx:if="{{tags.length}}">
-      <view class="tag" wx:for="{{tags}}" wx:key="*this">{{item}}</view>
+      <view class="tag" wx:for="{{tags}}" wx:key="name" style="{{item.color ? 'background:' + item.color : ''}}">{{item.name || item}}</view>
     </view>
   </view>
   <view class="card empty" wx:elif="{{loading}}">{{fixedId ? '正在加载题目…' : '正在抽题…'}}</view>

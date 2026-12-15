@@ -8,6 +8,20 @@
 const api = require('../../utils/api')
 const session = require('../../utils/session')
 const ref = require('../../utils/ref')
+
+// 随机话题标签色：按索引合并 tag_colors，只接受不透明 #RRGGBB（覆盖默认底色）
+function coloredTags(snap) {
+  const names = Array.isArray(snap && snap.tags) ? snap.tags.map((x) => String(x)) : []
+  let raw = snap && snap.tagColors
+  if (typeof raw === 'string') { try { raw = JSON.parse(raw) } catch (e) { raw = [] } }
+  if (!Array.isArray(raw)) raw = []
+  return names.map((name, i) => {
+    const c = raw[i]
+    const color = c && typeof c === 'object' ? c.color : c
+    return { name: name, color: /^#[0-9a-fA-F]{6}$/.test(color || '') ? color : '' }
+  })
+}
+
 const nav = require('../../utils/nav')
 const theme = require('../../utils/theme')
 const icons = require('../../utils/icons')
@@ -85,7 +99,7 @@ Page({
         loading: false,
         failed: false,
         topic: data,
-        tags: snap.tags,
+        tags: coloredTags(snap),
         level: snap.level || '初级'
       })
     }).catch(() => {
@@ -151,7 +165,7 @@ Page({
           loading: false,
           failed: false,
           topic: data,
-          tags: snap ? snap.tags : [],
+          tags: snap ? coloredTags(snap) : [],
           level: (snap && snap.level) || '初级'
         })
       })
