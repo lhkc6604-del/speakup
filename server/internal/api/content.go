@@ -16,12 +16,23 @@ import (
 )
 
 type topicView struct {
-	ID        int64    `json:"id"`
-	Title     string   `json:"title"`
-	Body      string   `json:"body"`
-	Tags      []string `json:"tags"`
-	Hint      string   `json:"hint,omitempty"`
-	RefAnswer string   `json:"ref_answer,omitempty"`
+	ID        int64           `json:"id"`
+	Title     string          `json:"title"`
+	Body      string          `json:"body"`
+	Tags      []string        `json:"tags"`
+	Hint      string          `json:"hint,omitempty"`
+	RefAnswer string          `json:"ref_answer,omitempty"`
+	TagColors json.RawMessage `json:"tag_colors,omitempty"` // 标签颜色（后台自定义，随机话题/今日推荐共用）
+}
+
+// topicWithColors 把话题视图连同标签颜色输出为 map（随机话题详情/随机抽题接口用）。
+// 颜色存 topics.note（随机话题）或 daily_pool.note（今日推荐），topicTagColors 两条都读。
+func topicWithColors(t *topicView, colors string) map[string]any {
+	return map[string]any{
+		"id": t.ID, "title": t.Title, "body": t.Body, "tags": t.Tags,
+		"hint": t.Hint, "ref_answer": t.RefAnswer,
+		"tag_colors": rawJSON(colors, "[]"),
+	}
 }
 
 type storyView struct {
@@ -96,6 +107,22 @@ func rawJSON(raw, fallback string) json.RawMessage {
 		return json.RawMessage(raw)
 	}
 	return json.RawMessage(fallback)
+}
+
+// topicTagColors 取话题题的标签颜色：今日推荐专属池题的颜色存 daily_pool.note，
+// 随机话题题的颜色存 topics.note。两条都读，谁有值用谁（专属池优先）。
+// 返回 JSON 数组字符串，如 [{"color":"#C3DCF2"}]；没有则 "[]"。
+func (s *Server) topicTagColors(refID int64) string {
+	var poolNote, topicNote string
+	_ = s.db.QueryRow(`SELECT COALESCE((SELECT note FROM daily_pool WHERE module='topic' AND ref_id=? LIMIT 1),''),
+		COALESCE((SELECT note FROM topics WHERE id=?),'')`, refID, refID).Scan(&poolNote, &topicNote)
+	if strings.TrimSpace(poolNote) != "" {
+		return poolNote
+	}
+	if strings.TrimSpace(topicNote) != "" {
+		return topicNote
+	}
+	return "[]"
 }
 
 func scanTopic(s interface{ Scan(...any) error }) (*topicView, error) {
@@ -284,6 +311,7 @@ func (s *Server) dailyContent(u *store.User) (map[string]any, error) {
 	return map[string]any{
 		"module": "topic", "id": t.ID, "title": t.Title, "body": t.Body,
 		"tags": t.Tags, "hint": t.Hint, "icon": "💬",
+		"tag_colors": rawJSON(s.topicTagColors(t.ID), "[]"),
 	}, nil
 }
 
@@ -462,6 +490,7 @@ func (s *Server) handleDailySwap(w http.ResponseWriter, r *http.Request, u *stor
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"daily": map[string]any{
 		"module": "topic", "id": t.ID, "title": t.Title, "body": t.Body,
 		"tags": t.Tags, "hint": t.Hint, "icon": "💬",
+		"tag_colors": rawJSON(s.topicTagColors(t.ID), "[]"),
 	}})
 }
 
@@ -482,6 +511,7 @@ func (s *Server) pickView(module string, refID int64) map[string]any {
 		return map[string]any{
 			"module": "topic", "id": t.ID, "title": t.Title, "body": t.Body,
 			"tags": t.Tags, "hint": t.Hint, "icon": "💬",
+			"tag_colors": rawJSON(s.topicTagColors(t.ID), "[]"),
 		}
 	case "scene":
 		var sc sceneView
@@ -736,6 +766,7 @@ func (s *Server) handleTopicsList(w http.ResponseWriter, r *http.Request, u *sto
 			s.writeErr(w, err)
 			return
 		}
+		t.TagColors = rawJSON(s.topicTagColors(t.ID), "[]")
 		list = append(list, *t)
 	}
 	if err := rows.Err(); err != nil {
