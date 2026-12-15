@@ -25,6 +25,9 @@
 
   var TOKEN_KEY = 'speakup_admin_token';
 
+  // 管理员批量上传：单次最多 500 道（与后端各 batch 接口 len(arr)>500 一致），预览同样放开到 500 道。
+  var BATCH_PREVIEW_LIMIT = 500;
+
   var state = {
     token: '',
     view: '',
@@ -1331,13 +1334,13 @@
     var pv = $('#batchPreview');
     if (!pv) return;
     if (!batchRows.length) { pv.innerHTML = '<span class="muted">没有可上架的数据</span>'; return; }
-    var show = batchRows.slice(0, 20);
+    var show = batchRows.slice(0, BATCH_PREVIEW_LIMIT);
     var h = '<div class="batch-count">共解析 <b>' + batchRows.length + '</b> 条有效题目' +
-      (batchRows.length > 20 ? '（下面只预览前 20 条）' : '') + '</div>' +
-      '<table class="batch-tbl"><thead><tr><th style="width:44px">#</th><th>题目标题</th><th>标签</th></tr></thead><tbody>';
+      (batchRows.length > BATCH_PREVIEW_LIMIT ? '（下面只预览前 ' + BATCH_PREVIEW_LIMIT + ' 条）' : '') + '</div>' +
+      '<table class="batch-tbl"><thead><tr><th style="width:44px">#</th><th>题目标题</th><th>标签' + colColorButtonsHTML() + '</th></tr></thead><tbody>';
     show.forEach(function (r, i) {
       var badges = String(r.tags || '').split(',').filter(Boolean).map(function (n, ci) {
-        return '<span class="tag-badge" style="background:' + BATCH_COLORS[ci % BATCH_COLORS.length] + '">' + esc(n) + '</span>';
+        return '<span class="tag-badge" style="background:' + esc(batchBadgeColor(r, ci)) + '">' + esc(n) + '</span>';
       }).join('');
       h += '<tr><td class="muted">' + (i + 1) + '</td><td>' + esc(r.title) + '</td><td><div class="qt-pv-tags">' + badges + '</div></td></tr>';
     });
@@ -2499,9 +2502,9 @@
     var pv = $('#batchPreview');
     if (!pv) return;
     if (!batchRows.length) { pv.innerHTML = '<span class="muted">没有可上架的数据</span>'; return; }
-    var show = batchRows.slice(0, 20);
+    var show = batchRows.slice(0, BATCH_PREVIEW_LIMIT);
     var h = '<div class="batch-count">共解析 <b>' + batchRows.length + '</b> 条' +
-      (batchRows.length > 20 ? '（下面只预览前 20 条）' : '') + '</div>' +
+      (batchRows.length > BATCH_PREVIEW_LIMIT ? '（下面只预览前 ' + BATCH_PREVIEW_LIMIT + ' 条）' : '') + '</div>' +
       '<table class="batch-tbl"><thead><tr><th style="width:44px">#</th><th>题目标题</th><th>' +
       (isSceneJobView() ? '场景描述' : '正文') + '</th><th style="width:110px">小类目</th><th style="width:220px">' +
       (isSceneJobView() ? '提示要点' : '引导讲述关键点') + '</th></tr></thead><tbody>';
