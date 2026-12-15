@@ -1126,6 +1126,82 @@ func (s *Server) handleAdminCopy(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusCreated, map[string]any{"ok": true, "id": newID, "copied_from": id, "label": label})
 }
 
+// handleAdminPurge 后台物理删除：与 handleAdminDelete（软下架 enabled=0）不同，这里真正 DELETE FROM。
+// 仅允许删除【已下架】(enabled=0) 的题目，避免误删在架内容；同时清理今日推荐池里对该题的软引用，
+// 保证「首页今日推荐/换一道题」不会抽到已不存在的 ref_id。
+var purgeTables = map[string]string{
+	"topics":  "topic",
+	"stories": "story",
+	"scenes":  "scene",
+}
+
+func (s *Server) handleAdminPurge(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodDelete {
+		httpx.Error(w, http.StatusMethodNotAllowed, "method_not_allowed", "不支持的方法")
+		return
+	}
+	table := r.PathValue("table")
+	id, ok := pathID(r, "id")
+	if !ok {
+		httpx.Error(w, http.StatusBadRequest, "bad_id", "无效的 id")
+		return
+	}
+	// 今日推荐池条目：池本身只是 module+ref_id 配置（无 enabled 列），
+	// 删除即物理移出题池；C 端首页不再抽到它。底层题目本体不受影响。
+	if table == "daily-pool" {
+		res, err := s.db.Exec(`DELETE FROM daily_pool WHERE id=?`, id)
+		if err != nil {
+			s.writeErr(w, err)
+			return
+		}
+		if n, _ := res.RowsAffected(); n != 1 {
+			httpx.Error(w, http.StatusNotFound, "not_found", "记录不存在")
+			return
+		}
+		httpx.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "id": id, "purged": true})
+		return
+	}
+	module, ok := purgeTables[table]
+	if !ok {
+		httpx.Error(w, http.StatusNotFound, "not_found", "不支持物理删除的类型")
+		return
+	}
+	// 安全护栏：只允许物理删除已下架题目；在架题目必须先下架。
+	var enabled int
+	if err := s.db.QueryRow(`SELECT COALESCE(enabled,1) FROM `+table+` WHERE id=?`, id).Scan(&enabled); err != nil {
+		httpx.Error(w, http.StatusNotFound, "not_found", "记录不存在")
+		return
+	}
+	if enabled != 0 {
+		httpx.Error(w, http.StatusConflict, "still_enabled", "题目仍在上架，请先下架再删除")
+		return
+	}
+	// 复述总结：记下所属小类目，删完题目后若无启用题，连同停用（与软下架逻辑一致）。
+	storyCat := int64(0)
+	if table == "stories" {
+		_ = s.db.QueryRow(`SELECT COALESCE(category_id,0) FROM stories WHERE id=?`, id).Scan(&storyCat)
+	}
+	res, err := s.db.Exec(`DELETE FROM `+table+` WHERE id=?`, id)
+	if err != nil {
+		s.writeErr(w, err)
+		return
+	}
+	if n, _ := res.RowsAffected(); n != 1 {
+		httpx.Error(w, http.StatusNotFound, "not_found", "记录不存在")
+		return
+	}
+	// 清理今日推荐池里的软引用（池是 module+ref_id，无外键），避免残留失效条目。
+	_, _ = s.db.Exec(`DELETE FROM daily_pool WHERE module=? AND ref_id=?`, module, id)
+	if table == "stories" && storyCat > 0 {
+		var left int
+		if err := s.db.QueryRow(`SELECT COUNT(1) FROM stories WHERE category_id=? AND COALESCE(enabled,1)=1`,
+			storyCat).Scan(&left); err == nil && left == 0 {
+			_, _ = s.db.Exec(`UPDATE categories SET enabled=0 WHERE id=? AND module='story'`, storyCat)
+		}
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "id": id, "purged": true})
+}
+
 // handleAdminDailyPool 批4：今日推荐专属题池管理（PRD §9：题池由管理员管理；抽取/换题只在本池内）。
 // GET 列表（带内容标题回显）；POST {module, ref_id} 入池（内容必须存在且已上架）；DELETE /{id} 出池。
 // handleDailyPoolPublish 今日推荐内嵌「新增题目」一键上架：
