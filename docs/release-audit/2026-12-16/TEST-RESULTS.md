@@ -1,0 +1,25 @@
+# 发布前质量审计 · TEST-RESULTS（2026-12-16）
+
+## 环境
+
+- 执行位：1 号机 dell，Linux，Go 1.23.4，Node v24.14.0，Python 3.13.5
+- 代码基线：`audit/release-2026-12-16` @ `c98da71`（master v0.2.43）
+
+## 基线（2026-12-16 03:25 CST）
+
+| 检查项 | 命令 | 结果 | 轮数/数量 | 备注 |
+|---|---|---|---|---|
+| Go 单测 | `cd server && go test ./...` | ✅ 全绿 | 9 包 ok + 3 无测试包 | api/auth/httpx/janitor/ledger/mp3/review/settings/wav |
+| 后端冒烟 | `bash scripts/dev_smoke.sh`（MOCK_AI=1，临时库） | ✅ PASS=163 FAIL=0 | 163 | 端口 8177 预检通过 |
+| H5 UI 静态闸 | `python3 scripts/ui_gate.py` | ✅ 全绿 | 类名133/变量50/对比度36×2 | 零外链/类名/变量/对比度 |
+| 小程序 JS 语法 | `node --check` 全量 JS | ✅ 通过 | — | miniprogram/server web/tests e2e |
+| Python 语法 | `python3 -m py_compile` scripts/*.py | ✅ 通过 | — | — |
+| JSON 合法性 | miniprogram/**/*.json | ✅ 通过 | — | — |
+
+## 各轮测试记录
+
+| 轮次 | 命令/方法 | 结果 | 证据/备注 |
+|---|---|---|---|
+| 2–5,7,11,13 | 子代理只读审计 + B 隔离子实例动态复现（MOCK_AI=1 临时库，不碰生产/现有数据） | 完成 | B 复现 F-05 门禁不一致、F-19 订阅 30/30 返回 200、F-18 快照含 ref_answer；Git 历史 209 commits 密钥扫描无命中；Go test/dev_smoke/ui_gate/JS 静态基线全绿 |
+| 8,9,14,16,17,18,20 | 子代理 A 只读静态审计（小程序生命周期/隐私/录音/网络/布局/全流程） | 完成（静态） | 新发现 F-43..F-51；16/20 轮无新增独立阻塞；未做真机/DevTools 验证（标 manual） |
+| 10,12,15 | 子代理 B 只读静态审计（后端 janitor/对账/growth/账本/输入边界/超时重试） | 完成（静态） | 新发现 F-52..F-61；本批未启动动态实例（后续修复回归时补隔离验证）；已核验 LLM 重试上限、FailRound+退款同事务、扣费幂等、单连接无嵌套死锁、参数化/表列白名单 |
