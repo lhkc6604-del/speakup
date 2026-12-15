@@ -439,6 +439,11 @@ Page({
     }
     if (this._unloaded) return Promise.reject(stale) // 页面已离开：孤儿轮次不在这里作废（避免误伤重进后复用的同一轮）
     if (seq !== this._roundSeq) return Promise.reject(stale) // 已被更新的建轮次请求取代
+    // 服务端 kick 补发点评后，同题复用会拿到 reviewing/reviewed 轮（200 带 payload）：
+    // 直接去报告页轮询，不进录音界面
+    if (round.status === 'reviewing' || round.status === 'reviewed') {
+      return nav.redirect('/pages/report-load/report-load?round_id=' + round.id)
+    }
     this._roundId = round.id
     session.setRound(round)
     this.setData({ roundNo: round.round_no || 1 })
@@ -902,13 +907,17 @@ Page({
     const code = (err && err.code) || ''
     if (code === 'left') return // 还没发出 review 用户就离开了：没什么可补救的
     if (this._unloaded) {
-      // 离开之后才失败的 review：发出去过就有可能已经扣了次数——确认一下并留个指针
-      if (!this._reviewSent || (code !== 'network' && code !== 'timeout')) return
+      // 离开之后才失败的链路：发出去过就有可能已经到服务端——确认一下并留个指针。
+      // recorded 也要留：音频已到服务端但 review 请求丢了（取证 round 231 卡 20h），
+      // 留指针让 report-load 轮询接管，服务端 getRound 会在 2min 后自动补发点评。
+      // 不再要求 _reviewSent：finish 半开（服务端已 recorded、响应丢失）同样覆盖；
+      // getRound 确认状态后才留，recording 轮不在白名单里，无副作用。
+      if (code !== 'network' && code !== 'timeout') return
       return api
         .getRound(round.id)
         .then((res) => {
           const st = (res && res.round && res.round.status) || ''
-          if (st === 'reviewing' || st === 'reviewed') session.setPendingRound(round.id)
+          if (st === 'reviewing' || st === 'reviewed' || st === 'recorded') session.setPendingRound(round.id)
         })
         .catch(() => {})
     }

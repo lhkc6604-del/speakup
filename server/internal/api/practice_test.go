@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -34,6 +35,7 @@ type testEnv struct {
 
 func newTestEnv(t *testing.T) *testEnv {
 	t.Helper()
+	kickQuotaSkip = sync.Map{} // 包级节流表按 roundID 记录，各用例轮次 id 重叠，须逐用例重置
 	dir := t.TempDir()
 	db, err := store.Open(dir)
 	if err != nil {
@@ -942,5 +944,219 @@ func TestCustomMaterialModeration(t *testing.T) {
 	}
 	if body["round"].(map[string]any)["id"].(float64) == keepID {
 		t.Fatal("second clean import should create a new round")
+	}
+}
+
+// —— 01 破案修复：recorded 残轮自动补发点评（kickStaleRecorded）——
+// 生产取证 2026-12-15：round 231 finish 成功后 review 请求丢失，attempt_count=0 卡 20h。
+
+// finishRound 把轮次推到 recorded 并把 updated_at 拨回指定分钟前，模拟「上传成功但 review 丢失」。
+func makeStaleRecorded(t *testing.T, e *testEnv, staleMinutesAgo int) int64 {
+	t.Helper()
+	rd := e.createRound(t)
+	roundID := int64(rd["id"].(float64))
+	finishURL := fmt.Sprintf("%s/v1/practice/rounds/%d/finish", e.srv.URL, roundID)
+	transcript := "我今天想聊聊早起，早起让我一整天都更有精神，也更容易坚持计划。"
+	status, body := finishRequest(t, finishURL, e.token,
+		map[string]string{"transcript": transcript}, [][]byte{mp3Segment(1150)})
+	if status != http.StatusOK {
+		t.Fatalf("finish status=%d body=%v", status, body)
+	}
+	stale := store.FormatUTC(time.Now().Add(-time.Duration(staleMinutesAgo) * time.Minute))
+	if _, err := e.db.Exec(`UPDATE rounds SET updated_at=? WHERE id=?`, stale, roundID); err != nil {
+		t.Fatalf("backdate updated_at: %v", err)
+	}
+	return roundID
+}
+
+func TestStaleRecordedRoundIsAutoKickedOnGet(t *testing.T) {
+	e := newTestEnv(t)
+	roundID := makeStaleRecorded(t, e, 10)
+
+	// GET 轮次（report-load 2s 轮询同款请求）→ 触发 auto-kick，响应里已是 reviewing
+	status, body := doJSON(t, http.MethodGet, fmt.Sprintf("%s/v1/practice/rounds/%d", e.srv.URL, roundID), e.token, nil)
+	if status != http.StatusOK {
+		t.Fatalf("get round status = %d body = %v", status, body)
+	}
+	if got := roundField(t, body)["status"]; got != "reviewing" {
+		t.Fatalf("status = %v, want reviewing after kick", got)
+	}
+
+	var attempt int
+	if err := e.db.QueryRow(`SELECT attempt_count FROM rounds WHERE id=?`, roundID).Scan(&attempt); err != nil {
+		t.Fatal(err)
+	}
+	if attempt != 1 {
+		t.Fatalf("attempt_count = %d, want 1", attempt)
+	}
+	var charges int
+	if err := e.db.QueryRow(`SELECT COUNT(*) FROM quota_ledger WHERE round_id=? AND reason='charge'`, roundID).Scan(&charges); err != nil {
+		t.Fatal(err)
+	}
+	if charges != 1 {
+		t.Fatalf("charges = %d, want 1", charges)
+	}
+
+	// mock AI 下补发的 review 异步跑完 → 终态 reviewed，报告可取
+	if st := e.waitFinal(t, roundID); st != "reviewed" {
+		t.Fatalf("final status = %s, want reviewed", st)
+	}
+}
+
+func TestFreshRecordedRoundIsNotKicked(t *testing.T) {
+	e := newTestEnv(t)
+	roundID := makeStaleRecorded(t, e, 0) // 刚录完：2min 静默期内
+
+	// 不回拨时间：GET 不应触发 kick（客户端即时重试还在窗口里）
+	status, body := doJSON(t, http.MethodGet, fmt.Sprintf("%s/v1/practice/rounds/%d", e.srv.URL, roundID), e.token, nil)
+	if status != http.StatusOK {
+		t.Fatalf("get round status = %d", status)
+	}
+	if got := roundField(t, body)["status"]; got != "recorded" {
+		t.Fatalf("status = %v, want recorded (fresh round must not be kicked)", got)
+	}
+	var attempt, charges int
+	if err := e.db.QueryRow(`SELECT attempt_count FROM rounds WHERE id=?`, roundID).Scan(&attempt); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.db.QueryRow(`SELECT COUNT(*) FROM quota_ledger WHERE round_id=? AND reason='charge'`, roundID).Scan(&charges); err != nil {
+		t.Fatal(err)
+	}
+	if attempt != 0 || charges != 0 {
+		t.Fatalf("attempt=%d charges=%d, want 0/0 (fresh round untouched)", attempt, charges)
+	}
+}
+
+func TestKickSkippedWhenQuotaExhausted(t *testing.T) {
+	e := newTestEnv(t)
+	roundID := makeStaleRecorded(t, e, 10)
+
+	// 额度耗尽（默认 freeTrialTotal=1，塞一笔 free charge 即顶满）
+	if _, err := e.db.Exec(`INSERT INTO quota_ledger
+		(user_id, round_id, bucket, delta, reason, free_left, member_left_today, local_date, created_at)
+		VALUES (?, 999999, 'free', 1, 'charge', 0, 0, ?, ?)`,
+		e.userID, store.Today(), store.NowUTC()); err != nil {
+		t.Fatal(err)
+	}
+
+	// kick 跳过：轮次保持 recorded（绝不误标 failed），不产生新扣费
+	status, body := doJSON(t, http.MethodGet, fmt.Sprintf("%s/v1/practice/rounds/%d", e.srv.URL, roundID), e.token, nil)
+	if status != http.StatusOK {
+		t.Fatalf("get round status = %d body = %v", status, body)
+	}
+	if got := roundField(t, body)["status"]; got != "recorded" {
+		t.Fatalf("status = %v, want recorded (quota exhausted keeps round recorded)", got)
+	}
+	var charges int
+	if err := e.db.QueryRow(`SELECT COUNT(*) FROM quota_ledger WHERE round_id=? AND reason='charge'`, roundID).Scan(&charges); err != nil {
+		t.Fatal(err)
+	}
+	if charges != 0 {
+		t.Fatalf("charges = %d, want 0 (no charge on skipped kick)", charges)
+	}
+}
+
+func TestKickOnSameTopicReuseReturnsRoundPayload(t *testing.T) {
+	e := newTestEnv(t)
+	roundID := makeStaleRecorded(t, e, 10)
+
+	// 同题再次 createRound → kick 转 reviewing → 200 带 round payload
+	// （对抗审查必改项：409 无 payload 会让用户拿不到已扣费的报告；
+	// 客户端 acceptRound 见 reviewing 轮直接跳 report-load）
+	status, body := doJSON(t, http.MethodPost, e.srv.URL+"/v1/practice/rounds", e.token,
+		map[string]any{"module": "topic", "ref_id": e.topicID})
+	if status != http.StatusOK {
+		t.Fatalf("reuse after kick: status=%d body=%v", status, body)
+	}
+	if got := roundField(t, body); got["id"].(float64) != float64(roundID) || got["status"] != "reviewing" {
+		t.Fatalf("reuse round = %v, want id=%d status=reviewing", got, roundID)
+	}
+	var attempt int
+	if err := e.db.QueryRow(`SELECT attempt_count FROM rounds WHERE id=?`, roundID).Scan(&attempt); err != nil {
+		t.Fatal(err)
+	}
+	if attempt != 1 {
+		t.Fatalf("attempt_count = %d, want 1 (kick fired on reuse path)", attempt)
+	}
+	if st := e.waitFinal(t, roundID); st != "reviewed" {
+		t.Fatalf("final status = %s, want reviewed", st)
+	}
+}
+
+func TestKickConcurrentWithReviewChargesOnce(t *testing.T) {
+	e := newTestEnv(t)
+	roundID := makeStaleRecorded(t, e, 10)
+
+	// 并发：一半 GET（触发 kick），一半 POST review——条件 UPDATE 唯一转移，
+	// 只允许一个赢家，绝不重复扣费
+	const n = 8
+	statuses := make([]int, n)
+	var wg sync.WaitGroup
+	for i := 0; i < n; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			var st int
+			if i%2 == 0 {
+				st, _ = doJSON(t, http.MethodGet, fmt.Sprintf("%s/v1/practice/rounds/%d", e.srv.URL, roundID), e.token, nil)
+			} else {
+				st, _ = doJSON(t, http.MethodPost, fmt.Sprintf("%s/v1/practice/rounds/%d/review", e.srv.URL, roundID), e.token, nil)
+			}
+			statuses[i] = st
+		}(i)
+	}
+	wg.Wait()
+	for i, st := range statuses {
+		if st == 0 {
+			t.Fatalf("request %d got no status (panic in worker?)", i)
+		}
+	}
+	var attempt, charges int
+	if err := e.db.QueryRow(`SELECT attempt_count FROM rounds WHERE id=?`, roundID).Scan(&attempt); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.db.QueryRow(`SELECT COUNT(*) FROM quota_ledger WHERE round_id=? AND reason='charge'`, roundID).Scan(&charges); err != nil {
+		t.Fatal(err)
+	}
+	if attempt != 1 || charges != 1 {
+		t.Fatalf("attempt=%d charges=%d, want 1/1 (concurrent kick+review must not double-charge)", attempt, charges)
+	}
+	if st := e.waitFinal(t, roundID); st != "reviewed" {
+		t.Fatalf("final status = %s, want reviewed", st)
+	}
+}
+
+func TestKickDoesNotBlockDifferentTopicVoid(t *testing.T) {
+	e := newTestEnv(t)
+	roundID := makeStaleRecorded(t, e, 10)
+
+	// 造第二个 topic 供换题
+	res, err := e.db.Exec(`INSERT INTO topics (title, body, tags, hint, ref_answer, created_at)
+		VALUES ('午休', '聊聊你的午休习惯', '日常', '从今天中午说起', '午休二十分钟最养精神。', ?)`,
+		store.NowUTC())
+	if err != nil {
+		t.Fatal(err)
+	}
+	otherTopicID, _ := res.LastInsertId()
+
+	// 换题 createRound：必须照旧 void 旧轮 + 建新轮，不能被 kick 卡成 409
+	status, body := doJSON(t, http.MethodPost, e.srv.URL+"/v1/practice/rounds", e.token,
+		map[string]any{"module": "topic", "ref_id": otherTopicID})
+	if status != http.StatusOK {
+		t.Fatalf("different-topic create: status=%d body=%v", status, body)
+	}
+	var oldStatus string
+	if err := e.db.QueryRow(`SELECT status FROM rounds WHERE id=?`, roundID).Scan(&oldStatus); err != nil {
+		t.Fatal(err)
+	}
+	if oldStatus != "void" {
+		t.Fatalf("old round status = %s, want void (换题 void 语义不受 kick 影响)", oldStatus)
+	}
+	var attempt int
+	if err := e.db.QueryRow(`SELECT attempt_count FROM rounds WHERE id=?`, roundID).Scan(&attempt); err != nil {
+		t.Fatal(err)
+	}
+	if attempt != 0 {
+		t.Fatalf("attempt_count = %d, want 0 (kick must not fire on void path)", attempt)
 	}
 }

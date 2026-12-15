@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 
@@ -40,6 +41,9 @@ const (
 	maxEstimatedSeconds = 200
 	// durationTolerance absorbs per-segment onStop jitter on real devices.
 	durationTolerance = 3.0
+	// staleRecordedKickAfter：recorded 轮超过该时长仍无人发起 review，视为客户端
+	// review 请求丢失（取证 round 231），后续访问该轮的请求自动补发点评。
+	staleRecordedKickAfter = 2 * time.Minute
 )
 
 type snapshot struct {
@@ -427,7 +431,19 @@ func (s *Server) handleRoundCreate(w http.ResponseWriter, r *http.Request, u *st
 		// 自选材料（ref_id<=0）每次导入都是新材料：同 ref_id(=0) 不代表同材料，
 		// 旧活跃轮次一律作废重建，否则新材料录音会传到旧材料的轮次上、按旧快照点评。
 		custom := req.RefID <= 0
-		if existing.Status == "reviewing" || (sameTopic && !custom) {
+		if existing.Status == "reviewing" {
+			s.respondActive(w, existing)
+			return
+		}
+		if sameTopic && !custom {
+			// 同题复用：recorded 残轮若 review 请求曾丢失，顺手补发点评。
+			// kick 成功后必须带 payload 返 200：409 无 payload 会让用户拿不到已扣费
+			// 的报告（对抗审查 2026-12-15 必改项）。客户端 acceptRound 见 reviewing
+			// 轮直接跳 report-load，链路自洽。
+			if nr := s.kickStaleRecorded(u.ID, existing); nr != nil {
+				httpx.WriteJSON(w, http.StatusOK, map[string]any{"round": s.roundView(nr)})
+				return
+			}
 			s.respondActive(w, existing)
 			return
 		}
@@ -488,6 +504,7 @@ func (s *Server) handleRoundCreate(w http.ResponseWriter, r *http.Request, u *st
 		s.writeErr(w, err)
 		return
 	}
+	log.Printf("round %d created: user=%d module=%s ref=%d source=%s", id, u.ID, module, req.RefID, roundSource(req.Source))
 	rd, err := s.loadRoundByID(id)
 	if err != nil {
 		s.writeErr(w, err)
@@ -513,6 +530,62 @@ func (s *Server) respondActive(w http.ResponseWriter, rd *round) {
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"round": s.roundView(rd)})
 }
 
+// kickStaleRecorded 为「录音已上传但 review 请求从未送达」的轮次自动补发点评
+// （生产取证 2026-12-15：round 231 status=recorded、attempt_count=0 卡 20h+，
+// finishRound 成功而 reviewRound 丢失，客户端亦未补发）。只在轮次被再次访问的
+// 路径挂载（getRound 轮询 / 同题复用），不碰异题 void 语义。幂等性与
+// handleRoundReview 同款：条件 UPDATE 唯一转移 + 额度扣减同一事务；额度耗尽时
+// 回滚、轮次保持 recorded 等待下次机会，绝不误标 failed。
+var kickQuotaSkip sync.Map // roundID -> time.Time，额度耗尽后的 kick 节流
+
+func (s *Server) kickStaleRecorded(userID int64, rd *round) *round {
+	if rd.Status != "recorded" || rd.AttemptCount >= 3 || rd.UserID != userID {
+		return nil
+	}
+	if rd.UpdatedAt >= store.FormatUTC(time.Now().Add(-staleRecordedKickAfter)) {
+		return nil
+	}
+	// 额度耗尽节流：report-load 2s 轮询会反复触发 kick，同一轮次 1min 内不重复开事务
+	if v, ok := kickQuotaSkip.Load(rd.ID); ok && time.Since(v.(time.Time)) < time.Minute {
+		return nil
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		log.Printf("review: round %d auto-kick begin: %v", rd.ID, err)
+		return nil
+	}
+	defer tx.Rollback()
+	res, err := tx.Exec(`UPDATE rounds SET status='reviewing', attempt_count=attempt_count+1, error_code='', updated_at=?
+		WHERE id=? AND user_id=? AND status='recorded' AND attempt_count<3`, store.NowUTC(), rd.ID, userID)
+	if err != nil {
+		log.Printf("review: round %d auto-kick update: %v", rd.ID, err)
+		return nil
+	}
+	if n, _ := res.RowsAffected(); n != 1 {
+		return nil // 并发下已被 review/void 接管
+	}
+	if _, ok, err := ledger.Charge(tx, userID, rd.ID, store.Today(), settings.FreeTrialTotal()); err != nil {
+		log.Printf("review: round %d auto-kick charge: %v", rd.ID, err)
+		return nil
+	} else if !ok {
+		// 额度耗尽：保持 recorded，用户有额度后再访问时补评
+		kickQuotaSkip.Store(rd.ID, time.Now())
+		log.Printf("review: round %d auto-kick skipped: quota exhausted", rd.ID)
+		return nil
+	}
+	if err := tx.Commit(); err != nil {
+		log.Printf("review: round %d auto-kick commit: %v", rd.ID, err)
+		return nil
+	}
+	log.Printf("review: round %d auto-kick (recorded stale)", rd.ID)
+	nr, err := s.loadRoundByID(rd.ID)
+	if err != nil {
+		return nil
+	}
+	go s.runReview(nr)
+	return nr
+}
+
 func (s *Server) handleRoundGet(w http.ResponseWriter, r *http.Request, u *store.User) {
 	id, ok := pathID(r, "id")
 	if !ok {
@@ -527,6 +600,13 @@ func (s *Server) handleRoundGet(w http.ResponseWriter, r *http.Request, u *store
 	if err != nil {
 		s.writeErr(w, err)
 		return
+	}
+	// recorded 轮次的 review 请求曾丢失（取证 round 231）：轮次被再次访问即补发点评，
+	// report-load 2s 轮询天然触发；2min 静默期避免与客户端即时重试抢跑。
+	if rd.Status == "recorded" {
+		if nr := s.kickStaleRecorded(u.ID, rd); nr != nil {
+			rd = nr
+		}
 	}
 	resp := map[string]any{
 		"round":     s.roundView(rd),
@@ -821,6 +901,7 @@ func (s *Server) handleRoundFinish(w http.ResponseWriter, r *http.Request, u *st
 		s.writeErr(w, err)
 		return
 	}
+	log.Printf("round %d finished: user=%d dur=%.1fs segments=%d", rd.ID, u.ID, totalSeconds, len(names))
 	resp := map[string]any{"round": s.roundView(rd)}
 	if estimated {
 		resp["duration_estimated"] = true
@@ -895,6 +976,7 @@ func (s *Server) handleRoundReview(w http.ResponseWriter, r *http.Request, u *st
 		s.writeErr(w, err)
 		return
 	}
+	log.Printf("round %d review attempt started: user=%d attempt=%d", id, u.ID, rd.AttemptCount)
 	go s.runReview(rd)
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{
 		"round":              s.roundView(rd),
