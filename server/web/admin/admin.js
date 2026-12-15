@@ -473,6 +473,77 @@
   // 识别时新旧名称都认，历史粘贴文本不会失效
   var OPENER_NAMES = '面试官问|面试官提问|对方问|现场要求|合作方问|对方说|提问';
 
+  // 六个场景板块各自的示例数据（2026-12-15）：自动识别弹窗 / 格式错误提示 / Excel 批量模板
+  // 统一从这里取值，避免所有板块都串成「求职面试」的示例。q = opener（按板块改名）的问句内容。
+  var SCENE_SAMPLE_DATA = {
+    scene_job: {
+      title: '为什么选择我们公司', desc: '交流进行到中段，聊到求职动机，前面已聊过你的项目经历。',
+      q: '为什么选择我们公司？', sub: '职业规划',
+      hints: ['先讲岗位匹配度', '再讲团队与产品方向', '最后给一个具体例子'],
+      ref: '我从三个方面考虑……', title2: '说说你最大的缺点', sub2: '自我介绍',
+      cats: '自我介绍 / 经历与项目 / 专业能力 / 职业规划 / 薪资与反问'
+    },
+    scene_work: {
+      title: '领导临时加派任务怎么回应', desc: '周会上领导突然追加一项紧急任务，你手上已有两项在推进。',
+      q: '这个任务周五前能交吗？', sub: '任务协调',
+      hints: ['先确认任务目标和优先级', '再说明当前工作负荷', '最后给出可行的交付时间'],
+      ref: '我先确认下交付标准，再把手里两件事的排期同步给您……', title2: '向上汇报项目进展', sub2: '汇报沟通',
+      cats: '任务协调 / 汇报沟通 / 跨部门协作 / 请求支持 / 绩效反馈'
+    },
+    scene_public: {
+      title: '部门例会上的三分钟发言', desc: '月度复盘会上主持人临时请你分享项目经验。',
+      q: '请用三分钟讲讲你这个项目。', sub: '会议发言',
+      hints: ['先抛一个结论', '再给一个具体案例', '最后总结可复用的方法'],
+      ref: '我想用一句话概括这个项目……', title2: '新人欢迎会上的即兴致辞', sub2: '即兴发言',
+      cats: '会议发言 / 即兴发言 / 主题分享 / 培训授课 / 路演展示'
+    },
+    scene_daily: {
+      title: '朋友约周末出行怎么婉拒', desc: '同事在群里约周末爬山，你已经有别的安排。',
+      q: '周末一起爬山吗？', sub: '邀约回应',
+      hints: ['先表达感谢', '再说明已有安排', '最后给一个替代建议'],
+      ref: '我也想去，可惜周末已经约了人，下次一定……', title2: '长辈催婚怎么回应', sub2: '家庭沟通',
+      cats: '邀约回应 / 家庭沟通 / 朋友相处 / 闲聊寒暄 / 拒绝请求'
+    },
+    scene_biz: {
+      title: '客户要求降价怎么回应', desc: '合作方看完报价后提出价格偏高，希望再降一成。',
+      q: '这个价格还能再优惠点吗？', sub: '价格谈判',
+      hints: ['先接住对方诉求', '再说明价值与成本', '最后给出让利条件'],
+      ref: '理解您的预算考虑，我们看看能否用付款节奏来换……', title2: '合作方追问交付时间', sub2: '交付沟通',
+      cats: '价格谈判 / 交付沟通 / 需求澄清 / 合同沟通 / 售后跟进'
+    },
+    scene_conflict: {
+      title: '客户当众投诉怎么处理', desc: '门店里有客户因为等待时间过长当场发起投诉。',
+      q: '你们这服务也太差了吧？', sub: '客户投诉',
+      hints: ['先致歉并倾听', '再复述确认问题', '最后给出补救方案'],
+      ref: '非常抱歉让您久等了，我先确认一下具体情况……', title2: '同事在会上否定你的方案', sub2: '意见分歧',
+      cats: '客户投诉 / 意见分歧 / 情绪安抚 / 责任划分 / 复盘改进'
+    }
+  };
+  function sceneSample() { return SCENE_SAMPLE_DATA[state.view] || SCENE_SAMPLE_DATA.scene_job; }
+  // 生成场景题示例文本：nl 支持 '\n'（错误提示）、'<br>'（弹窗说明）、'&#10;'（textarea placeholder）
+  function sceneSampleText(nl) {
+    var d = sceneSample();
+    return ['标题：' + d.title,
+      '场景描述：' + d.desc,
+      openerLabel() + '：' + d.q,
+      '小类目：' + d.sub,
+      '提示要点1：' + d.hints[0],
+      '提示要点2：' + d.hints[1],
+      '提示要点3：' + d.hints[2],
+      '参考回应：' + d.ref].join(nl);
+  }
+  // 第二道示例（竖线紧凑格式）
+  function sceneSampleSecond() {
+    var d = sceneSample();
+    return '标题：' + d.title2 + '｜场景描述：…｜小类目：' + d.sub2 + '｜提示要点1：…｜提示要点2：…';
+  }
+  // Excel 批量模板示例行：[标题, 场景描述, 小类目, 要点1, 要点2, 要点3, opener, 参考回应]
+  function sceneSampleDemo() {
+    var d = sceneSample();
+    return [d.title, d.desc, d.sub, d.hints[0], d.hints[1], d.hints[2], d.q, d.ref];
+  }
+  function sceneSampleCats() { return sceneSample().cats; }
+
   // 左侧导航排序（2026-12-12）：管理员可直接拖动菜单调整顺序，结果保存在本机浏览器
   var NAV_ORDER_KEY = 'speakup_nav_order_v1';
   var NAV_DEFAULT_ORDER = NAV.map(function (n) { return n.key; });
@@ -1669,7 +1740,7 @@
     var want, sample;
     if (isSceneJobView()) {
       want = '标题 / 场景描述 / ' + openerLabel() + ' / 小类目 / 提示要点 / 参考回应';
-      sample = '标题：为什么选择我们公司\n场景描述：交流进行到中段，聊到求职动机。\n' + openerLabel() + '：为什么选择我们公司？\n小类目：职业规划\n提示要点1：岗位匹配度\n参考回应：我从三个方面考虑……';
+      sample = sceneSampleText('\n');
     } else if (isStoryView()) {
       want = '标题 / 正文 / 小类目 / 引导讲述关键点';
       sample = '标题：最后一班公交车\n正文：深夜末班车，司机等一位迟到乘客…\n小类目：日常沟通\n引导讲述关键点1：这段文字讲了什么？';
@@ -2333,8 +2404,7 @@
       ? ['题目标题', '场景描述', '小类目', '提示要点1', '提示要点2', '提示要点3', openerLabel(), '参考回应']
       : ['题目标题', '正文', '小类目', '引导讲述关键点1', '引导讲述关键点2', '引导讲述关键点3'];
     var demo = isJob
-      ? ['为什么选择我们公司', '交流进行到中段，聊到求职动机，前面已聊过你的项目经历。', '职业规划',
-        '先讲岗位匹配度', '再讲团队与产品方向', '最后给一个具体例子', '为什么选择我们公司？', '']
+      ? sceneSampleDemo()
       : ['最后一班公交车', '深夜末班车，司机等一位迟到乘客…', '日常沟通', '这段文字讲了什么？', '你最想复述哪一处？', ''];
     var ws = XLSX.utils.aoa_to_sheet([head, demo]);
     ws['!cols'] = isJob
@@ -2342,7 +2412,7 @@
       : [{ wch: 36 }, { wch: 70 }, { wch: 14 }, { wch: 26 }, { wch: 26 }, { wch: 26 }];
     XLSX.utils.book_append_sheet(wb, ws, '题目');
     var catHint = isJob
-      ? '自我介绍 / 经历与项目 / 专业能力 / 职业规划 / 薪资与反问'
+      ? sceneSampleCats()
       : '团队协作 / 社区生活 / 信息判断 / 动手与学习 / 日常沟通';
     var boardName = isJob ? storyBoardName() : '复述总结';
     var guide = [
