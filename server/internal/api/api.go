@@ -164,6 +164,8 @@ func (s *Server) Router(demoFS, adminFS fs.FS) http.Handler {
 	adminMux.HandleFunc("POST /api/scenes/reorder", s.withAdmin(s.handleSceneReorder))
 	// 复述总结题库顺序：整库按传入 ids 顺序批量写 stories.sort，与小程序 /v1/stories 的 ORDER BY sort,id 对齐
 	adminMux.HandleFunc("POST /api/stories/reorder", s.withAdmin(s.handleStoryReorder))
+	// 小类目调序：同库同层按传入 ids 顺序批量写 categories.sort，与小程序 /v1/categories 的 ORDER BY sort,id 对齐
+	adminMux.HandleFunc("POST /api/categories/reorder", s.withAdmin(s.handleCategoryReorder))
 	// 随机话题：页内表单快捷上架 / 编辑 / 批量上传（与今日推荐、复述总结同一套交互）
 	adminMux.HandleFunc("POST /api/topics/publish", s.withAdmin(s.handleTopicQuickPublish))
 	adminMux.HandleFunc("PUT /api/topics/publish", s.withAdmin(s.handleTopicQuickPublish))
