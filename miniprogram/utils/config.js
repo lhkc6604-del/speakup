@@ -15,6 +15,9 @@ module.exports = {
   FREE_TOTAL: 1,
   MEMBER_DAILY: 10,
 
+  // 声纹授权协议同意版本：协议内容/同意文案变更时递增，客户端据此要求用户重新单独同意
+  VOICE_CONSENT_VERSION: '2026-12-16',
+
   // 可提交 AI 点评的最短录音（秒）。与服务端 minDurationSec
   // （server/internal/api/practice.go）必须一致，改一处要同步另一处。
   // 2026-12-08 PRD v2：门槛 10s；建议表达 30–90s 只是文案口径（需求 14 统一，SUGGESTED_*）。

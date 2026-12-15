@@ -68,7 +68,7 @@
       <view class="mic-ico">{{hasRecord && !recording ? '✓' : '🎙'}}</view>
       <view class="mic-ring" wx:if="{{recording}}"></view>
     </view>
-    <view class="mic-tip">{{recording ? '正在录音，点「结束并提交」收尾' : (hasRecord ? '录音已就绪，点下方按钮提交' : '即将自动开始录音')}}</view>
+    <view class="mic-tip">{{recording ? '正在录音，点「结束并提交」收尾' : (hasRecord ? '录音已就绪，点下方按钮提交' : '点击麦克风开始录音')}}</view>
   </view>
 
   <!-- 录音说明：原生录音不实时出字，转写在提交后由服务端完成 -->
@@ -97,6 +97,23 @@
         <button class="btn exit-keep" bindtap="onExitContinue">继续录音</button>
         <button class="btn exit-leave" bindtap="onExitConfirm">放弃录音</button>
       </view>
+    </view>
+  </view>
+
+  <!-- 声纹授权弹层：敏感个人信息单独同意，勾选同意后才开启录音 -->
+  <view class="privacy-mask" wx:if="{{voiceAsk}}">
+    <view class="privacy-card">
+      <view class="privacy-title">声纹信息授权</view>
+      <view class="privacy-text">录音包含你的声纹信息（敏感个人信息）。根据《声纹授权协议》，只有你单独同意后我们才会开启录音，录音仅用于本次表达转写与 AI 点评。</view>
+      <view class="privacy-link" bindtap="openVoiceAgreement">查看《声纹授权协议》</view>
+      <checkbox-group bindchange="onVoiceCheck">
+        <label class="voice-check">
+          <checkbox value="agree" checked="{{voiceAgreed}}" color="#397D64" />
+          <text>我已阅读并同意《声纹授权协议》</text>
+        </label>
+      </checkbox-group>
+      <button class="btn btn-primary btn-block" bindtap="onVoiceAgree">同意并开始</button>
+      <button class="btn btn-ghost btn-block mt16" bindtap="onVoiceDecline">不同意</button>
     </view>
   </view>
 
