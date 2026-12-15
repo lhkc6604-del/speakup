@@ -4934,6 +4934,7 @@
         method: 'POST',
         body: { module: mod, parent: parent, ids: ids }
       });
+      if (storyCatModule() !== mod) return; // 保存在途切了板块：服务端已落库，跳过内存重排防跨库污染（对抗审查 P1）
       // 同步内存顺序，切筛选/重绘后仍保持
       var rest = (storyCategories || []).filter(function (c) { return ids.indexOf(Number(c.id)) < 0; });
       storyCategories = ids.map(function (id) { return byId[id]; }).filter(Boolean).concat(rest);
