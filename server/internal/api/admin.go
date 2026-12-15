@@ -2773,3 +2773,94 @@ func (s *Server) handleStoryReorder(w http.ResponseWriter, r *http.Request) {
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "updated": len(ids)})
 }
+
+func (s *Server) handleCategoryReorder(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		httpx.Error(w, http.StatusMethodNotAllowed, "method_not_allowed", "不支持的方法")
+		return
+	}
+	m, ok := decodeMap(w, r)
+	if !ok {
+		return
+	}
+	module, _ := mapString(m, "module")
+	module = strings.TrimSpace(module)
+	switch module {
+	case "topic", "scene", "scene_job", "story":
+	default:
+		httpx.Error(w, http.StatusBadRequest, "bad_module", "module 必须是 topic/story/scene/scene_job")
+		return
+	}
+	parent, _ := mapInt(m, "parent")
+	if parent < 0 {
+		parent = 0
+	}
+	raw, exists := m["ids"]
+	if !exists {
+		httpx.Error(w, http.StatusBadRequest, "bad_ids", "缺少 ids")
+		return
+	}
+	arr, ok := raw.([]any)
+	if !ok || len(arr) == 0 {
+		httpx.Error(w, http.StatusBadRequest, "bad_ids", "ids 必须是非空数组")
+		return
+	}
+	if len(arr) > 100 {
+		httpx.Error(w, http.StatusBadRequest, "too_many", "单次最多 100 条")
+		return
+	}
+	ids := make([]int64, 0, len(arr))
+	seen := map[int64]bool{}
+	for _, v := range arr {
+		var id int64
+		switch n := v.(type) {
+		case float64:
+			id = int64(n)
+		case string:
+			i, err := strconv.ParseInt(strings.TrimSpace(n), 10, 64)
+			if err != nil {
+				httpx.Error(w, http.StatusBadRequest, "bad_ids", "ids 含无效值")
+				return
+			}
+			id = i
+		default:
+			httpx.Error(w, http.StatusBadRequest, "bad_ids", "ids 含无效值")
+			return
+		}
+		if id <= 0 || seen[id] {
+			httpx.Error(w, http.StatusBadRequest, "bad_ids", "ids 含重复或无效 id")
+			return
+		}
+		seen[id] = true
+		ids = append(ids, id)
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		s.writeErr(w, err)
+		return
+	}
+	// 归属校验：所有 id 必须都在同一库、同一层级，避免跨库/跨级调序
+	for _, id := range ids {
+		var cm string
+		var cp int64
+		if err := tx.QueryRow(`SELECT module, COALESCE(parent_id,0) FROM categories WHERE id=?`, id).
+			Scan(&cm, &cp); err != nil || cm != module || cp != int64(parent) {
+			tx.Rollback()
+			httpx.Error(w, http.StatusBadRequest, "bad_scope", "类目 id 与库/层级不匹配")
+			return
+		}
+	}
+	for i, id := range ids {
+		if _, err := tx.Exec(`UPDATE categories SET sort=? WHERE id=?`, i, id); err != nil {
+			tx.Rollback()
+			s.writeErr(w, err)
+			return
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		s.writeErr(w, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "updated": len(ids), "module": module, "parent": parent})
+}
+
