@@ -142,6 +142,8 @@ Page({
     gateSheetCode: '',
     gateSheetErr: '',
     gateSheetBusy: false,
+    // 键盘高度（px）：键盘弹起时弹卡 transform 平滑跟随，收起复位 0
+    kbHeight: 0,
     icons: icons.ICONS // 首次渲染用默认（竹青）表，onShow 里按主题重建
   },
 
@@ -937,12 +939,18 @@ Page({
       return
     }
     this._pendingNav = run
-    this.setData({ gateSheetOpen: true, gateSheetCode: '', gateSheetErr: '' })
+    this.setData({ gateSheetOpen: true, gateSheetCode: '', gateSheetErr: '', kbHeight: 0 })
   },
 
   closeGateSheet() {
     this._pendingNav = null
-    this.setData({ gateSheetOpen: false, gateSheetBusy: false, gateSheetErr: '' })
+    this.setData({ gateSheetOpen: false, gateSheetBusy: false, gateSheetErr: '', kbHeight: 0 })
+  },
+
+  // 键盘高度跟随（v0.2.41）：adjust-position 已关，弹卡自己平移到键盘上方；
+  // 收起时 height=0 复位
+  onKbHeight(e) {
+    this.setData({ kbHeight: (e && e.detail && e.detail.height) || 0 })
   },
 
   onGateCodeInput(e) {
@@ -974,7 +982,7 @@ Page({
         if (gate) that.setData({ gate: Object.assign({}, gate, { activated: true }) })
         api.invalidate('/v1/gate')
         api.invalidate('/v1/home')
-        that.setData({ gateSheetOpen: false, gateSheetBusy: false, gateSheetCode: '' })
+        that.setData({ gateSheetOpen: false, gateSheetBusy: false, gateSheetCode: '', kbHeight: 0 })
         const run = that._pendingNav
         that._pendingNav = null
         if (run) run()

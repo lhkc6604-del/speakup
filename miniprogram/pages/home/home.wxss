@@ -525,8 +525,12 @@
 .gsheet {
   background: var(--surface);
   border-radius: 24rpx 24rpx 0 0;
-  padding: 24rpx 40rpx calc(40rpx + env(safe-area-inset-bottom));
+  /* 底部 140rpx：自定义 tabBar（50px+安全区）盖在页面内容上层，弹卡整体让出 */
+  padding: 24rpx 40rpx calc(140rpx + env(safe-area-inset-bottom));
   animation: gsheet-up 0.24s ease-out;
+  /* 键盘平滑跟随：只动 transform（不触发重排），收起复位；will-change 走硬件加速 */
+  transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  will-change: transform;
 }
 
 @keyframes gsheet-up {
@@ -574,20 +578,35 @@
   line-height: 1.5;
 }
 
-.gsheet-code-label {
+/* 对标布局（v0.2.41）：浅色圆角容器 = label + 输入行（框左钮右）+ 容器内错误 */
+.gsheet-form {
   margin-top: 28rpx;
+  padding: 24rpx 24rpx 20rpx;
+  border-radius: 20rpx;
+  background: var(--surface-3);
+  border: 1rpx solid var(--line);
+}
+
+.gsheet-code-label {
   font-size: var(--fs-caption);
   color: var(--text-secondary);
 }
 
-.gsheet-input-wrap {
+.gsheet-row {
   display: flex;
   align-items: center;
-  margin-top: 14rpx;
+  margin-top: 16rpx;
+}
+
+.gsheet-input-wrap {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
   padding: 0 24rpx;
   height: 88rpx;
   border-radius: var(--radius-ctl);
-  background: var(--surface-3);
+  background: var(--surface);
   border: 1rpx solid var(--line);
 }
 
@@ -613,14 +632,10 @@
 }
 
 .gsheet-cta {
-  margin-top: 28rpx;
-  width: 100%;
-}
-
-.gsheet-later {
-  margin-top: 16rpx;
-  width: 100%;
-  background: transparent;
+  flex: 0 0 auto;
+  margin-left: 16rpx;
+  height: 88rpx;
+  padding: 0 44rpx;
 }
 
 /* ── 紧凑档（需求 01/02 量屏分档：常规间距放不下 tile 自然高时由 measureLayout 触发）──

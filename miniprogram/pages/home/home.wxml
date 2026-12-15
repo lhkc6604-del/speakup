@@ -123,30 +123,38 @@
   </block>
 
   <!-- 兑换码弹卡（批1 v2 动作门）：未激活点练习动作 → 底部弹出，激活后从原动作继续。
-       审核态在 JS 守卫源头放行，根本走不到这里。全 token 三主题自适应 -->
+       审核态在 JS 守卫源头放行，根本走不到这里。全 token 三主题自适应。
+       键盘适配（v0.2.41）：adjust-position 关整页自动上推（安卓跳动/卡顿元凶），
+       键盘高度走 bindkeyboardheightchange → transform 平滑跟随，收起复位；
+       「先看看」按钮已移除，收卡只点遮罩 -->
   <view class="gsheet-mask" wx:if="{{gateSheetOpen}}" bindtap="closeGateSheet" catchtouchmove="noop">
-    <view class="gsheet" catchtap="noop">
+    <view class="gsheet" catchtap="noop" style="{{kbHeight ? 'transform: translateY(-' + kbHeight + 'px);' : ''}}">
       <view class="gsheet-grab"></view>
       <view class="gsheet-title">开通会员</view>
       <view class="gsheet-perk" wx:for="{{['海量表达题库，持续更新','AI 深度点评，找到表达不足','真实场景模拟，提升临场表达能力']}}" wx:key="*this">
         <text class="gsheet-check">✓</text><text class="gsheet-perk-text">{{item}}</text>
       </view>
-      <view class="gsheet-code-label">兑换码，激活会员权益</view>
-      <view class="gsheet-input-wrap">
-        <text class="gsheet-key">🔑</text>
-        <input
-          class="gsheet-input"
-          value="{{gateSheetCode}}"
-          placeholder="请输入兑换码"
-          placeholder-class="gsheet-ph"
-          bindinput="onGateCodeInput"
-          confirm-type="done"
-          bindconfirm="gateRedeem"
-        />
+      <view class="gsheet-form">
+        <view class="gsheet-code-label">兑换码，激活会员权益</view>
+        <view class="gsheet-row">
+          <view class="gsheet-input-wrap">
+            <text class="gsheet-key">🔑</text>
+            <input
+              class="gsheet-input"
+              value="{{gateSheetCode}}"
+              placeholder="请输入兑换码"
+              placeholder-class="gsheet-ph"
+              adjust-position="{{false}}"
+              bindkeyboardheightchange="onKbHeight"
+              bindinput="onGateCodeInput"
+              confirm-type="done"
+              bindconfirm="gateRedeem"
+            />
+          </view>
+          <button class="btn btn-primary gsheet-cta" bindtap="gateRedeem" loading="{{gateSheetBusy}}">兑换</button>
+        </view>
+        <view class="gsheet-err" wx:if="{{gateSheetErr}}">{{gateSheetErr}}</view>
       </view>
-      <view class="gsheet-err" wx:if="{{gateSheetErr}}">{{gateSheetErr}}</view>
-      <button class="btn btn-primary gsheet-cta" bindtap="gateRedeem" loading="{{gateSheetBusy}}">兑换</button>
-      <button class="btn btn-ghost gsheet-later" bindtap="closeGateSheet">先看看</button>
     </view>
   </view>
 </view>

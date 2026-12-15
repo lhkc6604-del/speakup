@@ -1,0 +1,822 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI 面试小程序 · 大白话 8 堂课</title>
+<style>
+  :root{
+    --bg:#f6f7fb; --card:#ffffff; --ink:#1f2430; --ink2:#5b6472;
+    --acc:#4f6ef7; --acc2:#7c5cff; --ok:#0e9f6e; --warn:#d97706; --bad:#dc2626;
+    --line:#e5e8f0; --soft:#eef1fb; --soft2:#f4f0ff;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html{scroll-behavior:smooth;}
+  body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif; background:var(--bg); color:var(--ink); line-height:1.75;}
+  .wrap{max-width:860px; margin:0 auto; padding:0 18px 80px;}
+
+  /* progress bar */
+  #prog{position:fixed; top:0; left:0; height:4px; width:0; background:linear-gradient(90deg,var(--acc),var(--acc2)); z-index:99; transition:width .1s;}
+
+  /* hero */
+  .hero{background:linear-gradient(135deg,#4f6ef7 0%,#7c5cff 60%,#a55cff 100%); color:#fff; border-radius:0 0 28px 28px; padding:56px 18px 40px; text-align:center;}
+  .hero h1{font-size:30px; letter-spacing:1px; margin-bottom:10px;}
+  .hero p.sub{opacity:.92; font-size:15px; max-width:560px; margin:0 auto 26px;}
+  .hero .tagline{display:inline-block; background:rgba(255,255,255,.18); border:1px solid rgba(255,255,255,.35); border-radius:99px; padding:6px 18px; font-size:14px; margin-bottom:14px;}
+  .bigstats{display:flex; gap:14px; justify-content:center; flex-wrap:wrap; margin-top:8px;}
+  .stat{background:rgba(255,255,255,.14); border:1px solid rgba(255,255,255,.28); backdrop-filter:blur(4px); border-radius:16px; padding:14px 22px; min-width:150px;}
+  .stat .num{font-size:24px; font-weight:800;}
+  .stat .lbl{font-size:12px; opacity:.85;}
+
+  /* toc */
+  .toc{background:var(--card); border:1px solid var(--line); border-radius:18px; padding:22px 24px; margin:-34px auto 34px; box-shadow:0 8px 30px rgba(60,70,120,.10); position:relative; z-index:5;}
+  .toc h2{font-size:15px; color:var(--ink2); margin-bottom:12px; font-weight:600;}
+  .toc-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:8px;}
+  .toc a{display:flex; align-items:center; gap:10px; text-decoration:none; color:var(--ink); padding:9px 12px; border-radius:12px; font-size:14.5px; transition:background .15s;}
+  .toc a:hover{background:var(--soft);}
+  .toc .n{display:inline-flex; align-items:center; justify-content:center; width:26px; height:26px; border-radius:9px; background:linear-gradient(135deg,var(--acc),var(--acc2)); color:#fff; font-size:13px; font-weight:700; flex-shrink:0;}
+
+  /* sections */
+  section.lesson{margin-top:52px;}
+  .lesson-head{display:flex; align-items:center; gap:14px; margin-bottom:6px;}
+  .lesson-head .badge{background:linear-gradient(135deg,var(--acc),var(--acc2)); color:#fff; border-radius:12px; padding:6px 14px; font-weight:800; font-size:15px; white-space:nowrap;}
+  .lesson-head h2{font-size:23px;}
+  .plain{background:var(--soft2); border-left:4px solid var(--acc2); border-radius:0 12px 12px 0; padding:12px 16px; margin:14px 0 6px; font-size:15px;}
+  .plain b{color:#5a3fd0;}
+  .card{background:var(--card); border:1px solid var(--line); border-radius:16px; padding:22px 24px; margin-top:16px; box-shadow:0 2px 10px rgba(60,70,120,.05);}
+  .card h3{font-size:17px; margin-bottom:10px;}
+  .card h3 .mini{font-size:12px; color:var(--ink2); font-weight:400; margin-left:8px;}
+  .muted{color:var(--ink2); font-size:13.5px;}
+  ul.tight{padding-left:20px;}
+  ul.tight li{margin:7px 0;}
+  .k{color:var(--acc); font-weight:700;}
+  .good{color:var(--ok); font-weight:700;}
+  .bad{color:var(--bad); font-weight:700;}
+  .warn{color:var(--warn); font-weight:700;}
+
+  /* verdict cards */
+  .duo{display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-top:14px;}
+  @media (max-width:640px){.duo{grid-template-columns:1fr;}}
+  .duo .c{border-radius:14px; padding:18px; border:1px solid var(--line);}
+  .duo .c h4{font-size:16px; margin-bottom:8px;}
+  .duo .c1{background:#f0f4ff; border-color:#c9d6ff;}
+  .duo .c2{background:#fdf3ec; border-color:#f3d9bd;}
+  .duo .tag{display:inline-block; font-size:12px; border-radius:99px; padding:2px 10px; margin-bottom:8px; color:#fff;}
+  .t-blue{background:var(--acc);} .t-orange{background:var(--warn);}
+
+  /* flowchart */
+  .flow{display:flex; flex-direction:column; align-items:center; margin:18px 0 6px;}
+  .flow .row{display:flex; gap:10px; justify-content:center; flex-wrap:wrap; width:100%;}
+  .fbox{background:var(--soft); border:1.5px solid #bfcdfd; border-radius:12px; padding:10px 16px; font-size:14px; text-align:center; min-width:120px;}
+  .fbox.hot{background:#eefaf3; border-color:#9fdcbd;}
+  .fbox.lazy{background:#fff7e8; border-color:#f0d9a0;}
+  .fbox .t{font-weight:700; display:block; font-size:14.5px;}
+  .fbox .d{font-size:12px; color:var(--ink2);}
+  .arrow{color:#9aa6c8; font-size:18px; line-height:1.4; margin:4px 0; text-align:center;}
+  .arrow .v{display:block;}
+  .flow .cap{font-size:12.5px; color:var(--ink2); margin-top:10px; text-align:center;}
+
+  /* phase bands */
+  .band{display:flex; gap:0; width:100%; max-width:640px;}
+  .band .ph{flex:1; border-radius:14px; padding:14px 10px; text-align:center; color:#fff;}
+  .band .ph .pt{font-weight:800; font-size:15px;}
+  .band .ph .pd{font-size:12px; opacity:.92;}
+  .band .p1{background:linear-gradient(135deg,#4f6ef7,#6a5cf7);}
+  .band .p2{background:linear-gradient(135deg,#7c5cff,#9b5cf7);}
+  .band .p3{background:linear-gradient(135deg,#a55cff,#c05ce0);}
+  .band-gap{display:flex; align-items:center; font-size:12px; color:var(--ink2); padding:0 6px; white-space:nowrap;}
+
+  /* timeline */
+  .tl{position:relative; margin:18px 0 4px; padding-left:26px;}
+  .tl::before{content:""; position:absolute; left:8px; top:4px; bottom:4px; width:3px; background:linear-gradient(180deg,var(--acc),var(--acc2)); border-radius:2px;}
+  .tl .item{position:relative; margin:0 0 16px;}
+  .tl .item::before{content:""; position:absolute; left:-25px; top:7px; width:13px; height:13px; border-radius:50%; background:#fff; border:3px solid var(--acc);}
+  .tl .when{font-weight:800; font-size:13.5px; color:var(--acc);}
+  .tl .what{font-size:14.5px;}
+
+  /* price bars */
+  .bars{margin-top:10px;}
+  .bar-row{display:grid; grid-template-columns:96px 1fr 108px; gap:10px; align-items:center; margin:9px 0; font-size:13.5px;}
+  .bar-row .name{color:var(--ink); font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .bar-track{background:#edf0f8; border-radius:99px; height:18px; overflow:hidden;}
+  .bar-fill{height:100%; border-radius:99px; background:linear-gradient(90deg,var(--acc),var(--acc2)); min-width:6px;}
+  .bar-row .val{color:var(--ink2); font-size:12.5px; text-align:right; white-space:nowrap;}
+
+  /* big number cards */
+  .bignum-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:14px; margin-top:14px;}
+  .bignum{background:var(--card); border:1px solid var(--line); border-radius:16px; padding:18px; text-align:center;}
+  .bignum .n{font-size:30px; font-weight:900; background:linear-gradient(120deg,var(--acc),var(--acc2)); -webkit-background-clip:text; background-clip:text; color:transparent;}
+  .bignum .t{font-size:13px; color:var(--ink2); margin-top:4px;}
+  .bignum .s{font-size:11px; color:#9aa3b5; margin-top:4px;}
+
+  /* persona cards */
+  .personas{display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:14px; margin-top:14px;}
+  .persona{border-radius:16px; padding:18px; border:1px solid var(--line); background:var(--card);}
+  .persona .emoji{font-size:26px;}
+  .persona h4{margin:6px 0 6px; font-size:15.5px;}
+  .persona .hl{font-size:12.5px; background:var(--soft); color:var(--acc); border-radius:99px; display:inline-block; padding:2px 10px; margin-bottom:6px;}
+
+  /* path decision */
+  .paths{display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:14px; margin-top:14px;}
+  .path{border-radius:16px; padding:18px; border:1.5px solid var(--line); background:var(--card); position:relative;}
+  .path.reco{border-color:var(--ok); background:#f2fbf7;}
+  .path .rec{position:absolute; top:-11px; right:14px; background:var(--ok); color:#fff; font-size:11.5px; border-radius:99px; padding:3px 12px;}
+  .path h4{font-size:15.5px; margin-bottom:8px;}
+  .path p{font-size:13.5px; color:var(--ink2);}
+  .path .sig{margin-top:10px; font-size:12.5px; background:#fff; border:1px dashed var(--line); border-radius:10px; padding:8px 10px;}
+  .path .sig b{color:var(--warn);}
+
+  /* table */
+  table{width:100%; border-collapse:collapse; font-size:13.5px; margin-top:10px;}
+  th{background:var(--soft); text-align:left; padding:9px 10px; color:var(--ink2); font-weight:600; white-space:nowrap;}
+  td{border-top:1px solid var(--line); padding:9px 10px; vertical-align:top;}
+  tr:hover td{background:#fafbff;}
+  .scrollx{overflow-x:auto; -webkit-overflow-scrolling:touch;}
+
+  /* risk & checklist */
+  .risk{display:flex; gap:10px; align-items:flex-start; background:#fff8f2; border:1px solid #f5d9b8; border-radius:12px; padding:12px 14px; margin:10px 0; font-size:14px;}
+  .risk .ico{font-size:18px;}
+  .todo{display:flex; gap:10px; align-items:flex-start; background:var(--soft); border-radius:12px; padding:12px 14px; margin:8px 0; font-size:14px;}
+
+  /* cost blocks */
+  .cost{display:flex; gap:12px; flex-wrap:wrap; margin-top:12px;}
+  .cost .blk{flex:1 1 150px; background:var(--soft); border-radius:14px; padding:14px; text-align:center;}
+  .cost .blk .m{font-size:20px; font-weight:800; color:var(--acc);}
+  .cost .blk .d{font-size:12px; color:var(--ink2);}
+  .cost .total{flex:2 1 260px; background:linear-gradient(135deg,#eef2ff,#f3eeff); border:1.5px solid #c9d0ff;}
+  .cost .total .m{color:#5a3fd0; font-size:26px;}
+
+  footer{margin-top:60px; padding-top:24px; border-top:1px solid var(--line); font-size:12.5px; color:#9aa3b5;}
+  .src{font-size:12px; color:var(--ink2); background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 16px; margin-top:14px;}
+  @media print{ .toc{display:none;} body{background:#fff;} }
+
+  /* ===== 完整版 ===== */
+  .divider{display:flex; align-items:center; gap:12px; margin:80px 0 6px;}
+  .divider::before,.divider::after{content:""; flex:1; height:1px; background:var(--line);}
+  .divider span{font-size:13px; color:var(--ink2); letter-spacing:3px;}
+  .fsec{font-size:20px; margin:36px 0 4px; padding:2px 0 2px 12px; border-left:4px solid var(--acc);}
+  .fsub{font-size:16.5px; margin:26px 0 8px; font-weight:700;}
+  .mt{display:inline-block; font-size:11px; border-radius:6px; padding:1px 7px; margin-right:5px; white-space:nowrap; transform:translateY(-1px);}
+  .mt-fact{background:#e8eeff; color:#3450c8;}
+  .mt-inf{background:#fff2e0; color:#b26a00;}
+  .mt-op{background:#f1ecff; color:#6d3fd0;}
+  .mt-unv{background:#ffe3e3; color:#c0392b;}
+  .mt-need{background:#fff7d6; color:#8a7200;}
+  code{background:#f0f2f8; border-radius:5px; padding:1px 6px; font-size:12.5px; color:#4747b2; font-family:ui-monospace,Menlo,Consolas,monospace;}
+  ol.full{padding-left:24px;}
+  ol.full li{margin:10px 0;}
+  pre.arch{background:#f7f8fc; border:1px solid var(--line); border-radius:12px; padding:16px; overflow-x:auto; font-size:12px; line-height:1.5; font-family:ui-monospace,Menlo,Consolas,monospace;}
+  .fullnote{font-size:12.5px; color:var(--ink2); background:var(--card); border:1px dashed var(--line); border-radius:10px; padding:10px 14px; margin-top:8px;}
+</style>
+</head>
+<body>
+<div id="prog"></div>
+
+<div class="hero">
+  <div class="tagline">调研报告 · 大白话版 · 2026-12-15</div>
+  <h1>AI 面试小程序，能不能干？</h1>
+  <p class="sub">把 2.4 万字的深度调研，揉成 8 堂大白话课。每堂课 3 分钟，看完就知道：做什么、怎么做、靠什么赚钱。</p>
+  <div class="bigstats">
+    <div class="stat"><div class="num">¥0.9–3</div><div class="lbl">一场 30 分钟语音面试的成本</div></div>
+    <div class="stat"><div class="num">90%+</div><div class="lbl">毛利空间（竞品卖 ¥29–150）</div></div>
+    <div class="stat"><div class="num">4–6 周</div><div class="lbl">MVP 上线所需时间</div></div>
+  </div>
+</div>
+
+<div class="wrap">
+
+  <nav class="toc" id="toc">
+    <h2>📑 目录 · 8 堂课</h2>
+    <div class="toc-grid">
+      <a href="#l1"><span class="n">1</span>两个开源项目是什么货</a>
+      <a href="#l2"><span class="n">2</span>值得偷师的三个设计</a>
+      <a href="#l3"><span class="n">3</span>小程序里语音怎么搞</a>
+      <a href="#l4"><span class="n">4</span>中文语音到底靠不靠谱</a>
+      <a href="#l5"><span class="n">5</span>对手都有谁、卖多少钱</a>
+      <a href="#l6"><span class="n">6</span>用户是谁、疼在哪</a>
+      <a href="#l7"><span class="n">7</span>产品怎么一步一步做</a>
+      <a href="#l8"><span class="n">8</span>能不能赚钱、会不会翻车</a>
+      <a href="#full"><span class="n">📚</span>完整版报告（全细节）</a>
+    </div>
+  </nav>
+
+  <!-- ================= 第1课 ================= -->
+  <section class="lesson" id="l1">
+    <div class="lesson-head"><span class="badge">第 1 课</span><h2>两个开源项目是什么货</h2></div>
+    <div class="plain"><b>说人话：</b>一个是可以抄作业的学霸笔记，一个是老师画的示意图。都不能直接交上去，但都值得看。</div>
+
+    <div class="duo">
+      <div class="c c1">
+        <span class="tag t-blue">架构蓝本 · 值得精读</span>
+        <h4>DeepInterview</h4>
+        <p class="muted">GitHub 83 星 · Apache-2.0 可商用 · 一个越南工程师 + AI 协作、三个月写完</p>
+        <ul class="tight" style="margin-top:8px;">
+          <li>完整闭环：<span class="k">传简历 → AI 出题 → 语音面试 → 打分报告 → 弱项重练</span></li>
+          <li>支持换任意供应商（ASR/LLM/TTS 各自可换，还能 100% 本地跑）</li>
+          <li>缺点：实时语音跑在 WebRTC 上，<span class="bad">小程序用不了</span></li>
+        </ul>
+      </div>
+      <div class="c c2">
+        <span class="tag t-orange">教学样板 · 看懂就行</span>
+        <h4>ai-interviewer</h4>
+        <p class="muted">GitHub 0 星 · 无 license 不可商用 · 318 行代码，三天写完的学习 demo</p>
+        <ul class="tight" style="margin-top:8px;">
+          <li>价值一：93 行代码就起一个带降噪、自动断句的语音面试官</li>
+          <li>价值二：踩坑记录——<span class="k">AI 的"内部思考"绝不能念出声</span>、开场白前要等音频通道就绪</li>
+          <li>没有打分、没有简历、没有存档，停更三个月</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>一句话记住两者的差别</h3>
+      <p>DeepInterview 回答的是「<b>一个正经的 AI 面试产品长什么样</b>」；ai-interviewer 回答的是「<b>最小的一套语音面试代码长什么样</b>」。前者给你地图，后者给你第一脚油门。</p>
+    </div>
+  </section>
+
+  <!-- ================= 第2课 ================= -->
+  <section class="lesson" id="l2">
+    <div class="lesson-head"><span class="badge">第 2 课</span><h2>值得偷师的三个设计</h2></div>
+    <div class="plain"><b>说人话：</b>把累的活放在面试前后，面试当中只做轻巧的事——就像好厨师提前备好菜，客人点单后 3 分钟出餐。</div>
+
+    <div class="card">
+      <h3>DeepInterview 的「三段式」节奏 <span class="mini">重模型在前在后，轻模型撑场子</span></h3>
+      <div class="flow">
+        <div class="band">
+          <div class="ph p1"><div class="pt">面试前 · Prep</div><div class="pd">读简历 + 读岗位 → 算出题单、难度曲线、评分表</div></div>
+          <div class="band-gap">→</div>
+          <div class="ph p2"><div class="pt">面试中 · Live</div><div class="pd">只干三件事：念题、听答、决定追问还是下一题</div></div>
+          <div class="band-gap">→</div>
+          <div class="ph p3"><div class="pt">面试后 · Post</div><div class="pd">逐题打分 → 合并能力分 → 出报告 → 指路重练</div></div>
+        </div>
+        <div class="cap">面试前后的活用"强模型慢慢算"；面试中的每一轮只用"快模型抢答"，这就是它不卡顿的秘密。</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>另外两条：题单先算好 + 打分不靠 AI 随口说</h3>
+      <ul class="tight">
+        <li><span class="k">题单预计算（QuestionPlan）：</span>几道题、什么顺序、哪里追问、每题按什么标准打分，开场前一次算完存起来。面试中断、断线重连、用户中途退出都不慌。</li>
+        <li><span class="k">评分契约：</span>每题预设考察能力（如"项目深挖"），AI 打 0–5 分 + 必须引用你的原话当证据；等级（强/中/弱）由分数算出来，<b>不许 AI 自己编</b>；没答到的题跳过，不记 0 分坑总分。</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ================= 第3课 ================= -->
+  <section class="lesson" id="l3">
+    <div class="lesson-head"><span class="badge">第 3 课</span><h2>小程序里语音怎么搞</h2></div>
+    <div class="plain"><b>说人话：</b>学霸用的 WebRTC 这条路在小程序里走不通（微信不开放），但旁边有条土路——一段一段录、一段一段传——完全走得通，而且你的另一个项目 speakup 已经把这条土路跑通了。</div>
+
+    <div class="card">
+      <h3>一期（MVP）· 最稳的路线 <span class="mini">按钮说完，不搞全自动</span></h3>
+      <div class="flow">
+        <div class="row">
+          <div class="fbox"><span class="t">📱 按住说话</span><span class="d">用户答完点「说完了」</span></div>
+          <div class="arrow">→</div>
+          <div class="fbox"><span class="t">☁️ 整段转文字</span><span class="d">SiliconFlow SenseVoice（免费档）</span></div>
+          <div class="arrow">→</div>
+          <div class="fbox"><span class="t">🧠 AI 决定</span><span class="d">追问一次 / 下一题</span></div>
+          <div class="arrow">→</div>
+          <div class="fbox hot"><span class="t">🔊 播报 + 字幕</span><span class="d">TTS 音频 + 逐题文字上屏</span></div>
+        </div>
+        <div class="cap">没有实时性压力、没有断句难题，延迟再高也只像"面试官想了一下"。</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>二期 · 升级成「边说边转」 <span class="mini">还是不搞全双工，先把字幕做实时</span></h3>
+      <div class="flow">
+        <div class="row">
+          <div class="fbox"><span class="t">📱 录音帧流</span><span class="d">PCM 每 4KB 一帧（约 0.125 秒）</span></div>
+          <div class="arrow">→</div>
+          <div class="fbox"><span class="t">🔗 wss 长连接</span><span class="d">上行音频帧</span></div>
+          <div class="arrow">→</div>
+          <div class="fbox"><span class="t">☁️ 流式识别</span><span class="d">讯飞 / 腾讯云</span></div>
+          <div class="arrow">→</div>
+          <div class="fbox hot"><span class="t">✍️ 实时字幕</span><span class="d">说到哪，字出哪</span></div>
+        </div>
+        <div class="cap">「说完了」按钮依然是兜底；AI 侧再用静音 1.2 秒自动断句，用户点不点都能往下走。</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>三期 · 才考虑「能打断」</h3>
+      <p>你说到一半 AI 停下来听你讲——技术上不难（正在播的 TTS 停掉、回到听的状态），难在防误触（咳一声它就闭嘴了）。所以放三期，先让核心体验稳。</p>
+    </div>
+
+    <div class="card">
+      <h3>从 speakup 直接搬过来的家底</h3>
+      <ul class="tight">
+        <li><span class="good">录音 → 服务端转写 → 报告</span> 全链路已在生产跑通，多模型重放逐字一致（2026-12-14 排查记录）</li>
+        <li>Go 单二进制 + 手动部署动线现成；配额账本 quota_ledger 思路直接复用</li>
+        <li>踩过的坑直接绕开：<span class="warn">收音电平太低的录音，什么模型都解不出</span> → 上线前加"3 秒试音质检"</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ================= 第4课 ================= -->
+  <section class="lesson" id="l4">
+    <div class="lesson-head"><span class="badge">第 4 课</span><h2>中文语音到底靠不靠谱</h2></div>
+    <div class="plain"><b>说人话：</b>安静环境里普通话识别已经很好；真正掉链子的是嘈杂环境、带口音、和一堆行业黑话。方案选对了，准确率的大头不在模型，在热词。</div>
+
+    <div class="card">
+      <h3>四个方案摆在一起看 <span class="mini">数字口径不同来源有出入，已并列标注</span></h3>
+      <div class="scrollx"><table>
+        <tr><th>方案</th><th>能实时吗</th><th>多少钱</th><th>一句话点评</th></tr>
+        <tr><td>微信同声传译插件</td><td>✅ 流式</td><td>免费</td><td>零成本起步，但单次最长 60 秒、商用配额待确认</td></tr>
+        <tr><td>讯飞流式听写</td><td>✅ 流式</td><td>¥14/万次 ≈ 1 小时语音约 8 分钱</td><td>202 种方言免切换，支持热词，性价比之王</td></tr>
+        <tr><td>腾讯云实时识别</td><td>✅ 流式</td><td>¥3/小时 → 量大 ¥1/小时</td><td>小程序生态亲和，贵一点但省心</td></tr>
+        <tr><td>SiliconFlow SenseVoice</td><td>❌ 整段转</td><td>免费（发布时口径，需复核）</td><td>不适合字幕实时，适合「说完再转」，speakup 已验证</td></tr>
+      </table></div>
+    </div>
+
+    <div class="card">
+      <h3>四个真实痛点 & 对策</h3>
+      <ul class="tight">
+        <li><span class="k">准确率：</span>官方口径 95%+，第三方实测中文 97.2%（安静环境，两家口径不一致，存疑并列）。真正决定体验的是<b>行业黑话和人名</b> → 把 JD 关键词塞进热词表，比换模型管用。</li>
+        <li><span class="k">口音：</span>紧张时普通话更容易跑偏 → 识别置信度低时让 AI 确认一句「你是说 XX 吗？」，顺便也算脱敏训练。</li>
+        <li><span class="k">延迟：</span>自研链路各段加起来预计 1.5–2.5 秒——对"面试官停顿想一下"完全可接受，但别指望一期就打断。</li>
+        <li><span class="k">噪声：</span>speakup 真实案例：收音电平只有正常一半，四个模型集体失聪 → <b>开考前 3 秒试音，电平不够就提示换地方</b>，一天的开发量砍掉大半客诉。</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ================= 第5课 ================= -->
+  <section class="lesson" id="l5">
+    <div class="lesson-head"><span class="badge">第 5 课</span><h2>对手都有谁、卖多少钱</h2></div>
+    <div class="plain"><b>说人话：</b>这个赛道已经不冷了——独立玩家、大厂、考公机构全都在。但价格锚点很清晰，而且大家的报告都写得像模板，这就是机会。</div>
+
+    <div class="card">
+      <h3>价格一览（谁卖多少钱）<span class="mini">价格取自各官网/评测文，2026-11/12 口径</span></h3>
+      <div class="bars">
+        <div class="bar-row"><span class="name">面灵AI</span><div class="bar-track"><div class="bar-fill" style="width:19%"></div></div><span class="val">¥29 / 60分钟</span></div>
+        <div class="bar-row"><span class="name">面灵AI</span><div class="bar-track"><div class="bar-fill" style="width:59%"></div></div><span class="val">¥89 / 240分钟</span></div>
+        <div class="bar-row"><span class="name">面试精灵</span><div class="bar-track"><div class="bar-fill" style="width:45%"></div></div><span class="val">¥68 / 月订阅</span></div>
+        <div class="bar-row"><span class="name">面得过</span><div class="bar-track"><div class="bar-fill" style="width:26%"></div></div><span class="val">¥39 起 / 场次券</span></div>
+        <div class="bar-row"><span class="name">简小派</span><div class="bar-track"><div class="bar-fill" style="width:100%"></div></div><span class="val">¥150 / 30分钟</span></div>
+        <div class="bar-row"><span class="name">全才测评</span><div class="bar-track"><div class="bar-fill" style="width:66%"></div></div><span class="val">¥299 / 3个月</span></div>
+        <div class="bar-row"><span class="name">ParakeetAI(国外)</span><div class="bar-track"><div class="bar-fill" style="width:60%"></div></div><span class="val">~$45 / 周(折后)</span></div>
+      </div>
+      <p class="muted" style="margin-top:10px;">建议锚位：<span class="k">免费 1 场 + ¥9.9 单场 + ¥29 时长包</span>——贴在面灵锚点下方，先抢"试着买"的用户。</p>
+    </div>
+
+    <div class="card">
+      <h3>大家共同的软肋 = 你的机会</h3>
+      <ul class="tight">
+        <li>🥊 <span class="k">追问节奏玄学：</span>用户吐槽"不知道它下一秒追问还是跳题" → 预计算题单天然解决</li>
+        <li>📝 <span class="k">报告全是模板句：</span>横评原话——"只有'表达不够流畅'的报告，帮助接近于零" → 你的报告必须引用原话 + 给一条能马上用的改法</li>
+        <li>🔁 <span class="k">按分钟计费不敢重练：</span>重练才是脱敏的关键动作 → 按"场"计费，重练免费，反着设计</li>
+        <li>🏢 <span class="k">大厂免费化压力：</span>智联"职悟空"把通用功能做免费 → 独立产品要躲进大厂不屑深做的缝（紧张脱敏、考前一夜冲刺、垂直岗位包）</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ================= 第6课 ================= -->
+  <section class="lesson" id="l6">
+    <div class="lesson-head"><span class="badge">第 6 课</span><h2>用户是谁、疼在哪</h2></div>
+    <div class="plain"><b>说人话：</b>需求不是猜的，是四份调研报告摞出来的。最扎心的一条：35% 的人"拿到面试反而更焦虑"——他们缺的不是知识，是"练到不慌"。</div>
+
+    <div class="bignum-grid">
+      <div class="bignum"><div class="n">69.3%</div><div class="t">应届生觉得"定位模糊"是求职最大困难</div><div class="s">智联《2026 职场人求职盲区调研报告》</div></div>
+      <div class="bignum"><div class="n">46.6%</div><div class="t">应届生的痛点：自我介绍</div><div class="s">同一份报告</div></div>
+      <div class="bignum"><div class="n">86%</div><div class="t">应届生已经用 AI 写简历/模拟面试</div><div class="s">前程无忧 2040 人调查</div></div>
+      <div class="bignum"><div class="n">35%</div><div class="t">拿到面试后反而更焦虑</div><div class="s">同一份调查</div></div>
+    </div>
+
+    <div class="personas">
+      <div class="persona">
+        <div class="emoji">🎓</div>
+        <h4>应届毕业生 · 付费主力</h4>
+        <span class="hl">明晚面试，今晚练三遍</span>
+        <p class="muted">秋招春招 2–6 周密集窗口，价格敏感、决策快。产品要的是 30 秒内开练第一题。</p>
+      </div>
+      <div class="persona">
+        <div class="emoji">🔄</div>
+        <h4>缺经验/转行者</h4>
+        <span class="hl">把简历背成大白话</span>
+        <p class="muted">疼在"经历包装"和"个人评价"，报告里"引用原话+改写示范"对他们价值最高，复购靠"改完再练"。</p>
+      </div>
+      <div class="persona">
+        <div class="emoji">😰</div>
+        <h4>面试紧张者 · 最被低估</h4>
+        <span class="hl">练到不慌为止</span>
+        <p class="muted">同一套题无限重练、难度从易到难、可选"压力面试官"人设。复购率和口碑传播潜力最高。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 第7课 ================= -->
+  <section class="lesson" id="l7">
+    <div class="lesson-head"><span class="badge">第 7 课</span><h2>产品怎么一步一步做</h2></div>
+    <div class="plain"><b>说人话：</b>先做"能用、敢收费"的最小闭环，语音体验升级排后面——先验证有人愿意掏钱，再打磨手感。</div>
+
+    <div class="card">
+      <h3>三期路线图</h3>
+      <div class="flow">
+        <div class="band">
+          <div class="ph p1"><div class="pt">一期 · MVP（4–6 周）</div><div class="pd">岗位/JD → AI 出题 → 按键说话答题 →「说完了」→ 评分报告 → 专项重练</div></div>
+          <div class="band-gap">→</div>
+          <div class="ph p2"><div class="pt">二期 · 语音升级</div><div class="pd">帧流实时字幕 + 流式 TTS 追问 + 热词 + 试音质检</div></div>
+          <div class="band-gap">→</div>
+          <div class="ph p3"><div class="pt">三期 · 壁垒</div><div class="pd">可打断全双工 + 跨场次记忆 + 压力面试官 + B 端高校版</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>一期功能清单（照单施工）</h3>
+      <ul class="tight">
+        <li>岗位选择：预设方向包（后端/前端/产品/运营/数据…）+ JD 粘贴</li>
+        <li>AI 出题：一次生成 8–12 题（含难度曲线、追问种子、评分量表），展示"为你定制了 X 题"</li>
+        <li>逐题问答：按住说话 / 打字，<b>「说完了」按钮推进</b>，字幕上屏</li>
+        <li>评分报告：逐能力评分 + 引用原话点评 + 一条可执行改法 + 完整文字稿折叠区</li>
+        <li>专项重练：从报告弱项一键生成 5 题专项卷</li>
+        <li>计费：免费 1 场 + ¥9.9 单场 / ¥29 时长包</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h3>报告长什么样（好报告的硬标准）</h3>
+      <div class="flow">
+        <div class="row">
+          <div class="fbox hot"><span class="t">✅ 引用一句原话</span><span class="d">"你说'负责数据统计'……"</span></div>
+          <div class="arrow">+</div>
+          <div class="fbox hot"><span class="t">✅ 指出具体问题</span><span class="d">"缺了结果量化"</span></div>
+          <div class="arrow">+</div>
+          <div class="fbox hot"><span class="t">✅ 给一条能用的改法</span><span class="d">"数字放最后说"</span></div>
+        </div>
+        <div class="cap">三条全有 = 付费理由；缺任何一条 = 模板句 = 用户流失。</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 第8课 ================= -->
+  <section class="lesson" id="l8">
+    <div class="lesson-head"><span class="badge">第 8 课</span><h2>能不能赚钱、会不会翻车</h2></div>
+    <div class="plain"><b>说人话：</b>算力便宜到几乎白送，赔钱只会赔在两件事上——没人来、或者报告写得烂。合规红线要在写第一行代码前查清。</div>
+
+    <div class="card">
+      <h3>一场 30 分钟语音面试，钱花在哪</h3>
+      <div class="cost">
+        <div class="blk"><div class="m">≈¥0.05</div><div class="d">ASR 听你说话<br>（讯飞口径）</div></div>
+        <div class="blk"><div class="m">≈¥0.6</div><div class="d">TTS AI 说话<br>（约 2000 字）</div></div>
+        <div class="blk"><div class="m">≈¥0.1–0.5</div><div class="d">LLM 出题+对话+打分<br>（8–15 万 token）</div></div>
+        <div class="blk"><div class="m">≈¥0.1–0.3</div><div class="d">带宽<br>（音频 57MB 上行）</div></div>
+        <div class="blk total"><div class="m">≈¥0.9–3.0</div><div class="d">合计变动成本 / 场<br>卖 ¥9.9 毛利 90%+，卖 ¥29 毛利 96%+</div></div>
+      </div>
+      <p class="muted" style="margin-top:10px;">结论：<span class="good">成本不是瓶颈，获客才是</span>。要跑通单位经济，获客成本得压在 ¥10–20/付费用户以内（紧张面试话题的内容获客 + 应届社群）。</p>
+    </div>
+
+    <div class="card">
+      <h3>三条路，选一条先走</h3>
+      <div class="paths">
+        <div class="path reco">
+          <span class="rec">✅ 主推 · 先走这条</span>
+          <h4>B · 练习工具 + 报告质量</h4>
+          <p>按键说话起步，资源全砸在报告和重练体验上。4–6 周可验证，失败成本低。</p>
+          <div class="sig"><b>预警信号：</b>免费转付费 <3%，或对手把"引用原话式报告"补齐</div>
+        </div>
+        <div class="path">
+          <h4>A · 语音全真模拟</h4>
+          <p>二期技术全量落地，主打"戴上耳机就是真面试"。天花板高，风险集中。</p>
+          <div class="sig"><b>预警信号：</b>用户"开口率" <40%（卡在不敢/不愿说话）</div>
+        </div>
+        <div class="path">
+          <h4>C · B 端高校/机构</h4>
+          <p>C 端跑通后，向就业中心、培训机构输出席位版。渠道型生意，回款稳但慢。</p>
+          <div class="sig"><b>预警信号：</b>获客成本 >客单价；客户要求"AI 选拔"要拒绝（合规雷区）</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>合规红线（写代码前先办）🚨</h3>
+      <div class="risk"><span class="ico">⚠️</span><div><b>类目坑：</b>做"求职/招聘"服务需要《人力资源服务许可证》。绕法：定位<b>「练习工具」</b>——不挂岗位、不撮合、只练面试。最终以微信客服书面口径为准。</div></div>
+      <div class="risk"><span class="ico">⚠️</span><div><b>算法备案：</b>小程序接第三方大模型，需要该服务商有《深度合成算法备案》编号，且写入合作协议（微信开放社区 2025-11 口径）。选供应商时把"有没有备案号"当硬条件。</div></div>
+      <div class="risk"><span class="ico">⚠️</span><div><b>基础项：</b>企业主体 + ICP 备案 + 录音授权（scope.record）+ 音频属敏感信息的隐私协议。报告页加"脱敏选项"是加分项。</div></div>
+    </div>
+
+    <div class="card">
+      <h3>上线前待办清单</h3>
+      <div class="todo">🔍 向微信确认：同声传译插件商用配额；"练习工具"类目书面口径</div>
+      <div class="todo">🔍 复核 SiliconFlow SenseVoice 当前是否仍免费；讯飞/腾讯云备案号清单</div>
+      <div class="todo">🔍 小程序录音帧流机型兼容自测（iOS/Android/鸿蒙；mp3 帧模式部分端不可用，走 PCM）</div>
+      <div class="todo">🔍 MVP 期小额投流实测获客成本（¥10–20/付费用户是模型成立的前提假设）</div>
+    </div>
+  </section>
+
+  <!-- ================= 完整版报告 ================= -->
+  <div class="divider"><span>以 下 为 完 整 版 报 告</span></div>
+
+  <section class="lesson" id="full">
+    <div class="lesson-head"><span class="badge">完整版</span><h2>AI 面试微信小程序 · 横纵分析深度调研报告</h2></div>
+    <div class="plain"><b>说明：</b>这是上面 8 堂课的完整底稿，全部细节与证据口径都在这里。正文里的彩色小标签标记内容性质：<span class="mt mt-fact">事实</span>＝有来源可查证、<span class="mt mt-inf">推断</span>＝基于事实的推演、<span class="mt mt-op">观点</span>＝本报告的判断、<span class="mt mt-unv">暂未核实</span>／<span class="mt mt-need">需复核</span>＝证据不足时如实标注。</div>
+
+    <div class="card">
+      <h3>报告信息</h3>
+      <ul class="tight">
+        <li><b>研究对象</b>：AI 模拟面试产品赛道（以 GitHub 项目 DeepInterview、ai-interviewer 为源码样本，以国内竞品、语音技术栈、目标用户、商业化可行性为横向坐标），目标是回答「做不做、怎么做、靠什么赚钱」。</li>
+        <li><b>研究截止时间</b>：2026-12-15（检索执行日 2026-12-14/15）。</li>
+        <li><b>研究方法</b>：横纵分析法；证据规则按约定执行（一手来源优先、来源就近标注、事实/推断/观点分离、冲突并列、未核实明示）。</li>
+        <li><b>信源说明</b>：两个 GitHub 仓库的源码与元数据为一手来源（本地克隆通读）；竞品价格取自官网与第三方实测文（元宝/豆包/知乎聚合渠道）；用户需求数据取自智联招聘、前程无忧、北森、中国青年报等调研报告的转述页；微信能力取自官方开放文档。知乎独立渠道当日 CLI 存在参数解析故障（<code>AttributeError: mode</code>），知乎内容经三渠道聚合模式获取。</li>
+      </ul>
+    </div>
+
+    <!-- 一、核心结论 -->
+    <h3 class="fsec" id="f1">一、核心结论</h3>
+    <div class="card">
+      <ol class="full">
+        <li><span class="mt mt-fact">事实</span>两个开源项目都不能「直接抄成产品」，但一个是架构蓝本、一个是教学样板。DeepInterview（github.com/ngoanpv/DeepInterview，Apache-2.0）2026-06-08 创建，83 star / 26 fork（2026-12-15 取），单人 build-in-public（154 次提交全部来自作者本人，另 3 人各 1 次），v0.3.0（2026-08-02）已实现「简历解析 → 公司调研 → 出题计划 → 实时语音面试 → 评分报告 → 学习教练」全链路，且 CI 里全链路跑 mock 适配器。<span class="mt mt-fact">事实</span>ai-interviewer（github.com/egonzalezrg/ai-interviewer）创建于 2026-09-12，五次提交三天内完成，全部代码 318 行，0 star、无 license，是一个硬编码四道题的 LiveKit 语音面试 demo。<span class="mt mt-op">观点</span>DeepInterview 值得逐文件精读（尤其 prep/live/post 三段式、QuestionPlan 预计算、评分契约），ai-interviewer 值得看它的「最小可用语音管线」（agent.py 93 行即起一个带 VAD、语义断句、降噪的语音面试官），两个都不能直接复用为小程序端——它们的实时层都跑在 WebRTC（LiveKit）上，小程序原生环境不直接兼容（详见 4.6）。</li>
+        <li><span class="mt mt-fact">事实</span>最值得移植的不是代码，是三个设计决策：① 重活放在通话前后、轮次路径只跑一个轻模型（docs/ARCHITECTURE.md「prep / live / post split」）；② 题目、难度曲线、追问、评分量表在通话前一次性预计算成 QuestionPlan，通话中只用 <code>save_answer</code> / <code>get_next_question</code> 两个函数工具推进；③ 评分时强制「competency 映射回题目、等级由分数确定性推导」，防止 LLM 随口打分（post/evaluator.py）。<span class="mt mt-op">观点</span>这三条恰好也是小程序场景最需要的：弱网、高延迟、用户可能随时退出，预计算让「断线重连/中途退出」变得便宜，也让「用户点击『说完了』」这种简化交互不破坏评分完整性。</li>
+        <li><span class="mt mt-fact">事实</span>实时语音在小程序里要换一条技术路线，而不是硬搬 LiveKit。LiveKit Agents（两个项目共同的语音骨架）依赖 WebRTC 传输；微信小程序原生层没有 WebRTC API，可用的是 RecorderManager（含 PCM 帧模式 onFrameRecorded）、WebSocket（wss 域名白名单）、微信同声传译插件（recordRecoManager，官方文档：单次识别最长 60 秒、支持 zh_CN/en_US/zh_HK/sichuanhua）。<span class="mt mt-fact">事实</span>掘金实测文（2026-04-26）确认 mp3 帧模式在部分端不可用，PCM 帧模式 + frameSize 4KB 是可行路径（juejin.cn/post/7632553376732004390）。<span class="mt mt-op">观点</span>务实路线：A）同声传译插件——零成本零运维，但 60 秒分段、无追问级语义断句，适合 MVP；B）RecorderManager PCM 帧流 → wss → 服务端流式 ASR（讯飞/腾讯云）→ LLM → 流式 TTS 音频分片回传——可控性最强，全双工体感靠「服务端 VAD 静音 1.2 秒断句 + 用户按钮『说完了』兜底」实现。speakup 已跑通「小程序录音 → 服务端 ASR → 报告」链路（SiliconFlow SenseVoiceSmall，多模型重放逐字一致，2026-12-14 排查结论），这份资产直接复用，面试小程序的服务端几乎是在它上面加一层会话编排。</li>
+        <li><span class="mt mt-fact">事实</span>语音链路的单次成本已经低到「不是主要矛盾」，真正的成本在获客与内容。SenseVoice-Small 在 SiliconFlow 官宣免费（SiliconCloud 公众号发布时口径，需按当期价格页复核）；讯飞语音听写大模型 V2.0 套餐价 ¥14/万次（xfyun.cn，2026-12 取页）；腾讯云实时语音识别国内预付费 30 小时 ¥90（约 ¥3/小时，量价递减至 ¥1/小时）；TTS 侧 CosyVoice2-0.5B ¥105/百万 UTF-8 字节、流式首包 150ms（SiliconCloud 官宣）。<span class="mt mt-inf">推断</span>一场 30 分钟语音面试（AI 提问约 1500–2000 字 + 用户回答 30 分钟音频 + 全链 LLM 调用约 8–15 万 token）的服务端变动成本约 <b>¥0.3–2.5</b>（取决于 ASR 方案，不含带宽与固定成本）。相对国内竞品客单价（¥19.9–150，见第六章），毛利空间在 90% 以上——商业化的瓶颈是「谁来用、凭什么付费、复购几次」，不是算力。</li>
+        <li><span class="mt mt-fact">事实</span>国内竞品已经密集，且价格锚点清晰；差异化窗口在「垂直场景 + 报告质量」，不在「通用 AI 面试官」。独立产品：面灵AI（60 分钟 ¥29 / 240 分钟 ¥89 / 600 分钟 ¥199，官网 2026-11 取页）、面试精灵（¥68/月，interviewelf.com）、简小派（30 分钟完整版 ¥150，官网）、全才测评（¥299/3 个月）、面得过（首单 ¥19.9、场次券 ¥39 起，搜狐转载 2026-11-27）。大厂：智联招聘「职悟空」（2026-07 WAIC 发布，带「职业生涯长期记忆」，IT之家评测 2026-08-18）、牛客 AI 模拟面试（技术岗口碑，个人侧定价未核实）。考公赛道：中公 AI 面试小程序（2026-03 上线推广，限时免费 + 高价人工课）。小程序原生：选我AI（岗位内推+简历）、快上岸（央国企求职）。国外对标：LockedIn AI、Parakeet AI（周付 $45–90 折后，网易转载 2026-12-11）。<span class="mt mt-op">观点</span>通用「AI 面试官」已是红海；但「面试紧张者脱敏训练」「应届生自我介绍/个人评价专项」「报告能引用你的原话并给一条可执行的改法」仍是软肋——博客园实测文（2026-11-18）的原话是：「如果报告里只有『表达不够流畅』这类模板句，它对你下一场的帮助接近于零。」</li>
+        <li><span class="mt mt-fact">事实</span>合规是隐藏门槛，比技术难，启动前必须排雷。微信开放社区官方答复：提供求职/招聘服务需「生活服务-求职/招聘」类目，须提供主体一致的《人力资源服务许可证》（2025-09 帖）；使用第三方大模型技术需提供该技术主体的《互联网信息服务算法备案》（生成合成类/深度合成）+ 小程序主体与技术主体的合作协议，协议须含算法名称/备案编号（2025-11-17 官方类目 FAQ）；网信办算法备案答疑（2026-11-06）明确小程序属于「具有舆论属性或社会动员能力」需评估备案的信息服务形态之一。<span class="mt mt-inf">推断</span>若产品定位为「练习工具」（不撮合岗位、不挂职位）可规避人力资源类目许可，但「AI 深度合成 + 小程序」的算法备案链路绕不开——需确认拟接模型服务商（如 SiliconFlow、讯飞）是否已具备深度合成算法备案号，并在合作协议中体现。<span class="mt mt-op">观点</span>这件事应放在技术选型同权重考虑：选「已有算法备案」的供应商可以直接省掉一整条合规支线。</li>
+        <li><span class="mt mt-fact">事实</span>需求有数据支撑，且「练」比「教」的需求更硬。智联招聘《2026 职场人求职盲区调研报告》：「定位模糊」57.6%（应届生 69.3%）；面试难点第一是「专业技能/业务问题」（46%），应届生「自我介绍」痛点 46.6%、「个人评价」35.8%（上观新闻 2026-07-13 转述）。前程无忧 2040 名应届生调查：86% 使用 AI 写简历/模拟面试，55% 担心过度依赖导致能力退化，<b>35% 拿到面试后反而更焦虑</b>（中国日报网 2026-09-07 转述北森/前程无忧研究）。北森：2025 年 66.7% 校招生求职使用 AI 工具，2026 预计突破 95%。<span class="mt mt-op">观点</span>「35% 拿到面试反而焦虑 + 46.6% 自我介绍是痛点」指向的真实需求是<b>低压力的可重复演练</b>，而不是「替我答题」——这与面试陪练产品的定位天然契合，也解释了为什么练习类产品（¥29–99 价格带）比「实时辅助」类（灰色地带、¥99–330 高价）更适合新手创业者。</li>
+        <li><span class="mt mt-op">观点</span>建议 MVP：文字+按键说话起步，语音全双工放第二期。一期：岗位/JD 输入 → AI 出题计划（借鉴 QuestionPlan）→ 逐题问答（用户可打字或按住说话，说完点「说完了」）→ 结构化评分报告（引用原话、逐 competency 评分、一条可执行改进）→ 专项重练。二期：RecorderManager PCM 帧流 + 服务端 VAD 断句的准实时语音面试，加入追问。三期：打断（barge-in）、语义结束判断、简历诊断闭环。理由：一期零实时语音风险、一周内可上线验证付费意愿；speakup 已具备录音/ASR/报告全链路复用能力，边际开发量主要在「会话编排 + 评分契约」两处。</li>
+      </ol>
+    </div>
+
+    <!-- 二、关键时间线 -->
+    <h3 class="fsec" id="f2">二、关键时间线</h3>
+    <div class="card">
+      <h3>DeepInterview <span class="mini">ngoanpv，越南开发者，Claude Code 深度参与的 build-in-public 项目；日期取自仓库 News/Releases 与 GitHub API，均为一手来源</span></h3>
+      <div class="scrollx"><table>
+        <tr><th style="width:110px;">日期</th><th>事件</th></tr>
+        <tr><td>2026-06-08</td><td>仓库创建（GitHub API created_at）</td></tr>
+        <tr><td>2026-06</td><td>真实供应商全链路跑通：Gemini 简历/JD 分析 + LiveKit 实时语音（Deepgram STT · Gemini · Cartesia/ElevenLabs TTS）+ 评分报告；语义结束检测与「词门控打断」（repo News）</td></tr>
+        <tr><td>2026-07</td><td>移除计费限制（OSS 版全功能免费自托管）；加固版（API 共享密钥、RLS 收紧、转写定期落盘）；学习教练接入个人会话知识库；语音栈升级 LiveKit Agents 1.6 + Gemini 3.6 Flash（repo News）</td></tr>
+        <tr><td>2026-08-02</td><td>v0.3.0：100% 本地模型路径（Ollama Qwen3 + faster-whisper + Kokoro），Apple Silicon 端到端验证（repo Releases）</td></tr>
+        <tr><td>2026-11-16</td><td>最后一次 push（GitHub API pushed_at）；后续计划 hosted demo 与语言包，官方标注 planned</td></tr>
+      </table></div>
+    </div>
+
+    <div class="card">
+      <h3>ai-interviewer <span class="mini">egonzalezrg，个人学习项目；日期取自 GitHub commits</span></h3>
+      <div class="scrollx"><table>
+        <tr><th style="width:110px;">日期</th><th>事件</th></tr>
+        <tr><td>2026-09-12</td><td>创建仓库；首日完成 LangGraph 面试流 + 公司资料 RAG</td></tr>
+        <tr><td>2026-09-13</td><td>加入 Simli 实时头像；修复「LangGraph 工具调用/检索输出混进语音管线」问题（README「One issue I had to solve」，一手来源）</td></tr>
+        <tr><td>2026-09-15</td><td>补 README 与环境模板后停更</td></tr>
+      </table></div>
+    </div>
+
+    <div class="card">
+      <h3>外围技术与市场时间线 <span class="mini">用于纵向归因</span></h3>
+      <div class="scrollx"><table>
+        <tr><th style="width:100px;">日期</th><th>事件</th><th style="width:180px;">来源</th></tr>
+        <tr><td>2024-12</td><td>SiliconCloud 上线 SenseVoice-Small（免费）与加速版 CosyVoice2（¥105/M UTF-8 bytes，流式首包 150ms）</td><td>SiliconCloud 官方公众号</td></tr>
+        <tr><td>2026-03</td><td>微信 8.0.69 在聊天中上线「同声传译」功能（18 种语言逐步放量）；中公 AI 面试小程序上线推广</td><td>百度百科（2026-10 更新）；河北中公官网（2026-03-24）</td></tr>
+        <tr><td>2026-05</td><td>讯飞「语音听写大模型 V2.0」（星火 ASR）商用：中英 + 202 种方言免切换，个人免费包 2 万次/90 天</td><td>xfyun.cn 产品页</td></tr>
+        <tr><td>2026-07</td><td>智联招聘 WAIC 发布「职悟空」，主打职业生涯长期记忆；智联《2026 职场人求职盲区调研报告》发布</td><td>IT之家评测（2026-08-18）；上观新闻（2026-07-13）</td></tr>
+        <tr><td>2026-09</td><td>面灵AI、面试精灵、简小派等独立产品进入密集营销期；微信开放社区明确第三方大模型小程序的算法备案+合作协议要求（2025-11 已口径化，持续执行）</td><td>各官网；微信开放社区</td></tr>
+        <tr><td>2026-11</td><td>第三方实测文密集出现（牛客/面灵/职悟空/面试猫横评），竞争从「有没有」进入「谁好用」</td><td>博客园（2026-11-18）、IT之家（2026-08-18）</td></tr>
+        <tr><td>2026-12</td><td>国外同类（Parakeet AI 等）价格上探至周付 $45–90，验证「面试季高频短周期付费」模型</td><td>网易转载知乎文（2026-12-11）</td></tr>
+      </table></div>
+    </div>
+
+    <!-- 三、横向对比表 -->
+    <h3 class="fsec" id="f3">三、横向对比表</h3>
+    <div class="card">
+      <h3>表 1 · 两个开源项目与「小程序可行架构」对比 <span class="mini">前两列为源码事实，第三列为本报告设计推断</span></h3>
+      <div class="scrollx"><table>
+        <tr><th>维度</th><th>DeepInterview</th><th>ai-interviewer</th><th>小程序可行架构（建议）</th></tr>
+        <tr><td>架构</td><td>Next.js 16 web + Python agent（FastAPI + LiveKit Agents 1.6 + LangGraph）+ LightRAG 知识库 + CLI，TS↔Pydantic 契约包</td><td>单 Python worker（agent.py + graph.py，318 行）</td><td>Go/Node 单服务 + 小程序端；无 LiveKit</td></tr>
+        <tr><td>语音传输</td><td>WebRTC（LiveKit 房间，浏览器 SDK）</td><td>WebRTC（LiveKit）</td><td>RecorderManager PCM 帧 → wss 上行；TTS 音频分片 wss 下行</td></tr>
+        <tr><td>STT</td><td>Deepgram nova-3（默认）/Soniox/本地 whisper/qwen3-asr，适配器可换</td><td>Deepgram nova-3 multi</td><td>MVP：微信同声传译插件；进阶：讯飞/腾讯云流式</td></tr>
+        <tr><td>TTS</td><td>Cartesia sonic（默认）/ElevenLabs/Gemini/本地 Kokoro</td><td>Cartesia sonic-2</td><td>同声传译插件 TTS 或 CosyVoice2 流式分片</td></tr>
+        <tr><td>对话编排</td><td>prep 5 agent（CV/JD/公司/差距/出题）→ live 3 persona（技术/行为/编码轮，可 handoff）→ post 4 agent（评分/语言教练/报告/技能蒸馏）</td><td>硬编码 4 题固定流程 + 公司 RAG 问答 + 答案落 txt</td><td>会话编排层（题单驱动）+ 评分契约（借鉴 DeepInterview）</td></tr>
+        <tr><td>语义结束判断</td><td>LiveKit MultilingualModel turn detection（多语言语义断句）</td><td>同左</td><td>无现成等价物：服务端 VAD（Silero）静音阈值 + 按钮兜底（推断）</td></tr>
+        <tr><td>用户打断（barge-in）</td><td>LiveKit 1.5.x 预emptive generation 默认开 + 词门控（worker.py:753 附近）</td><td>依赖 LiveKit 默认行为</td><td>二期再做：TTS 播放可中断 + 上行 VAD 抢占（推断）</td></tr>
+        <tr><td>评分报告</td><td>rubric 量表逐题评分 → competency 合并 → 语言教练 → 报告 + 学习教练循环</td><td>无</td><td>结构化 ScoreCard 契约 + 「引用原话」规则（从 speakup review.go 经验迁移）</td></tr>
+        <tr><td>多语言</td><td>UI EN+VI，语音 7 语言，语言包插件化</td><td>英文单语</td><td>中文普通话（+ 粤语/川话可借插件能力）</td></tr>
+        <tr><td>完成度</td><td>核心 loop 已验证；头像/教练标注 in-progress；云端托管 planned</td><td>demo 可跑，无测试无 license</td><td>—</td></tr>
+        <tr><td>License</td><td>Apache-2.0（可商用）</td><td>无（默认版权保留，不可直接商用）</td><td>—</td></tr>
+      </table></div>
+    </div>
+
+    <div class="card">
+      <h3>表 2 · 国内竞品对比 <span class="mini">价格均为官网/评测文取页日口径，标注日期；「暂未核实」处如实标注</span></h3>
+      <div class="scrollx"><table>
+        <tr><th>产品</th><th>形态</th><th>核心能力</th><th>语音模式</th><th>定价（取页口径）</th><th>备注</th></tr>
+        <tr><td>面灵AI</td><td>网页/App</td><td>模拟面试+实时面试辅助+笔试助手</td><td>语音/视频</td><td>60 分钟 ¥29；240 分钟 ¥89；600 分钟 ¥199；VIP 周卡 ¥69/月卡 ¥159/求职季 ¥279（官网 FAQ，2026-11）</td><td>新用户送 30 分钟+1 次模拟</td></tr>
+        <tr><td>面试精灵</td><td>网页</td><td>追问式模拟、岗位题库、复盘报告、偏航提醒</td><td>语音</td><td>¥68/月；企业 ¥299/月起（官网，2026-11）</td><td>主打校招/社招冲刺</td></tr>
+        <tr><td>简小派</td><td>网页</td><td>8 位 AI 面试官×9 类岗位，简历+JD 定制追问，视频</td><td>视频</td><td>10 分钟免费；完整版 ¥150/30 分钟（官网，2026-12 检索）</td><td>按分钟计 ¥5/min</td></tr>
+        <tr><td>全才测评</td><td>网页</td><td>大厂岗位题库，文字/语音/视频三模式</td><td>语音+视频</td><td>¥299/3 个月；企业 ¥9,999/年起（官网价格页）</td><td>免费版月 200 次文字模拟</td></tr>
+        <tr><td>面得过 AI 面辅</td><td>小程序</td><td>AI 面试模拟（8 分钟/场，5–8 轮语音追问）+ 面经广场</td><td>语音</td><td>首单券 ¥19.9；场次券 ¥39 起；时长卡 ¥79 起（搜狐转载，2026-11-27）</td><td>国企/央企垂直</td></tr>
+        <tr><td>中公AI面试</td><td>小程序</td><td>考公结构化面试，智能选题、分阶提升</td><td>语音</td><td>体验免费 + 高价人工课程（官网推广文，2026-03）</td><td>教育机构流量打法</td></tr>
+        <tr><td>职悟空</td><td>App/网页</td><td>智联出品，长期记忆 + 简历联动</td><td>文字+语音</td><td>免费为主（暂未核实付费档）</td><td>大厂背书，2026-07 发布</td></tr>
+        <tr><td>牛客</td><td>App/网页</td><td>技术岗 AI 模拟面试、题库</td><td>文字+语音（个人侧定价未核实）</td><td>未核实</td><td>技术岗人群心智强</td></tr>
+        <tr><td>选我AI</td><td>小程序</td><td>岗位内推+简历优化（面试非主业）</td><td>—</td><td>暂未核实</td><td>小程序原生参考样本</td></tr>
+        <tr><td>LockedIn AI / Parakeet AI 等</td><td>国外网页</td><td>实时面试辅助为主</td><td>语音</td><td>ParakeetAI 周付 $90（折后 $45）；$9.99 级单场工具散布（网易转载 2026-12-11）</td><td>「实时辅助」在国内属灰色地带，谨慎对标</td></tr>
+      </table></div>
+    </div>
+
+    <div class="card">
+      <h3>表 3 · 中文语音方案对比 <span class="mini">这是选型关键表</span></h3>
+      <div class="scrollx"><table>
+        <tr><th>方案</th><th>流式</th><th>准确率口径</th><th>延迟口径</th><th>成本口径</th><th>风险/限制</th><th>来源</th></tr>
+        <tr><td>微信同声传译插件（WechatSI）</td><td>是（recordRecoManager）</td><td>官方口径 95%+，第三方实测中文 97.2%（另有实测文给出安静/嘈杂环境分档数据，两家口径不一致，并列存疑）</td><td>官方口径 ≤300ms；百度智能云实测文口径 4G 下 ≤500ms</td><td>免费</td><td>单次识别最长 60 秒（官方文档）；语种仅 zh_CN/en_US/zh_HK/sichuanhua；商用配额未核实</td><td>微信开放文档（2026-08 取）；百度百科（2026-10）；百度智能云文（2025-09/10）</td></tr>
+        <tr><td>讯飞语音听写大模型 V2.0</td><td>是（WebSocket 流式）</td><td>宣称中英 + 202 方言免切换、复杂声场强化（无独立第三方验证）</td><td>官方未给统一数字；同传首字 ~2s（2025-10 第三次升级口径）</td><td>¥14/万次（一次≤60s）≈ 每小时语音约 ¥0.08–0.09（推断换算）</td><td>计费按「次」，流式长会话需分段</td><td>xfyun.cn（2026-12 取）</td></tr>
+        <tr><td>腾讯云实时语音识别</td><td>是</td><td>中文普通话为主（大模型版 1.0 另计价）</td><td>未给统一数字</td><td>后付费首档 $1.4/小时（≈¥10/h）；国内预付费包 ¥3/h→¥1/h</td><td>需服务器域名白名单</td><td>腾讯云价格 PDF/计费文档（2024-12 版，2026-10 国际站口径）</td></tr>
+        <tr><td>SiliconFlow SenseVoice-Small</td><td>否（文件 ASR，需分段后处理）</td><td>speakup 生产环境多模型重放验证可用（2026-12-14 排查记录）</td><td>非实时</td><td>宣布免费（发布时口径，需复核当期价格页）</td><td>无流式 → 不适合「边说边见字」，适合「说完整段再转」</td><td>SiliconCloud 官方公众号；本地排查记录</td></tr>
+        <tr><td>自托管（faster-whisper / FunASR Paraformer）</td><td>是</td><td>中文效果好（FunASR 系为中文优化）</td><td>取决于 GPU</td><td>服务器固定成本</td><td>需 GPU 运维，冷启动慢</td><td>DeepInterview docs/LOCAL_MODELS.md 引用 faster-whisper（英文场景为主）</td></tr>
+      </table></div>
+    </div>
+
+    <!-- 四、详细分析 -->
+    <h3 class="fsec" id="f4">四、详细分析</h3>
+
+    <div class="card">
+      <h3 class="fsub">4.1 纵向分析：DeepInterview 从哪来、走过了什么、留下了什么</h3>
+      <p><b>诞生背景。</b><span class="mt mt-fact">事实</span>仓库描述明确定位："Voice-First, Multilingual AI Mock Interviewer"，创始主张是「在脑子里或文字聊天里练面试，都不是面试的真实工作方式」（README "Why" 节）。作者 ngoanpv 是越南工程师，项目 UI 首发 EN+越南语双语、语音 7 语言含越南语——从第一天就把「非英语母语求职者」当核心用户，而不是顺便国际化。<span class="mt mt-fact">事实</span>README 坦承重度使用 Claude Code 作为协作者（"Built in the open, with Claude Code as a heavily-used co-author"）。<span class="mt mt-inf">推断</span>这解释了它的工程形态：13 个工作包（WP-0…WP-13）的 issue 化管理、契约先行（TS↔Pydantic parity test）、mock-first 适配器——这是「一个人 + AI 协作」能维持质量的最优解，也是它三个月做到全链路可跑的原因。</p>
+      <p style="margin-top:10px;"><b>重要转折。</b><span class="mt mt-fact">事实</span>按 repo News：2026-06 真实供应商打通（第一次从 demo 变成可用产品）；2026-07 是最关键的转折月——开源版移除计费（"no plan gates, no interview caps"），把商业化推向未来 hosted 云版，同时做安全加固（共享密钥、RLS、转写 checkpointing，「被杀进程只丢几秒而不是整场面试」）；2026-08 v0.3.0 打通 100% 本地路径（Ollama + Whisper + Kokoro），把「用户数据不出本机」变成卖点。<span class="mt mt-fact">事实</span>失败与未完成也被诚实标注：数字人头像的跨帧渐变系统只建了骨架（"until then it renders a calm gradient stage"），Prep Coach 标注 in-progress，hosted demo 至今 planned。32 个 open issue（GitHub API）。</p>
+      <p style="margin-top:10px;"><b>早期选择变成的能力与包袱。</b><span class="mt mt-inf">推断</span>① 「重思考放前后、轻模型放轮次」三段式 → 今天的能力是低延迟轮次与可断点续传的评分契约；包袱是 prep 一次要串 5 个 LLM 节点（CV 解析 → JD → 公司调研 → 差距分析 → 出题），冷启动要 1–2 分钟（本地模式实测口径 README："a CV-grounded question plan in ~2 minutes"），这在「打开小程序就想练」的碎片场景里偏重，需要裁剪。② LiveKit 选型 → 获得了工业级实时能力（VAD、语义断句、打断、降噪 BVC 全白嫖），包袱是所有客户端必须支持 WebRTC——这在小程序里恰恰不可得，是你要绕开的最大坑。③ 提供商适配器（mock-first）→ 能力是 CI 零密钥全绿、供应商自由；对单人开发者略重，但「评分/出题契约与供应商解耦」这半截值得保留。④ 语言包插件化 → 对你暂时是包袱，中文单语先行即可。</p>
+    </div>
+
+    <div class="card">
+      <h3 class="fsub">4.2 纵向分析：ai-interviewer 的价值与边界</h3>
+      <p><span class="mt mt-fact">事实</span>它三天的开发日志本身就有一课：作者在 README 写的 "One issue I had to solve"——LangGraph 最初把工具调用中间消息与 RAG 原文送进了语音管线，面试官会朗读检索片段；解法是自定义 streaming，只把完成的助手回复送 TTS。第二条：头像音频通道未就绪导致第一句问候被掐头，加 1.5 秒延迟兜底。<span class="mt mt-inf">推断</span>这两条踩坑记录对任何「LLM 编排 × 语音输出」组合都通用（包括小程序路线）：<b>语音层永远只消费「最终口语回复」，编排层的中间态绝不外溢；开场白之前必须确认音频通道就绪</b>。它的边界同样清晰：无评分、无简历、无持久化（答案写 txt）、无测试、无 license、停更三个月——只看，不抄。</p>
+    </div>
+
+    <div class="card">
+      <h3 class="fsub">4.3 横向分析：比较对象为什么这样选，用户为什么选/弃</h3>
+      <p>比较对象选了三类：<b>同赛道独立产品</b>（面灵/面试精灵/简小派/全才/面得过——直接分钱对手）、<b>大厂</b>（职悟空/牛客——定义用户预期水位）、<b>小程序原生</b>（选我AI/快上岸/面得过/中公——验证「面试场景在微信生态里是否成立」）。统一维度比较见上表 2，这里解释「为什么选它/为什么弃它」：</p>
+      <p style="margin-top:10px;"><span class="mt mt-fact">事实</span>用户选择面灵的核心原因是<b>价格透明 + 时长包不过期逻辑清晰 + 送 30 分钟试用</b>（官网 FAQ 主动把计费规则写全）；博客园横评（2026-11-18）的弃用理由集中在三点：追问速度不可预期、报告只有模板句、练习的简历上下文带不进正式面试。用户选职悟空的理由是免费+大厂背书+长期记忆的陪伴感（IT之家评测口径），弃用/绕开的理由是它更像「求职全流程助手」，单点深度不如垂直工具。考公人群选中公，是机构流量+课程销售漏斗，产品本身只是获客钩子。<span class="mt mt-op">观点</span>把三条弃用理由倒过来，就是你的机会清单：<b>追问节奏可预期（预计算 QuestionPlan 正好解决）、报告引用原话+给一条可执行改法（speakup 的 review 链路经验可平移）、练习上下文跨场次沉淀（轻量记忆即可，不必学职悟空的全家桶）</b>。</p>
+      <p style="margin-top:10px;">逐个补一句短评（均为评测文与官网口径的转述+点评）：</p>
+      <ul class="tight">
+        <li><b>面灵AI</b>：三线并进（模拟面试/实时辅助/笔试助手），价格表写得最透明，试用赠送也最实在——这是它在新用户转化上明显领先的原因。<span class="mt mt-fact">事实</span>但「面试辅助/笔试助手」属于「进考场实时帮答」的灰色功能，一旦平台收紧或舆论反弹，这条收入线有政策尾部风险；对练习定位的新产品反而是警示：别把灰色功能当卖点。<span class="mt mt-op">观点</span></li>
+        <li><b>面试精灵</b>：订阅制里定位最清晰的一个（月付 ¥68、企业 ¥299 起），「偏航提醒+训练清单」说明它已经在做「追问节奏管理」——恰好与你预计算题单的思路撞车，是技术设计上最值得持续盯防的直接对手。<span class="mt mt-inf">推断</span></li>
+        <li><b>简小派</b>：视频模拟 + 8 位面试官人设 × 9 类岗位的「人格化」打法，¥150/30 分钟的高客单说明它押的是深度单次付费。它的审批制账号（「仅限已通过审批的简小派账号」）说明获客克制，规模有限。<span class="mt mt-fact">事实</span>+<span class="mt mt-inf">推断</span></li>
+        <li><b>全才测评</b>：免费版月 200 次文字模拟是大手笔引流，付费押 ¥299/3 月与企业版；产品页引用「世界 500 强产品经理」用户证言的营销风格较重，实际效果待实测。<span class="mt mt-fact">事实</span>+<span class="mt mt-op">观点</span></li>
+        <li><b>面得过</b>：最接近你想做的小程序形态（8 分钟/场、5–8 轮语音追问、中途可退出续答），且垂直押注国企央企——垂直化被验证能开小程序付费。它的充值降价动作（2026-11）说明小程序面试练习的价格战已经开始，你入场时定价别高于它。<span class="mt mt-fact">事实</span>+<span class="mt mt-op">观点</span></li>
+        <li><b>中公AI面试小程序</b>：真正的「小程序+AI 面试」流量验证者，但模式是「免费 AI + 千元级人工课」的漏斗，产品本身不是目的。对纯软件创业者不可复制，但验证了考公人群的巨大池子；若日后做公考结构化面试专项，它是必考样本。<span class="mt mt-op">观点</span></li>
+        <li><b>职悟空（智联）</b>：大厂把「AI 求职助手」做成平台级功能后，通用浅层功能（简历优化、通用题库）将长期免费化——独立产品必须躲进大厂不屑于深做的缝隙：特定人群（紧张脱敏）、特定深度（追问质量）、特定场景（考前一夜冲刺）。<span class="mt mt-op">观点</span></li>
+        <li><b>牛客</b>：技术岗心智最强、题库最真，但它的人群（程序员）对小程序生态依赖低、对 App/网页接受度高，正面进攻不划算；若做，建议从它覆盖弱的岗位方向（运营/市场/行政/国企）切入。<span class="mt mt-inf">推断</span></li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h3 class="fsub">4.4 核心技术逐项研究（对着两项目源码说话）</h3>
+      <p><b>实时 ASR。</b><span class="mt mt-fact">事实</span>DeepInterview 的 STT 默认 Deepgram nova-3（多语种，官方评测 ~250ms 首结果、自托管 GPU P50 首字 198ms——Deepgram 官方博客 2026）；ai-interviewer 用 nova-3 multi + BVC 降噪。两者都流式、低延迟。<span class="mt mt-fact">事实</span>中文侧没有完全等价的免费方案；候选为同声传译插件（流式、免费、60s 分段）、讯飞流式（¥14/万次）、腾讯云流式（¥3/h 起）。<span class="mt mt-inf">推断</span>小程序 MVP 用「分段流式」即可获得准实时字幕：PCM 帧 4KB（≈125ms@16kHz）上推，服务端聚到 1–2 秒粒度调流式 ASR；「说完整段再转」（SenseVoice 免费档）作为降级路径保留。</p>
+      <p style="margin-top:10px;"><b>TTS。</b><span class="mt mt-fact">事实</span>两项目都用 Cartesia sonic（西语系为主，官方语言矩阵含 zh 但效果未独立验证）；DeepInterview 本地路径用 Kokoro（无越南语音，英文 voice only——作者诚实标注）。<span class="mt mt-fact">事实</span>中文流式 TTS 现成可用的是 CosyVoice2-0.5B（SiliconCloud，¥105/M UTF-8 bytes，首包 150ms，支持方言音色）；微信同声传译插件的 textToSpeech 也可用但音色机械。<span class="mt mt-inf">推断</span>面试官音色是「紧张感」体验的关键变量，CosyVoice2 的指令控制（语速/情感/方言）值得进选型；TTS 音频在小程序侧用 wss 分片下行 + InnerAudioContext 顺序播即可，无需复杂封装。</p>
+      <p style="margin-top:10px;"><b>AI 对话编排。</b><span class="mt mt-fact">事实</span>DeepInterview live 轮次路径 = 一个快模型 + 5 个函数工具（save_answer / get_next_question / next_section / get_difficulty_hint / request_clarification）+ 2 个 persona handoff；指令注入刻意只含「候选摘要 + 当前题 + 近几轮」，禁止全量 CV/JD 入 prompt（live/interviewer.py build_instructions）。<span class="mt mt-fact">事实</span>ai-interviewer 是单图（llm → 条件路由 → tool_executor → 回 llm）。<span class="mt mt-op">观点</span>小程序服务端建议照抄 DeepInterview 的「题单驱动 + 两个工具」骨架：题单在开场前由一次 LLM 调用生成（岗位+简历要点+难度曲线+追问种子+评分量表），轮次内模型只做「听答 → 决定追问一次还是推进」。这把「AI 面试官」从自由发挥变成结构化执行，追问质量与评分可比性同时受益。</p>
+      <p style="margin-top:10px;"><b>VAD 与语义结束判断。</b><span class="mt mt-fact">事实</span>两项目都由 LiveKit Agents 内置 silero VAD + MultilingualModel 语义断句（agent.py:54-55；worker.py:520）解决「用户说完了没」。<span class="mt mt-fact">事实</span>小程序无现成等价物；可行替代：服务端对上行 PCM 帧跑轻量 VAD，静音 ≥1.2s 判定句尾，累计静音或语义完整（ASR 结果尾部无未完成短语）则触发追问；用户端「说完了」按钮是永远可用的兜底。<span class="mt mt-op">观点</span>「用户端可自行点击说完了」这个直觉完全正确，且应该是一期的<b>唯一</b>断句机制，语义断句是二期优化而非门槛。</p>
+      <p style="margin-top:10px;"><b>用户插话打断（barge-in）。</b><span class="mt mt-fact">事实</span>DeepInterview 用 LiveKit 1.5.x 默认 preemptive generation + 词门控（README 2026-06 口径："noise-robust, word-gated barge-in"；worker.py:753 注释确认）。<span class="mt mt-inf">推断</span>小程序路线的打断 = 「TTS 播放中收到新 VAD 语音 → 服务端终止当前 TTS 分片下发 → 处理新语音」。技术上不复杂（InnerAudioContext.stop() + 会话状态重置），难点在防误触（咳嗽/背景音），所以放二期，词门控逻辑（识别到实义词才打断）可后置到三期。</p>
+      <p style="margin-top:10px;"><b>评分与报告。</b><span class="mt mt-fact">事实</span>DeepInterview post 侧四件套：逐题 rubric 评分（LLM 按题的 target_competency 出 0–5 分+证据）→ 同 competency 平均合并 → 语言教练 → 报告；未回答的题跳过而不记 0 分（防止「没问到」污染总分，evaluator.py L128-152）；分数决定等级而非 LLM 自报（level_for_score）。<span class="mt mt-fact">事实</span>ai-interviewer 无评分。<span class="mt mt-op">观点</span>这套评分契约 + 「引用用户原话」（speakup review.go 已验证的摘录式设计）+ 「一条可执行改进」（竞品横评公认的稀缺项）三项组合，就是你报告层的完整规格。</p>
+    </div>
+
+    <div class="card">
+      <h3 class="fsub">4.5 中文语音能力专项（准确率/口音/延迟/噪声）</h3>
+      <ul class="tight">
+        <li><b>准确率</b>：<span class="mt mt-fact">事实</span>同声传译插件官方口径 95%+（百度百科引微信团队口径，2026-10）；第三方实测文给中文 97.2% 安静环境（百度智能云文，2025-10），另有 2026-07 实测文给出安静/办公/嘈杂三档环境分档数据（CSDN 转载，具体分档数值两家口径不一致，<b>并列存疑，未采单一值</b>）。<span class="mt mt-inf">推断</span>面试场景词汇集中在行业术语与人名项目名，决定体验的是<b>热词</b>而非通用准确率——讯飞支持应用级/会话级热词，自研链路可把 JD 关键词注入提示（部分 ASR 支持上下文偏置），这是比换模型更有效的准确率杠杆。</li>
+        <li><b>口音</b>：<span class="mt mt-fact">事实</span>插件支持川话（官方文档语种列表），粤语 zh_HK；讯飞方言矩阵最大。<span class="mt mt-inf">推断</span>对普通话不标准的用户（紧张时更明显），服务端可提供「识别置信度低 → 摘要确认」交互（「你是说 XX 吗」），这本身也是脱敏训练的一部分。</li>
+        <li><b>延迟</b>：<span class="mt mt-fact">事实</span>国外级联栈（Deepgram nova-3 + Claude Haiku + Cartesia Sonic-3.6）实测 550–700ms 端到端（Forasoft，2026-10）；插件官方 ≤300ms、实测文 4G ≤500ms（百度智能云文）。<span class="mt mt-inf">推断</span>小程序自研链路各段相加（上行 125ms 帧粒度 + ASR 首字 300–800ms + LLM 首 token 300–1000ms + TTS 首包 150ms + 播放缓冲）预计 <b>1.5–2.5s</b> 体感延迟——对面试官「停顿思考一下再追问」是可接受的，但对打断不友好；因此打断放二期。MVP 用按钮说完了，延迟压力瞬间归零。</li>
+        <li><b>噪声</b>：<span class="mt mt-fact">事实</span>speakup 生产排查已证实：低收音电平（峰值 ~6000，正常 12000+）会让所有模型解不出（2026-12-14 记录）。<span class="mt mt-fact">事实</span>DeepInterview 侧靠 LiveKit BVC 降噪。<span class="mt mt-inf">推断</span>小程序端应做<b>录音质量前置校验</b>：开始前 3 秒试音，检测电平与信噪比，低则提示「换个安静环境/靠近手机」——这是 speakup 已踩过的坑的直接复用，成本一天，能砍掉大半「识别不准」客诉。</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h3 class="fsub">4.6 微信小程序适配评估（逐模块）</h3>
+      <div class="scrollx"><table>
+        <tr><th>DeepInterview/ai-interviewer 模块</th><th>迁移判定</th><th>说明</th></tr>
+        <tr><td>LiveKit 实时房间（WebRTC）</td><td><span class="bad">不可直接迁移</span></td><td>小程序无 WebRTC；换 wss 帧流方案</td></tr>
+        <tr><td>LangGraph 编排</td><td>概念迁移，不必引框架</td><td>题单+工具循环用普通代码即可；Go 后端与 speakup 同栈</td></tr>
+        <tr><td>prep 管线（CV/JD/公司/差距/出题）</td><td><span class="good">可迁移，需裁剪</span></td><td>小程序场景砍掉公司网络调研（慢且贵），出题输入 = 岗位方向 + 用户自述/粘贴简历要点；一次 LLM 调用 10–20 秒可接受，配进度动画</td></tr>
+        <tr><td>评分契约 + 报告</td><td><span class="good">直接平移</span></td><td>schema 化 ScoreCard；未答题跳过、等级由分数推导两条规则照抄</td></tr>
+        <tr><td>多语言/语言包</td><td>暂不需要</td><td>中文单语</td></tr>
+        <tr><td>适配器 mock-first</td><td><span class="good">强烈建议保留</span></td><td>speakup 已有 MOCK_AI=1 smoke 习惯（AGENTS.md 冒烟纪律），模式一致</td></tr>
+        <tr><td>头像/数字人</td><td>放弃</td><td>成本高收益低；「AI 面试官头像+声纹」静态呈现即可</td></tr>
+        <tr><td>简历上传解析（markitdown+Gemini fallback）</td><td>二期</td><td>一期用粘贴文本；二期可试微信 OCR/文件 API</td></tr>
+      </table></div>
+      <p style="margin-top:12px;"><b>合规迁移项</b>（技术之外的适配）：小程序需企业主体 + ICP 备案；类目避开「求职/招聘」则定位「学习/效率工具」（<span class="mt mt-inf">推断</span>，需以最终功能形态咨询微信客服确认）；接入第三方大模型需其《算法备案》编号写入合作协议（微信开放社区 2025-11-17 口径）；语音采集需 scope.record 授权与隐私协议（《个人信息保护法》语境下音频属敏感信息，报告页加脱敏选项是加分项）。</p>
+    </div>
+
+    <div class="card">
+      <h3 class="fsub">4.7 目标用户需求深析</h3>
+      <p><span class="mt mt-fact">事实</span>数据骨架：应届生「定位模糊」69.3%、「自我介绍」痛点 46.6%（智联 2026-07）；86% 已用 AI 做简历/模拟面试、55% 担心能力退化、35% 拿到面试反而焦虑（前程无忧 2040 人样本，2026-09 转述）；2026 校招 AI 工具渗透率预计 95%（北森预测）。<span class="mt mt-inf">推断</span>三类目标人群的分层：</p>
+      <ol class="full">
+        <li><b>应届毕业生（主力付费池）</b>：秋招/春招季 2–6 周密集窗口，决策快、价格敏感（¥29–99 时长包比 ¥68 月订阅更适配「冲刺」心智）；真实场景是「明晚有 XX 公司面试，今晚要练三遍」。产品要优化的是<b>开练速度</b>（30 秒内从打开到第一题）与<b>岗位针对性</b>（行业题库包）。</li>
+        <li><b>缺工作经验者/转行者</b>：痛点在「经历包装」与「个人评价」，需要的是把简历要点转成口语化 STAR 叙事的训练，报告的「引用原话+改写示范」价值最高，复购靠「改完再练」。</li>
+        <li><b>面试紧张者（脱敏需求，最被低估）</b>：35% 数据的指向——他们不缺知识，缺「把紧张脱敏成习惯」的重复暴露。产品上对应：可无限重练同一套题、难度曲线从易到难、甚至「压力面试官」人设选项。这类用户复购率与口碑传播潜力最高（紧张感是社交话题）。</li>
+      </ol>
+      <p><span class="mt mt-op">观点</span>一期不做但应留钩子的：群面模拟（初阶职场人痛点，智联数据 30.9% 反问环节）、英文面试（面试猫占据的英文 niche 是验证过的细分）。</p>
+    </div>
+
+    <div class="card">
+      <h3 class="fsub">4.8 产品功能规划（融合全部调研结论）</h3>
+      <p><b>一期 MVP（验证付费，目标 4–6 周）</b></p>
+      <ol class="full">
+        <li>岗位选择：预设方向包（后端/前端/产品/运营/数据…）+ JD 粘贴；</li>
+        <li>出题：单次 LLM 生成 QuestionPlan（8–12 题、难度曲线、每题量表、追问种子），展示「为你定制了 X 题」（仪式感=付费理由的一部分）；</li>
+        <li>面试对话：逐题模式，用户按住说话/打字，<b>「说完了」按钮推进</b>；回答实时转文字上屏（SenseVoice 免费档整段转或插件流式）；</li>
+        <li>评分报告：逐 competency 评分 + 引用原话的逐题点评 + 一条可执行改进 + 完整文字稿折叠区（沿用 speakup 报告页交互）；</li>
+        <li>专项重练：从报告弱项一键生成 5 题专项卷；</li>
+        <li>计费：免费 1 场完整体验 + ¥9.9 单场 / ¥29 时长包（对齐面灵锚点下方）。</li>
+      </ol>
+      <p><b>二期（语音体验升级）</b>：PCM 帧流式 wss + 服务端 VAD 断句（静音 1.2s）+ CosyVoice2 流式追问播报 + 热词偏置 + 试音质检。<br>
+      <b>三期（差异化壁垒）</b>：打断/语义断句全双工、跨场次轻记忆（「上次你卡在分布式锁」）、简历诊断→面试→教练闭环、压力面试官人设、B 端高校就业中心导出版。</p>
+    </div>
+
+    <div class="card">
+      <h3 class="fsub">4.9 商业化测算</h3>
+      <p><b>单次 30 分钟语音面试变动成本</b>（<span class="mt mt-inf">推断</span>，2026-12 价格口径）</p>
+      <div class="scrollx"><table>
+        <tr><th>项</th><th>用量</th><th>成本估算</th><th>依据</th></tr>
+        <tr><td>ASR</td><td>30 分钟用户语音</td><td>讯飞口径 ≈¥0.05（30 次×¥0.0014）；腾讯云口径 ≈¥1.5（30h 包 ¥3/h）</td><td>xfyun.cn / 腾讯云价格 PDF</td></tr>
+        <tr><td>TTS</td><td>AI 约 1,500–2,000 字（≈6KB UTF-8）</td><td>≈¥0.6</td><td>¥105/百万字节（SiliconCloud 官宣）</td></tr>
+        <tr><td>LLM（出题+轮次+评分）</td><td>约 8–15 万 token</td><td>¥0.1–0.5（flash 级模型）</td><td>各云厂商 flash 档价</td></tr>
+        <tr><td>带宽</td><td>上行音频 16kHz×16bit≈32KB/s×30min≈57MB；下行 TTS 数 MB</td><td>固定带宽/流量包内摊薄，≈¥0.1–0.3</td><td>通用 CDN/带宽价</td></tr>
+        <tr><td><b>合计</b></td><td></td><td><b>≈¥0.9–3.0/场</b>（不含服务器固定成本与获客）</td><td>—</td></tr>
+      </table></div>
+      <p style="margin-top:12px;"><b>客单价可行性</b>：竞品锚点 ¥19.9–150（表 2）。建议双轨：C 端 ¥9.9 单场/¥29 时长包（毛利 >85%），秋招季 ¥68–99 「冲刺卡」（对标面试精灵月费）；B 端（高校就业中心/培训机构）按席位年费 ¥3,000–10,000（对标全才企业版 ¥9,999/年的下沿）。<span class="mt mt-inf">推断</span>若获客成本能压到 ¥10–20/付费用户（面试紧张话题的小红书/知乎内容获客 + 应届社群分发），单用户 LTV（平均 3–5 场 × 客单 ¥15）约 ¥45–75，单位经济模型成立；反过来说，<b>所有成本模型里最脆弱的变量是获客，不是毛利</b>。</p>
+    </div>
+
+    <div class="card">
+      <h3 class="fsub">4.10 小程序服务端架构草案（与 speakup 的复用关系）</h3>
+      <p><span class="mt mt-op">观点</span>/<span class="mt mt-inf">设计推断</span>以下为本报告基于源码研究给出的落地建议，非任何一方的现有事实。</p>
+      <pre class="arch">小程序端                          服务端（Go 单二进制，沿用 speakup 部署动线）
+┌───────────────┐                ┌──────────────────────────────────┐
+│ 面试页          │   HTTPS       │ /api/interview/start              │
+│  · 题单进度条   │ ────────────→ │   ① 取岗位包+用户输入(JD/简历要点)   │
+│  · 按住说话     │   HTTPS       │   ② LLM 一次生成 QuestionPlan 落库  │
+│  · 说完了按钮   │ ←──────────── │   ③ 返回 plan 概览（题数/方向）      │
+│  · 字幕上屏     │                │ /api/interview/turn               │
+│  · 音频播放     │   音频文件/     │   ① ASR(SenseVoice 或插件回调文本)  │
+└───────────────┘   文本上行       │   ② 会话编排：LLM 决定追问/推进      │
+                                  │   ③ TTS 播报文本回传(音频URL或文本)   │
+                                  │ /api/interview/report             │
+                                  │   逐题评分→competency合并→报告落库   │
+                                  └──────────────────────────────────┘</pre>
+      <p style="margin-top:12px;"><b>与 speakup 的复用清单</b>：<span class="mt mt-fact">事实</span>speakup 已有并可直接复用——小程序录音采集（RecorderManager 链路已在生产验证）、SiliconFlow ASR 调用与多模型重放校验经验、Go 单二进制 + embed 静态的部署形态、报告页「完整文字稿折叠区」交互（report.wxml）、收音电平质检的经验教训（round 194 案例）。<span class="mt mt-inf">推断</span>需要新写的是：会话编排层（题单游标 + 追问决策，约 200–400 行 Go）、评分契约 schema 与 prompt 组（借鉴 DeepInterview post/evaluator.py 两条确定性规则）、计费（复用 quota_ledger 账本思路——speakup 已确立「账本是配额唯一真相」的设计，直接沿用）。二期把「整段转写」升级为「wss 帧流 + 讯飞/腾讯云流式」时，API 形状不变，只换 ASR 实现——这正是从 DeepInterview 学来的适配器模式的直接收益。</p>
+    </div>
+
+    <div class="card">
+      <h3 class="fsub">4.11 评分契约与报告规格（可直接开工的规格）</h3>
+      <p><span class="mt mt-op">观点</span>/<span class="mt mt-inf">设计推断</span>结合 DeepInterview 源码与竞品横评的「好报告三条标准」（引用原话、指出散掉的段落、给一条可执行改法），报告层规格建议如下：</p>
+      <ol class="full">
+        <li><b>ScoreCard schema</b>：<code>{ overall_score, coverage_pct, competencies: [{ name, score(0-5), level(由分数推导,禁LLM自报), evidence(引用原话片段), model_answer, next_action }] }</code>。两条硬规则照抄 DeepInterview：competency 强制取自题目预设（防漂移）、未回答的题跳过不记 0 分（防「没问到」污染总分）。</li>
+        <li><b>逐题点评三件套</b>：引用一句用户原话（speakup review.go 的「逐字摘录」约束同样适用）+ 一个具体问题（「这段缺了结果量化」而非「逻辑有待加强」）+ 一条下次可执行的改法（「用『任务-动作-数字结果』结构重讲一遍，数字放最后」）。</li>
+        <li><b>报告页呈现</b>：顶部总分与雷达图 → 逐 competency 卡片 → 「最值得重练的 3 题」入口（直接生成专项卷）→ 完整文字稿折叠区。免费版给总分+第一题点评，付费解锁全量——这是竞品验证过的转化位。<span class="mt mt-fact">事实</span>面灵/面试精灵/全才均采用类似免费-付费切分，见第二章表 2。</li>
+        <li><b>报告生成的成本控制</b>：评分逐题并发（DeepInterview 限 4 并发）、单题独立失败不拖垮整场（隔离原则同 evaluator.py L138-144），全场评分控制在 3–4 万 token、¥0.1–0.3 以内。</li>
+      </ol>
+    </div>
+
+    <!-- 五、未来判断 -->
+    <h3 class="fsec" id="f5">五、未来判断（两轴合并后的推演）</h3>
+    <div class="card">
+      <p><b>过去的路径依赖如何影响未来</b>：DeepInterview 证明了「契约先行 + provider 解耦 + 重活前置」是单人可维护的 AI 面试产品最优结构，但也暴露了「LiveKit 重实时栈」在轻终端（小程序）上的不可移植——这个依赖恰恰为你留出了差异化空间：国内小程序原生、按钮驱动、弱网友好的面试陪练，目前（本次检索范围内）没有与独立产品同一定位的成熟玩家。国内竞品的路径依赖则是「按分钟计费」（继承自实时辅助场景），它天然排斥「反复重练」——而重练恰是紧张脱敏的核心动作，按场次/时长包计费的「无限重练」卡就是针对这个依赖的反向设计。</p>
+      <p style="margin-top:12px;"><b>未来最可能的三条路径</b>：</p>
+      <p style="margin-top:10px;"><b>路径 A · 「语音全真模拟」路线（体验驱动）</b><br>
+      做法：二期技术全量落地，主打「戴上耳机就是真面试」。前提：① 自研链路体感延迟稳定 &lt;2s 且追问自然；② 打断误触率低；③ 通过类目与算法备案合规关。预警信号：上线后「开口率」（首次真实语音作答的用户占比）&lt;40%，说明用户在语音环节流失，路线证伪；或 ASR 成本占比 &gt;15% 说明供应链选择失误。该路线天花板高（体验壁垒），但风险集中、周期长。</p>
+      <p style="margin-top:10px;"><b>路径 B · 「练习工具+报告质量」路线（内容驱动，主推）</b><br>
+      做法：MVP 按上文一期规划，语音用按键说话，把资源砸在评分报告与专项重练的质量上。前提：① 评分报告能持续产出「引用原话+可执行改法」（LLM prompt 工程而非模型能力问题）；② 题库包覆盖 5–8 个主流岗位方向；③ 定价锚在竞品下方但报告质量在其上方。预警信号：免费转付费率 &lt;3%（锚点错位或报告没打动人）；或竞品把「引用原话式报告」补齐（2026 年下半年起各家迭代很快，需月度盯防面灵/职悟空更新）。该路线 4–6 周可验证，失败成本低，是默认起点；即使最终走向 A，B 也是必经的验证段。</p>
+      <p style="margin-top:10px;"><b>路径 C · 「B2B/B2B2C」路线（渠道驱动）</b><br>
+      做法：以 C 端产品为样板，向高校就业中心、培训机构、公考机构输出白标/席位版。前提：① C 端跑通且数据好看（练习场次、提分曲线）；② 拿到第一批种子机构（就业指导老师是关键节点人）；③ 支持多租户与教师看板。预警信号：C 端 12 个月获客成本 &gt;客单价（转向 B 端求生）；或 B 端客户要求「AI 面试结果用于选拔」——那会触发人力资源与算法合规的更重监管，应坚持「练习、不选拔」的边界。中公的打法证明教育机构的流量池真实存在，但也警示：B 端合作方可能把你当获客钩子而非长期工具。</p>
+    </div>
+
+    <!-- 六、仍待确认的问题 -->
+    <h3 class="fsec" id="f6">六、仍待确认的问题（按证据规则如实列出）</h3>
+    <div class="card">
+      <ol class="full">
+        <li><b>微信同声传译插件的商用配额与 SLA</b>：官方文档有「配额限制」字样但未给出具体数字；免费插件能否支撑商业化产品规模，需向微信平台确认。<span class="mt mt-unv">暂未核实</span></li>
+        <li><b>SenseVoice-Small 在 SiliconFlow 当前是否仍免费</b>：免费口径来自发布期宣传，价格页以当期为准；且它无流式，仅适合降级路径。<span class="mt mt-need">需复核</span></li>
+        <li><b>牛客 AI 模拟面试个人侧定价</b>：横评文明确写「个人侧额度未覆盖」，需注册实测。<span class="mt mt-unv">暂未核实</span></li>
+        <li><b>职悟空付费档与语音面试能力范围</b>：仅见「限时免费试用」表述。<span class="mt mt-unv">暂未核实</span></li>
+        <li><b>「学习工具」定位下求职招聘类目是否完全豁免《人力资源服务许可证》</b>：微信官方答复只覆盖了「提供求职/招聘服务」情形；建议以最终功能清单（含「岗位选择」是否算求职服务）咨询小程序类目客服，取得书面口径。<span class="mt mt-inf">推断</span>，需官方确认。</li>
+        <li><b>拟用模型服务商的深度合成算法备案编号清单</b>（SiliconFlow / 讯飞 / 腾讯云 / 火山引擎各自现状），以及合作协议是否需逐模型列名。<span class="mt mt-need">需逐一核实</span></li>
+        <li><b>小程序端录音帧流的机型兼容矩阵</b>：掘金文证实 mp3 帧模式部分端不可用、PCM 可行，但覆盖 iOS/Android/HarmonyOS 的系统性测试尚无公开数据。<span class="mt mt-need">需自测</span></li>
+        <li><b>DeepInterview 社区可持续性</b>：近 3 个月仅 dependabot 与零星 PR，单人项目有停更风险；若计划借鉴其后续演进，需确认作者 roadmap（hosted demo 是否落地）。<span class="mt mt-inf">基于 API 数据推断</span></li>
+        <li><b>国外「实时面试辅助」类产品（LockedIn/Parakeet 等）在国内的合规风险</b>：此类「面试时实时作弊辅助」在国内平台生态属灰色地带，本报告未将其列为对标对象；若市场出现类似国内跟随者，需评估对「练习类」产品的认知污染。<span class="mt mt-op">观点</span></li>
+        <li><b>面试紧张话题的内容获客成本实测</b>：¥10–20/付费用户的假设未经验证，需 MVP 期小额投流测试。<span class="mt mt-inf">推断</span></li>
+      </ol>
+    </div>
+
+    <!-- 附：信源清单 -->
+    <h3 class="fsec" id="fsrc">附：本报告的一手与二手信源清单</h3>
+    <div class="card">
+      <p><b>一手（源码/官方）</b>：DeepInterview 仓库（README、docs/ARCHITECTURE.md、.env.example、live/interviewer.py、live/guard.py、post/evaluator.py、prep/nodes.py、worker.py，本地克隆 2026-12-15）；ai-interviewer 仓库（agent.py、graph.py、README）；GitHub API 两仓库元数据与提交历史（2026-12-15 取）；微信开放文档·同声传译插件、RecorderManager；讯飞开放平台产品页（语音听写大模型 V2.0）；腾讯云语音识别价格/计费文档；SiliconCloud 官方公众号（SenseVoice/CosyVoice2 发布文）；网信办算法备案答疑 PDF（2026-11-06）；微信开放社区类目 FAQ（2025-09 / 2025-11-17）。</p>
+      <p style="margin-top:10px;"><b>二手（转述/评测，已标注日期）</b>：上观新闻转述智联《2026 职场人求职盲区调研报告》（2026-07-13）；中国日报网转述前程无忧/北森数据（2026-09-07）；IT之家职悟空评测（2026-08-18）；博客园四产品横评（2026-11-18）；元宝渠道竞品价格取页（面灵/简小派/面试精灵/全才官网，2026-11/12）；网易转载 ParakeetAI 价格文（2026-12-11）；百度智能云同声传译插件实测文（2025-09/10，口径与官方不一致处已并列）；掘金 PCM 帧流文（2026-04-26）；Forasoft LiveKit 延迟文（2026-10）；LiveKit 官方教程（2026 取）。</p>
+    </div>
+
+  </section>
+
+  <footer>
+    <div class="src">
+      <b>信源与口径：</b>本页是《AI 面试微信小程序横纵分析深度调研报告（2026-12-15）》的大白话改编版。数字口径：两个 GitHub 仓库为本地克隆一手源码（2026-12-15 取）；竞品价格取自各官网与评测文（2026-11/12）；用户数据来自智联、前程无忧、北森等调研的转述页；微信能力口径取自官方开放文档。不同来源数字冲突处已在原报告中并列标注。完整证据链与"待确认问题"清单见原报告：
+      <code>docs/research/ai-interview-miniprogram-deep-research-20261215.md</code>
+    </div>
+    <p style="text-align:center; margin-top:14px;">— 完 —</p>
+  </footer>
+</div>
+
+<script>
+  // 阅读进度条
+  window.addEventListener('scroll', function(){
+    var h = document.documentElement;
+    var p = (h.scrollTop) / (h.scrollHeight - h.clientHeight) * 100;
+    document.getElementById('prog').style.width = p + '%';
+  }, {passive:true});
+</script>
+</body>
+</html>

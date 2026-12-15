@@ -1745,13 +1745,15 @@ test('M33', '动作门三态（橱窗版）：门禁关=直放；开+未激活=�
   d = await t.data()
   t.ok(d.gateSheetOpen === true, '点模块卡弹兑换码卡（gateSheetOpen=true）')
   t.ok(!!(await page.$('.gsheet')), '弹卡 DOM 已渲染（.gsheet）')
+  t.ok(!(await page.$('.gsheet-later')), '「先看看」按钮已移除（v0.2.41 只留遮罩收卡）')
+  t.ok(!!(await page.$('.gsheet-row')), '对标布局：兑换按钮与输入框同行（.gsheet-row）')
   await t.shot('m33-home-gate-sheet')
-  // 「先看看」收卡：不跳页，留在橱窗
-  const later = await page.$('.gsheet-later')
-  await later.tap()
+  // 收卡走逻辑层直调（t.call）：遮罩中心点在小视口可能被弹卡盖住，元素 tap 不可靠
+  await t.call('closeGateSheet')
   await sleep(400)
   d = await t.data()
-  t.ok(d.gateSheetOpen === false, '「先看看」收卡（gateSheetOpen=false）')
+  t.ok(d.gateSheetOpen === false, '收卡（gateSheetOpen=false）')
+  t.ok(d.kbHeight === 0, '收卡复位键盘高度（kbHeight=0）')
   t.ok((await t.path()) === 'pages/home/home', '收卡后仍在首页（未跳二级页）')
 
   // 态三：门禁开 + 已激活 —— 点模块卡直放（弹卡不再出现）

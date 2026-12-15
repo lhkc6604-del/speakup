@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>数字人视频面试官 · 小程序落地深度调研（2026-12-15）</title>
+<style>
+:root{
+  --bg:#0f1420; --card:#1a2233; --card2:#202b40; --ink:#e8edf6; --dim:#9aa8c0;
+  --blue:#4f8ff7; --green:#3ecf8e; --orange:#f5a623; --red:#f06060; --purple:#a78bfa; --cyan:#38bdf8;
+}
+*{box-sizing:border-box; margin:0; padding:0;}
+body{background:var(--bg); color:var(--ink); font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif; line-height:1.75; font-size:16px;}
+.wrap{max-width:860px; margin:0 auto; padding:0 20px 80px;}
+#prog{position:fixed; top:0; left:0; height:3px; background:linear-gradient(90deg,#4f8ff7,#38bdf8,#a78bfa); width:0; z-index:99;}
+/* hero */
+.hero{background:linear-gradient(135deg,#16233d 0%,#1d3a5f 55%,#274063 100%); border-radius:0 0 28px 28px; padding:56px 24px 44px; text-align:center;}
+.hero .tag{display:inline-block; background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.25); border-radius:99px; padding:4px 16px; font-size:13px; color:#cfe0ff; margin-bottom:18px;}
+.hero h1{font-size:30px; line-height:1.4; letter-spacing:1px;}
+.hero h1 b{color:#7cc4ff;}
+.hero .sub{color:#b9c8e0; margin-top:12px; font-size:15px;}
+.bignums{display:flex; gap:14px; justify-content:center; margin-top:30px; flex-wrap:wrap;}
+.bn{background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.16); border-radius:16px; padding:16px 22px; min-width:200px;}
+.bn .n{font-size:26px; font-weight:700; color:#7cc4ff;}
+.bn .t{font-size:13px; color:#b9c8e0; margin-top:4px;}
+/* toc */
+.toc{background:var(--card); border-radius:16px; padding:22px 26px; margin:26px 0;}
+.toc h3{font-size:15px; color:var(--dim); margin-bottom:12px;}
+.toc ol{margin-left:20px;}
+.toc li{margin:6px 0;}
+.toc a{color:#8fc2ff; text-decoration:none;}
+/* sections */
+h2.lesson{font-size:22px; margin:52px 0 8px; padding-left:14px; border-left:5px solid var(--blue);}
+h2.lesson .no{color:var(--blue); margin-right:8px;}
+.lead{color:var(--dim); font-size:14.5px; margin-bottom:18px;}
+.card{background:var(--card); border-radius:16px; padding:22px 24px; margin:16px 0;}
+.card h4{font-size:16.5px; margin-bottom:10px; color:#cfe0ff;}
+.card p{margin:8px 0;}
+.grid2{display:grid; grid-template-columns:1fr 1fr; gap:14px;}
+.grid3{display:grid; grid-template-columns:1fr 1fr 1fr; gap:14px;}
+@media(max-width:640px){.grid2,.grid3{grid-template-columns:1fr;}}
+.good{border-left:4px solid var(--green);}
+.warn{border-left:4px solid var(--orange);}
+.bad{border-left:4px solid var(--red);}
+.info{border-left:4px solid var(--blue);}
+.pill{display:inline-block; border-radius:99px; padding:2px 12px; font-size:12.5px; margin:0 6px 6px 0;}
+.pill.g{background:rgba(62,207,142,.15); color:#5fe0a8; border:1px solid rgba(62,207,142,.4);}
+.pill.o{background:rgba(245,166,35,.13); color:#f5b84f; border:1px solid rgba(245,166,35,.4);}
+.pill.r{background:rgba(240,96,96,.13); color:#ff8a8a; border:1px solid rgba(240,96,96,.4);}
+.pill.b{background:rgba(79,143,247,.14); color:#7cb3ff; border:1px solid rgba(79,143,247,.4);}
+/* tables */
+table{width:100%; border-collapse:collapse; margin:14px 0; font-size:14px;}
+th{background:#243352; color:#cfe0ff; text-align:left; padding:9px 10px; font-weight:600;}
+td{padding:9px 10px; border-bottom:1px solid #2a3854; vertical-align:top;}
+tr:last-child td{border-bottom:none;}
+.num{white-space:nowrap; font-variant-numeric:tabular-nums;}
+/* flow diagram (pure CSS) */
+.flow{display:flex; flex-direction:column; gap:0; margin:18px 0;}
+.frow{display:flex; align-items:stretch; gap:10px; justify-content:center; flex-wrap:wrap;}
+.fbox{background:var(--card2); border:1.5px solid #33456b; border-radius:12px; padding:12px 16px; text-align:center; min-width:150px; flex:1;}
+.fbox .h{font-weight:700; font-size:14.5px; color:#a9d3ff;}
+.fbox .d{font-size:12.5px; color:var(--dim); margin-top:4px;}
+.fbox.hot{border-color:var(--blue); background:rgba(79,143,247,.1);}
+.farrow{text-align:center; color:#5b6f96; font-size:18px; padding:2px 0; line-height:1.2;}
+.fsplit{display:flex; gap:10px; justify-content:center; margin:6px 0;}
+/* steps strip */
+.steps{display:flex; gap:0; margin:18px 0; flex-wrap:wrap;}
+.step{flex:1; min-width:130px; position:relative; background:var(--card2); border:1px solid #33456b; padding:14px 14px 12px; text-align:center;}
+.step:first-child{border-radius:12px 0 0 12px;}
+.step:last-child{border-radius:0 12px 12px 0;}
+.step+.step{border-left:none;}
+.step .idx{display:inline-block; width:24px; height:24px; border-radius:50%; background:var(--blue); color:#fff; font-size:13px; line-height:24px; font-weight:700; margin-bottom:6px;}
+.step .h{font-weight:700; font-size:14px;}
+.step .d{font-size:12px; color:var(--dim); margin-top:4px;}
+/* bars */
+.bar{margin:10px 0;}
+.bar .lbl{display:flex; justify-content:space-between; font-size:13.5px; margin-bottom:4px;}
+.bar .track{background:#243352; border-radius:8px; height:22px; overflow:hidden;}
+.bar .fill{height:100%; border-radius:8px; background:linear-gradient(90deg,#4f8ff7,#38bdf8);}
+.bar .fill.o{background:linear-gradient(90deg,#f5a623,#f7c55f);}
+.bar .fill.g{background:linear-gradient(90deg,#3ecf8e,#6fe3b1);}
+.bar .fill.p{background:linear-gradient(90deg,#a78bfa,#c4b0ff);}
+.bar .fill.r{background:linear-gradient(90deg,#f06060,#ff8a8a);}
+/* evidence tags */
+.mt{display:inline-block; font-size:11.5px; border-radius:6px; padding:1px 8px; margin-right:6px; vertical-align:1px; white-space:nowrap;}
+.mt-fact{background:rgba(79,143,247,.16); color:#7cb3ff; border:1px solid rgba(79,143,247,.45);}
+.mt-inf{background:rgba(245,166,35,.14); color:#f5b84f; border:1px solid rgba(245,166,35,.45);}
+.mt-op{background:rgba(167,139,250,.14); color:#b8a4ff; border:1px solid rgba(167,139,250,.45);}
+.mt-unv{background:rgba(240,96,96,.13); color:#ff8a8a; border:1px solid rgba(240,96,96,.45);}
+.mt-need{background:rgba(245,196,95,.14); color:#f5c45f; border:1px solid rgba(245,196,95,.5);}
+.src{color:#6b7a96; font-size:12px; margin-top:6px; word-break:break-all;}
+.src a{color:#7ba6d9;}
+code{background:#243352; border-radius:5px; padding:1px 7px; font-size:13.5px; color:#a9d3ff; font-family:Menlo,Consolas,monospace;}
+/* avatar demo */
+.avatar-demo{display:flex; gap:18px; justify-content:center; margin:20px 0; flex-wrap:wrap;}
+.phone{width:250px; background:#0a0e16; border:2px solid #33456b; border-radius:26px; padding:16px 14px; text-align:center;}
+.phone .title{font-size:12px; color:var(--dim); margin-bottom:10px;}
+.face{width:130px; height:130px; margin:0 auto; border-radius:14px; background:linear-gradient(160deg,#2c3a58,#1d2a44); position:relative; overflow:hidden;}
+.face .eye{position:absolute; top:38px; width:14px; height:14px; border-radius:50%; background:#dfe8f5; animation:blink 4.2s infinite;}
+.face .eye.l{left:38px;} .face .eye.r{right:38px;}
+@keyframes blink{0%,92%,100%{transform:scaleY(1);}95%{transform:scaleY(.08);}}
+.face .mouth{position:absolute; left:50%; bottom:26px; transform:translateX(-50%); width:34px; height:14px; border-radius:0 0 20px 20px; background:#8f2f38; animation:talk 1.1s infinite;}
+@keyframes talk{0%,100%{height:6px;}50%{height:16px;}}
+.face .badge{position:absolute; right:6px; bottom:6px; font-size:10px; background:rgba(0,0,0,.55); color:#cfd8e8; border-radius:5px; padding:1px 6px;}
+.phone .caption{font-size:12px; color:var(--dim); margin-top:10px; line-height:1.6;}
+/* divider + full report */
+.divider{text-align:center; margin:64px 0 30px; color:#5b6f96;}
+.divider hr{border:none; border-top:1px dashed #33456b; margin:14px 0;}
+.fsec{font-size:20px; color:#cfe0ff; margin:36px 0 8px; padding-left:12px; border-left:4px solid var(--purple);}
+.fsub{font-size:16.5px; color:#9fc6f2; margin:22px 0 6px;}
+.fullcard{background:var(--card); border-radius:14px; padding:20px 22px; margin:14px 0; font-size:14.5px;}
+footer{text-align:center; color:#5b6f96; font-size:13px; margin-top:60px;}
+ul.tight{margin-left:22px;}
+ul.tight li{margin:5px 0;}
+</style>
+</head>
+<body>
+<div id="prog"></div>
+<div class="hero">
+  <span class="tag">深度调研 · 第 2 弹 · 2026-12-15</span>
+  <h1>把 AI 面试官做成<b>微信视频通话</b>的样子<br>能不能做？能不能过审？复刻谁？花多少钱？</h1>
+  <div class="sub">数字人视频面试官小程序落地调研 —— 审核规则 × 同类产品 × 技术路线 × 成本核算</div>
+  <div class="bignums">
+    <div class="bn"><div class="n">能过审</div><div class="t">但要备齐 4 样材料<br>个人主体不行</div></div>
+    <div class="bn"><div class="n">0 个完全对标</div><div class="t">小程序里没有 1:1 视频通话式<br>数字人面试官（全网检索范围内）</div></div>
+    <div class="bn"><div class="n">¥3~6 / 场</div><div class="t">数字人方案单场变动成本<br>（30 分钟，月 900 场摊薄）</div></div>
+  </div>
+</div>
+
+<div class="wrap">
+
+<div class="toc">
+  <h3>目录 · 大白话 8 课（下方分隔线后附完整版全细节）</h3>
+  <ol>
+    <li><a href="#l1">先拆解：你要做的到底是什么东西</a></li>
+    <li><a href="#l2">最重要的问题：小程序审核能不能过？</a></li>
+    <li><a href="#l3">市面上有没有同类小程序？对标在哪？</a></li>
+    <li><a href="#l4">为什么没人做？是没想到还是被卡死？</a></li>
+    <li><a href="#l5">技术怎么实现：四条路线，从 ¥0 到实时</a></li>
+    <li><a href="#l6">成本核算：一场面试到底花多少钱</a></li>
+    <li><a href="#l7">复刻清单 + 落地路线图</a></li>
+    <li><a href="#l8">还没搞清楚的事（老实话）</a></li>
+    <li><a href="#full">📚 完整版报告（全部证据与来源）</a></li>
+  </ol>
+</div>
+
+<!-- ============ 第 1 课 ============ -->
+<h2 class="lesson" id="l1"><span class="no">第 1 课</span>先拆解：你要做的到底是什么东西</h2>
+<p class="lead">你脑子里的画面是：点开小程序，像接了个微信视频电话，对面坐着一个真人模样的面试官，会眨眼、会张嘴说话、会点头，问你问题，你开口回答。这个东西拆开其实是两层：</p>
+
+<div class="avatar-demo">
+  <div class="phone">
+    <div class="title">你要做的画面（示意）</div>
+    <div class="face">
+      <div class="eye l"></div><div class="eye r"></div>
+      <div class="mouth"></div>
+      <div class="badge">数字人</div>
+    </div>
+    <div class="caption">面试官在"说话"（嘴部动画）<br>每隔几秒眨眼（眼部动画）<br>右下角：合规要求的"数字人"角标<br>（此图为纯 CSS 动画示意，非最终效果）</div>
+  </div>
+  <div class="phone">
+    <div class="title">微信视频通话的样子（参照）</div>
+    <div class="face" style="filter:grayscale(.4);">
+      <div class="eye l"></div><div class="eye r"></div>
+      <div class="mouth" style="animation:none; height:6px;"></div>
+    </div>
+    <div class="caption">全屏对方面部 + 底部挂断/静音按钮<br>小窗是自己的摄像头画面<br>「神似形不似」：结构可以像，视觉皮肤要自己设计</div>
+  </div>
+</div>
+
+<div class="grid2">
+  <div class="card info">
+    <h4>一层：脸（看得见的部分）</h4>
+    <p>一个"会动的数字人视频"：待机时眨眼、微点头；说话时嘴型跟着语音同步。技术名叫 <b>数字人驱动 / Talking Head</b>。有两种给法——云端实时渲染推流（最像视频通话），或服务端生成视频片段回放（延迟几秒，但便宜很多）。</p>
+  </div>
+  <div class="card info">
+    <h4>二层：脑（听不见但决定体验的部分）</h4>
+    <p>你说的话 → 语音识别（ASR）→ 大模型（LLM）决定追问什么 → 语音合成（TTS）出声音 → 声音再驱动那张脸动嘴。上一轮调研已经验证过整条链路（speakup 的录音/ASR/报告管线直接能复用），<b>这次新增的只有"脸"</b>。</p>
+  </div>
+</div>
+
+<div class="card warn">
+  <h4>一个马上要说的丑话 <span class="mt mt-op">观点</span></h4>
+  <p>「1:1 复刻微信视频通话的界面」有著作权风险——微信的通话界面是腾讯自己的设计。正确姿势是<b>结构神似</b>（全屏面试官、底部操作条、小窗自己、秒接感），但配色、按钮形状、字体、动效全部自己设计。这不影响体验，还顺便避开了"仿冒微信"的审核驳回理由。</p>
+</div>
+
+<!-- ============ 第 2 课 ============ -->
+<h2 class="lesson" id="l2"><span class="no">第 2 课</span>最重要的问题：小程序审核能不能过？</h2>
+<p class="lead">直接给结论：<b>能过审，微信没有封死这条路，但门槛比普通小程序高一大截。</b>规则是白纸黑字写在微信官方文档里的，不是猜的。要过四道关：</p>
+
+<div class="steps">
+  <div class="step"><span class="idx">1</span><div class="h">主体关</div><div class="d">企业 or 个体工商户<br>个人主体直接出局</div></div>
+  <div class="step"><span class="idx">2</span><div class="h">类目关</div><div class="d">深度合成-AI问答<br>深度合成-AI换脸</div></div>
+  <div class="step"><span class="idx">3</span><div class="h">资质关</div><div class="d">算法备案<br>第三方备案+合作协议</div></div>
+  <div class="step"><span class="idx">4</span><div class="h">标识关</div><div class="d">AI 生成显著标注<br>数字人全程挂角标</div></div>
+</div>
+
+<div class="card">
+  <h4>第 1 关：主体 —— 个人开发者不能上 <span class="mt mt-fact">事实</span></h4>
+  <p>微信官方明确：深度合成类服务类目<b>个人主体尚未开放</b>，必须企业或个体工商户主体。微信开放社区里，官方运营对多个咨询的回复都是同一句话，连微信自家的「AI 小程序成长计划」评论区都写着"请申请一个个体工商户"。<b>解法：注册个体工商户（成本约 0，代办几百块）。</b></p>
+  <div class="src">来源：<a href="https://developers.weixin.qq.com/community/develop/doc/000eac48498a3084b3902193a69409">微信开放社区·深度合成类目修改指引（官方，2023-11）</a>；<a href="https://developers.weixin.qq.com/community/develop/doc/000240324d04c0da3b74f179b61401">AI 成长计划个人主体被拒帖（2025-12）</a></div>
+</div>
+
+<div class="card">
+  <h4>第 2 关：类目 —— 数字人视频归「深度合成-AI换脸」 <span class="mt mt-fact">事实</span></h4>
+  <p>你的小程序里至少有两个 AI 能力，各配一个类目：</p>
+  <table>
+    <tr><th>你的功能</th><th>归哪个类目</th><th>官方适用范围原文</th></tr>
+    <tr><td>大模型生成问题、追问、报告</td><td><b>深度合成-AI问答</b></td><td>"适用于提供文本深度合成技术（如：AI问答）等相关服务"</td></tr>
+    <tr><td>数字人面试官画面（视频）</td><td><b>深度合成-AI换脸</b></td><td>"适用于提供视频深度合成技术（如：AI换脸视频）等相关服务"</td></tr>
+  </table>
+  <p>如果走"实时推流"路线（第 4 课方案 A/C），还要用 <code>live-player</code> 组件拉数字人视频流，这个组件<b>只对特定类目开放</b>（社交-直播 / 教育-在线视频课程 / 医疗 / 金融 / IT 科技多方通信等，非个人主体），需在后台"接口设置"自助开通；展示数字人视频一般还要补「文娱-其他视频」类目 <span class="mt mt-fact">事实</span>。<b>解法：第一期走方案 B（video 组件播视频片段），video 组件所有类目都能用，绕开这关。</b></p>
+  <div class="src">来源：<a href="https://developers.weixin.qq.com/miniprogram/dev/component/live-player">微信开放文档·live-player 组件（类目白名单表）</a>；<a href="https://developers.weixin.qq.com/community/develop/doc/0000604e6e0d1806714402a9d66000">开放社区·数字人展示需补文娱-其他视频类目（官方回复，2025-11）</a></div>
+</div>
+
+<div class="card">
+  <h4>第 3 关：资质 —— 算法备案，有两条现成的路 <span class="mt mt-fact">事实</span></h4>
+  <p>《互联网信息服务深度合成管理规定》要求生成合成类算法备案。你不用自己训练模型，所以不用自己备案，两条路 2 选 1：</p>
+  <table>
+    <tr><th>路线</th><th>材料</th><th>耗时/费用</th></tr>
+    <tr><td><b>第三方备案 + 合作协议</b><br>（模型供应商出）</td><td>① 技术主体的《互联网信息服务算法备案》（生成合成类）<br>② 小程序主体与技术主体的合作协议——协议里必须写上【算法名称】或【算法应用场景】或【备案编号】</td><td>腾讯云/阿里云客服可开，需走内部审批，几天到两周，免费 <span class="mt mt-fact">事实</span></td></tr>
+    <tr><td><b>深度合成服务《在用证明》</b></td><td>证明须含【小程序主体】【appid】【订单有效期】【算法备案号】——实操上是在微信小程序后台「服务市场」购买服务拿订单截图</td><td>当天下单当天拿，费用即服务费 <span class="mt mt-fact">事实</span></td></tr>
+  </table>
+  <p>真实驳回案例里，卡人的全是<b>材料细节</b>：合同上模型名和备案库里的名字差一个字被驳回；备案截图糊了被驳回。第三次交对了一天过审。没有人因为"做了数字人"本身被永久禁止 <span class="mt mt-fact">事实</span>。</p>
+  <div class="src">来源：<a href="https://developers.weixin.qq.com/miniprogram/product/material/shenduhecheng/Aiwenda.html">微信开放文档·开放的服务类目（深度合资质要求原文）</a>；<a href="https://zhuanlan.zhihu.com/p/2110142160133681251">知乎·两次被驳回全记录（2026-11）</a>；<a href="https://news.qq.com/rain/a/20250804A078F800">腾讯新闻·服务市场订单截图实操（2025-08）</a></div>
+</div>
+
+<div class="card">
+  <h4>第 4 关：标识 —— 2025 年 9 月起的强制国标 <span class="mt mt-fact">事实</span></h4>
+  <p>《人工智能生成合成内容标识办法》（2025-09-01 施行，配套强制性国标 GB 45438-2025）要求：AI 生成的内容必须显式标识。落到你的产品上就三件事：</p>
+  <ul class="tight">
+    <li>AI 提问页面标注"AI 生成 / 人工智能生成"字样</li>
+    <li><b>数字人展示区域全程持续显示"数字人"角标</b>（国家网信办《数字虚拟人信息服务管理办法》征求意见稿同样要求全程持续标识）——就像上面示意图右下角那个小标签</li>
+    <li>面试报告等 AI 生成文本开头注明 AI 生成</li>
+  </ul>
+  <div class="src">来源：<a href="https://zhuanlan.zhihu.com/p/1945846107314815681">知乎·AI 新规 9 月 1 日施行解读（2025-09）</a>；<a href="https://jnzstatic.cs.com.cn/zzb/htmlInfo/118833.html">中证报·数字虚拟人管理办法征求意见（2026-04）</a></div>
+</div>
+
+<div class="card good">
+  <h4>审核总判断</h4>
+  <p><span class="mt mt-inf">推断</span> 结论：这条路<b>是通的</b>。证据链：① 官方规则明确、路径完整，有大量成功上架的 AI 小程序（AI问答/绘画/换脸类都有过审先例）；② 驳回案例全部是材料问题（名字不一致、截图糊、协议不全），可修复；③ 市场上已有 AI 面试类小程序在运营（智面星、云生涯Max 等，见第 3 课），说明该场景能过审。真正的门槛是<b>慢</b>（类目审核 1-7 天/次，备案材料来回改）而不是<b>不可能</b>。</p>
+  <p><span class="mt mt-need">需复核</span> 一个未完全确认的点：求职面试训练小程序能否避开「人力资源服务许可证」（上一轮调研判断定位成"练习工具"可绕开，本次未见反例，但仍建议类目申请前先用小程序后台"联系客服"人工确认一次类目组合）。</p>
+</div>
+
+<!-- ============ 第 3 课 ============ -->
+<h2 class="lesson" id="l3"><span class="no">第 3 课</span>市面上有没有同类小程序？对标在哪？</h2>
+<p class="lead">搜了豆包、元宝、知乎三个渠道 + 高校就业网 + 产品官网，把找到的所有"AI 面试 + 数字人沾边"的产品摊开：</p>
+
+<div class="card">
+<h4>对标全景表（按"像你想要的样子"的程度排序）</h4>
+<table>
+<tr><th>产品</th><th>平台</th><th>数字人形态</th><th>和你要做的差在哪</th></tr>
+<tr><td><b>智面星</b><br>（北京夸克互娱）</td><td>小程序 + App</td><td>AI 面试官以文字/语音读题，<b>用户录视频回答</b>；数字人形态在线下面试舱/面试屏（2025-12 起进高校招聘会）</td><td><b>最接近的对标</b>：同为小程序 AI 面试。但小程序里没有数字人视频画面，面试官不"露脸"</td></tr>
+<tr><td><b>就业星 / 即构就业星</b></td><td>App + 小程序</td><td>"数字人考官即将读题"——数字人出现在读题环节</td><td>小程序端轻量使用；数字人只在读题，未见全流程视频通话式交互</td></tr>
+<tr><td><b>易面试</b></td><td>App</td><td>"数字人沉浸对练"，出题含专业/行为/压力题</td><td>数字人体验被评价"沉浸"，但它是 App 不是小程序，"数字人对设备有要求"</td></tr>
+<tr><td><b>面搭</b></td><td>网页端</td><td>数字人 HR 交互面试 + 压力面试模式（连续质疑、打断）</td><td>不在微信生态；验证了"数字人 + 压力面"玩法成立</td></tr>
+<tr><td><b>猎聘"多面"·陶思睿</b><br>（2022 推出）</td><td>企业端系统</td><td>3D 数字面试官，自动互动交流 + 评估报告</td><td>面向企业招聘（B 端），不做 C 端练习</td></tr>
+<tr><td><b>TRAE 社区 demo</b><br>（个人作品，2026-07）</td><td>小程序 + Web 管理端</td><td><b>Wav2Lip 数字人口播提问</b>，语音/文字双模式回答</td><td><b>证明有人想到并在做</b>，但只是个人 demo，未商业运营</td></tr>
+<tr><td>陪面搭子 / 云生涯Max / 牛客AI面试 / UP求职 / 鹅来面 / 职悟空</td><td>小程序 / App / 网页</td><td>无数字人（文字 + 语音对话）</td><td>验证了 C 端练习需求真实存在（云生涯Max 8 个月 4555 人次），但都停在"看不见的脸"</td></tr>
+</table>
+<div class="src">来源：智面星官网 aiqtools.cn 及百度百科；马鞍山学院就业网·就业星攻略（2025-09）；黄冈新闻网·AI 面试工具横评（2026-10）；Clove 横评·易面试（2026-08）；中国日报·多面陶思睿（2023-08）；TRAE 社区帖（2026-07）；江西科技学院·云生涯Max（2026-11）。逐一可溯，完整版见文末。</div>
+</div>
+
+<div class="card info">
+  <h4>对标结论</h4>
+  <p><span class="mt mt-fact">事实</span> 全网检索范围内（豆包/元宝/知乎/官网/高校渠道），<b>没有发现任何一个小程序做到"打开像接微信视频电话、对面数字人面试官全程露脸说话"的完整形态</b>。</p>
+  <p><span class="mt mt-fact">事实</span> 近似元素全都存在且被验证：数字人面试官（面搭/易面试/多面）、小程序承载（智面星）、压力面玩法（面搭）、C 端付费意愿（各家会员制）。<b>没人把这三块拼在一起。</b></p>
+  <p><span class="mt mt-op">观点</span> 复刻策略因此明确：交互骨架学<b>微信视频通话</b>（用户最熟悉的仪式感），面试官人设与压力面玩法学<b>面搭</b>，小程序载体与答题流程学<b>智面星</b>，技术底座抄不了就自建（第 5 课）。</p>
+</div>
+
+<!-- ============ 第 4 课 ============ -->
+<h2 class="lesson" id="l4"><span class="no">第 4 课</span>为什么没人做？是没想到还是被卡死？</h2>
+<p class="lead">这个问题决定了你的机会有多大。答案藏在成本表和技术链里，三个门槛叠一起，劝退了大部分独立开发者——但每一关都有解：</p>
+
+<div class="grid3">
+  <div class="card warn">
+    <h4>门槛一：钱是按月收的</h4>
+    <p>实时数字人不按场收费，<b>按"并发路数"包月/包天</b>：腾讯云交互数智人 140 元/天/并发；阿里云 2D 全链路 3000 元/月/路。早期用户少时，一天只来 3 个客人也要付一整天的钱。<span class="mt mt-fact">事实</span></p>
+  </div>
+  <div class="card warn">
+    <h4>门槛二： 材料链又长又细</h4>
+    <p>个体户主体 → 深度合成两类目 → 算法备案/在用证明 → AI 标识改造，环环相扣。有开发者光审核就折腾一个月，被驳回两次全因材料细节。<span class="mt mt-fact">事实</span></p>
+  </div>
+  <div class="card warn">
+    <h4>门槛三：技术链是真长</h4>
+    <p>小程序没有 WebRTC API、拿不到原始音频帧、锁屏就断流——实时语音面试本身就要绕开一堆坑（上轮调研已探明），再叠数字人驱动，全链路工程量翻倍。<span class="mt mt-fact">事实</span></p>
+  </div>
+</div>
+
+<div class="card good">
+  <h4>所以，机会是真的</h4>
+  <p><span class="mt mt-inf">推断</span> 没人做 ≠ 做不了。审核层面有明确的官方路径和大量过审先例；技术层面 TRAE 社区已有个人 demo 跑通（Wav2Lip 数字人提问 + 小程序答题）；成本层面预渲染方案能把数字人费用从"包月 3000"压到"一场 3 块钱"（第 6 课）。<b>卡住大家的是"实时"二字——而用户对面试官的实时性要求其实很低。</b>真人面试官想一下再回答，天经地义；延迟 2~4 秒完全可以用"面试官在思考"来掩护。这是整个方案里最值钱的一个洞察。</p>
+</div>
+
+<!-- ============ 第 5 课 ============ -->
+<h2 class="lesson" id="l5"><span class="no">第 5 课</span>技术怎么实现：四条路线</h2>
+<p class="lead">从最便宜到最像视频通话，四条路线。推荐两步走：先 B（快速上线验证），数据好再上 A。</p>
+
+<div class="card">
+<h4>路线总览</h4>
+<table>
+<tr><th>路线</th><th>数字人怎么来</th><th>像不像视频通话</th><th>需要 live-player 权限</th><th>单场增量成本</th><th>适合</th></tr>
+<tr><td><b>D 纸片人</b></td><td>静态照片 + 序列帧（眨眼帧切换、嘴型开合两帧）纯前端</td><td>★☆☆☆☆ 一看就是动画</td><td>不需要</td><td>≈0 元</td><td>验证需求的最快 MVP</td></tr>
+<tr><td><b>B 视频片段连播</b><br><span class="pill g">主推一期</span></td><td>待机循环视频 + 服务端实时生成"回答视频"（LivePortrait/Wav2Lip 驱动）</td><td>★★★★☆ 有 2~4 秒"思考"延迟</td><td>不需要（video 组件即可）</td><td>≈1~3 元</td><td>正式一期产品</td></tr>
+<tr><td><b>C 端渲染 3D</b></td><td>阿里云 3D 端渲染方案（H5 引擎在手机上渲染）</td><td>★★★☆☆ 3D 但不如真人像</td><td>看推流方式</td><td>≈2~4 元<br>(1000/月/路)</td><td>想要 3D 卡通风格</td></tr>
+<tr><td><b>A 实时云渲染</b><br><span class="pill o">二期目标</span></td><td>腾讯云/阿里云数字人云端渲染，实时推流，live-player 拉流</td><td>★★★★★ 真·视频通话感</td><td>需要（类目白名单）</td><td>≈5~14 元</td><td>付费版/数据验证后</td></tr>
+</table>
+</div>
+
+<h3 class="fsub">主推方案 B 的完整链路（一张图看懂）</h3>
+<div class="card">
+<div class="flow">
+  <div class="frow">
+    <div class="fbox hot"><div class="h">用户开口回答</div><div class="d">小程序录音（按键说话 / 说完了）</div></div>
+    <div style="align-self:center;color:#5b6f96;">→</div>
+    <div class="fbox"><div class="h">ASR 语音识别</div><div class="d">SenseVoice，SiliconFlow 免费</div></div>
+    <div style="align-self:center;color:#5b6f96;">→</div>
+    <div class="fbox"><div class="h">LLM 出下一句</div><div class="d">题目 + 回答 → 追问/新题 + 评分要点</div></div>
+  </div>
+  <div class="farrow">↓</div>
+  <div class="frow">
+    <div class="fbox"><div class="h">TTS 语音合成</div><div class="d">CosyVoice2 流式，出面试官声音</div></div>
+    <div style="align-self:center;color:#5b6f96;">→</div>
+    <div class="fbox hot"><div class="h">数字人驱动生成</div><div class="d">LivePortrait/Wav2Lip：拿 TTS 音频<br>驱动面试官人脸视频 → 生成回答片段</div></div>
+    <div style="align-self:center;color:#5b6f96;">→</div>
+    <div class="fbox"><div class="h">小程序 video 连播</div><div class="d">待机循环视频 → 无缝切回答片段 → 回到待机</div></div>
+  </div>
+</div>
+<p style="font-size:13.5px;color:var(--dim);">关键点：生成片段的 2~4 秒里，界面显示"面试官正在思考…"（配纸笔小动画），用户感知完全自然。<b>video 组件不需要任何特殊类目权限</b>，这就绕开了审核里最麻烦的 live-player 白名单关。</p>
+</div>
+
+<div class="card info">
+  <h4>方案 B 的两个实现细节</h4>
+  <p><b>① 待机循环视频</b>：一次预生成（1~2 分钟面试官"眨眼+点头+微笑"循环，含音轨留空），几个风格版本备着，费用一次性几十元或自己渲染，零边际成本。</p>
+  <p><b>② 驱动引擎选型</b>：LivePortrait（快手开源）单帧推理约 15ms，RTX 4090 上可实时；Wav2Lip 更老但稳。租 4090 约 2~3 千元/月；也可以直接用云厂商的数字人视频生成 API 按量付费。6~8GB 显存即可跑（LivePortrait 推荐 16GB 但 8GB 能跑）。</p>
+  <div class="src">来源：<a href="https://www.visionstory.ai/zh-cn/open-source/liveportrait">VisionStory·LivePortrait 指南</a>；<a href="https://docs.clore.ai/guides/talking-heads/liveportrait.md">Clore·LivePortrait 硬件要求</a>；<a href="https://www.ainomam.com/post/ai-avatar-generator-open-source-20260807">开源 Talking Avatar 对比</a></div>
+</div>
+
+<div class="card info">
+  <h4>如果走方案 A（二期）：实时数字人的现成货架</h4>
+  <table>
+    <tr><th>供应商</th><th>产品</th><th>价格</th><th>说明</th></tr>
+    <tr><td>腾讯云</td><td>智能数智人·交互版（2D 精品）</td><td><b>140 元/天/并发</b>（约 5.9 元/小时）</td><td>唇形语音同步、表情动作拟人、aPaaS 接口；按天买弹性最好</td></tr>
+    <tr><td>阿里云</td><td>数字人实时交互 2D 全链路</td><td><b>3000 元/月/路</b></td><td>已整合 ASR+TTS+LLM+驱动，一条龙</td></tr>
+    <tr><td>阿里云</td><td>3D 端渲染交互（万相数字人）</td><td><b>1000 元/月/路</b></td><td>H5 引擎端渲染，推流成本极低</td></tr>
+    <tr><td>腾讯云</td><td>TRTC 小程序 SDK</td><td>包月 625 元起（含 11 万分钟）</td><td>小程序音视频通话官方方案，另有现成「AI 面试场景方案」文档可抄架构</td></tr>
+  </table>
+  <div class="src">来源：<a href="https://cloud.tencent.cn/product/ivh">腾讯云智能数智人产品页</a>；<a href="https://help.aliyun.com/zh/avatar/avatar-application/product-overview/price-videochat-2d">阿里云 2D 计费文档</a>；<a href="https://help.aliyun.com/zh/avatar/avatar-application/product-overview/price-videochat-3d">阿里云 3D 计费文档</a>；<a href="https://cloud.tencent.com/document/product/647/85386">TRTC 包月计费</a>；<a href="https://intl.cloud.tencent.com/zh/document/product/1228/74700">腾讯云 AI 面试方案文档</a></div>
+</div>
+
+<!-- ============ 第 6 课 ============ -->
+<h2 class="lesson" id="l6"><span class="no">第 6 课</span>成本核算：一场面试到底花多少钱</h2>
+<p class="lead">假设：单场面试 30 分钟，上线后日均 30 场（月 900 场）。数字人并发按"一天总共被用 900×30÷60 = 450 分钟"摊。</p>
+
+<div class="card">
+<h4>单场变动成本对比（30 分钟一场）</h4>
+<div class="bar"><div class="lbl"><span>方案 A · 腾讯云实时数字人（140/天÷30场）+ TRTC</span><span class="num">≈ ¥5.9 /场</span></div><div class="track"><div class="fill r" style="width:98%"></div></div></div>
+<div class="bar"><div class="lbl"><span>方案 B · GPU 自部署驱动（2500/月÷900场）+ TTS/LLM</span><span class="num">≈ ¥3.1 /场</span></div><div class="track"><div class="fill o" style="width:52%"></div></div></div>
+<div class="bar"><div class="lbl"><span>方案 B · 用云 API 生成视频（按量，约 0.8~1 元/分钟话术）</span><span class="num">≈ ¥25 /场</span></div><div class="track"><div class="fill p" style="width:100%"></div></div></div>
+<div class="bar"><div class="lbl"><span>方案 D · 纸片人（纯前端）</span><span class="num">≈ ¥0.3 /场</span></div><div class="track"><div class="fill g" style="width:5%"></div></div></div>
+<p style="font-size:13px;color:var(--dim);margin-top:8px;">注意第三行：直接用云厂商"文本生成数字人视频"API（约 20 元/分钟生成价）按量付费是<b>最贵的坑</b>——那是给营销号批量做口播视频的定价，不是给交互产品的。方案 B 自部署 GPU 就是为了绕开它。</p>
+</div>
+
+<div class="card">
+<h4>月固定成本（上线期，方案 B 为主）</h4>
+<table>
+<tr><th>项目</th><th>月费用</th><th>说明</th></tr>
+<tr><td>GPU 租赁（RTX 4090 单卡）</td><td>¥2000~3000</td><td>LivePortrait/Wav2Lip 推理；日 450 分钟实时量单卡够用，冗余靠排队</td></tr>
+<tr><td>应用服务器（可复用 speakup 现有）</td><td>¥0~100</td><td>Go 单二进制，现有服务器直接加模块</td></tr>
+<tr><td>LLM + TTS + ASR</td><td>≈¥300</td><td>900 场 × 单场 0.3 元左右（上轮调研口径）</td></tr>
+<tr><td>对象存储 + CDN（视频片段）</td><td>≈¥200</td><td>片段短时缓存 + 热点待机视频走 CDN</td></tr>
+<tr><td>个体工商户记账报税</td><td>¥0~200</td><td>自记账 0，代账约 200</td></tr>
+<tr><td><b>合计</b></td><td><b>≈¥2600~3800 / 月</b></td><td>按 900 场摊 ≈ <b>¥3~4 / 场</b></td></tr>
+</table>
+</div>
+
+<div class="card">
+<h4>一次性成本</h4>
+<table>
+<tr><th>项目</th><th>费用</th><th>耗时</th></tr>
+<tr><td>个体工商户注册</td><td>0~500 元</td><td>3~7 天</td></tr>
+<tr><td>ICP 备案</td><td>0</td><td>1~2 周（与开发并行）</td></tr>
+<tr><td>域名 + SSL</td><td>≈100 元/年</td><td>当天</td></tr>
+<tr><td>算法备案合作协议（找腾讯云/阿里云开）</td><td>0（需先有云服务订单）</td><td>几天~两周</td></tr>
+<tr><td>面试官形象制作（录真人出镜 1~2 分钟素材）</td><td>0~2000 元（兼职演员 or 自己人）</td><td>1 天</td></tr>
+<tr><td>类目审核往返（预计 2~3 次驳回重提）</td><td>0</td><td>预留 3~4 周</td></tr>
+</table>
+</div>
+
+<div class="card good">
+  <h4>成本总判断 <span class="mt mt-inf">推断</span></h4>
+  <p>方案 B 全月固定 ≈3000 元。若定价 19.9 元/月卡（对齐竞品锚点），<b>月 150 个付费用户即覆盖全部技术成本</b>；按行业转化率 3~5% 反推，月活 3000~5000 可打平——这在上轮调研的竞品流量水平（高校渠道单校月千级）之内。数字人不是成本问题，<b>获客才是</b>，和上轮结论一致。</p>
+</div>
+
+<!-- ============ 第 7 课 ============ -->
+<h2 class="lesson" id="l7"><span class="no">第 7 课</span>复刻清单 + 落地路线图</h2>
+
+<div class="card">
+<h4>1:1 复刻拆解清单（拆到能直接排开发的粒度）</h4>
+<table>
+<tr><th>#</th><th>交互细节（对标微信视频通话的体感）</th><th>实现方式</th></tr>
+<tr><td>1</td><td>点"开始面试"→ 0.5 秒内进入全屏面试官画面（秒接感）</td><td>待机视频预加载 + <code>video</code> 自动播放</td></tr>
+<tr><td>2</td><td>面试官待机时自然眨眼、偶尔点头微笑</td><td>待机循环视频（预生成）</td></tr>
+<tr><td>3</td><td>面试官说话时嘴型同步、头部微动</td><td>TTS 音频驱动 LivePortrait 生成片段</td></tr>
+<tr><td>4</td><td>右下角小窗显示用户自己摄像头画面</td><td>同层渲染 <code>camera</code> 组件小窗（可关）</td></tr>
+<tr><td>5</td><td>底部操作条：挂断（结束面试）/ 静音 / 切换镜头</td><td>原生组件条，样式自设计</td></tr>
+<tr><td>6</td><td>面试官"思考"时打点动画（2~4 秒）</td><td>片段生成期间的过渡 UI</td></tr>
+<tr><td>7</td><td>用户按住说话 / 点击"我说完了"交麦</td><td>复用 speakup 现有录音交互</td></tr>
+<tr><td>8</td><td>左上角实时字幕（面试官的话）</td><td>TTS 文本同步下发渲染</td></tr>
+<tr><td>9</td><td>右上角"数字人"角标 + 开场"本面试官为 AI 生成"提示</td><td>合规标识（强制）</td></tr>
+<tr><td>10</td><td>挂断后 10 秒内出面试报告入口</td><td>复用 speakup 报告管线</td></tr>
+</table>
+<p style="font-size:13px;color:var(--dim);">其中 1/2/3/6/8/9 是"像不像视频通话"的六个决定性细节；4/5/7/10 speakup 已有近成品。</p>
+</div>
+
+<div class="card">
+<h4>三期落地路线</h4>
+<div class="steps">
+  <div class="step"><span class="idx">1</span><div class="h">一期 · 语音 MVP（2~3 周）</div><div class="d">方案 D 纸片人 + speakup 全链路复用<br>同步办：个体户、ICP、合作协议、类目材料<br>目的：验证"练习场景"转化，零数字人成本</div></div>
+  <div class="step"><span class="idx">2</span><div class="h">二期 · 数字人上线（3~4 周）</div><div class="d">方案 B：真形象 + 待机视频 + 驱动片段<br>补：深度合成-AI换脸类目、AI 标识改造<br>目的：把"体感"拉满，上付费</div></div>
+  <div class="step"><span class="idx">3</span><div class="h">三期 · 实时化（可选）</div><div class="d">方案 A：腾讯云交互数智人 + live-player<br>补：live-player 类目权限、TRTC 包月<br>目的：付费版/企业版卖点</div></div>
+</div>
+<p style="font-size:13.5px;color:var(--dim);">合规材料从第一天就并行办（最慢的链路），代码开发不等它——一期功能可以在体验版先跑通。</p>
+</div>
+
+<div class="card warn">
+  <h4>三条红线（做完再想会哭的那种）</h4>
+  <ul class="tight">
+    <li><b>形象来源</b>：面试官人脸必须用<b>授权真人录制</b>或<b>完全合成脸</b>，绝不能用"长得像某明星"的脸——深度合成对肖像授权是执法重点 <span class="mt mt-fact">事实</span></li>
+    <li><b>不能定位成"替你去面试"</b>：智面星的"AI 面试精灵"（实时提示答案）走的是灰色地带；你的产品定位写"练习工具"，报告页写"不构成就业承诺"，避开招聘中介资质 <span class="mt mt-op">观点</span></li>
+    <li><b>数字人角标全程不撤</b>：验收时按"录屏 10 分钟角标必须在"标准自查 <span class="mt mt-fact">事实</span></li>
+  </ul>
+</div>
+
+<!-- ============ 第 8 课 ============ -->
+<h2 class="lesson" id="l8"><span class="no">第 8 课</span>还没搞清楚的事（老实话）</h2>
+<div class="card">
+<ul class="tight">
+  <li><b>求职练习小程序的最终类目组合</b>：工具 vs 教育 vs 文娱-其他视频的组合没有官方成文先例，需提审前用小程序后台人工客服确认 <span class="mt mt-need">需复核</span></li>
+  <li><b>live-player 白名单里"IT 科技-多方通信"是否适用</b>面试场景：官方表格里有此条目但适用范围描述需逐字核对 <span class="mt mt-need">需复核</span></li>
+  <li><b>《数字虚拟人信息服务管理办法》正式稿何时落地</b>：目前是征求意见稿（2026-04），正式稿可能加码标识/安全评估要求 <span class="mt mt-unv">暂未核实</span></li>
+  <li><b>LivePortrait 在 3090/4090 上生成 20 秒片段的实际耗时与并发上限</b>：官方称 15ms/帧，但含前后处理，需实测 <span class="mt mt-unv">暂未核实</span></li>
+  <li><b>微信审核对"面试官数字人 + 摄像头采集用户画面"组合的态度</b>：涉及人脸信息采集，隐私协议与《个保法》敏感个人信息同意书要备好 <span class="mt mt-need">需复核</span></li>
+  <li><b>腾讯云"深度合成在用证明"对 SenseVoice/CosyVoice 这类模型的覆盖情况</b>：SiliconFlow 上的开源模型是否已在备案库，需逐个查算法备案库 <span class="mt mt-unv">暂未核实</span></li>
+</ul>
+</div>
+
+<!-- ================= 完整版 ================= -->
+<div class="divider">
+  <hr>
+  <div style="font-size:13px; letter-spacing:2px;">以下为完整版报告 · 全部证据与来源 · 大白话版的每一句都能在这里溯源</div>
+  <hr>
+</div>
+<a id="full"></a>
+
+<div class="fullcard">
+<h3 class="fsec" style="margin-top:0;">报告信息</h3>
+<p><b>主题</b>：微信小程序内实现「微信视频通话式数字人 AI 面试官」的落地可行性调研</p>
+<p><b>日期</b>：2026-12-15 ｜ <b>方法</b>：横纵分析法（纵向：规则与产品的来龙去脉；横向：同类产品与技术方案按统一维度比较）｜ <b>信源</b>：微信开放文档/开放社区（官方）、腾讯云/阿里云官方文档与产品页、知乎实操帖（权威 4 级）、高校就业网一手材料、产品官网、腾讯/新华/中国日报等媒体报道</p>
+<p><b>证据规则</b>：一手来源优先；【事实】= 有明确来源可查；【推断】= 基于事实的逻辑推导；【观点】= 分析判断；【暂未核实】= 检索未获直接证据；【需复核】= 有线索但需官方/实测确认。冲突信息并列呈现。标注"全网检索范围内"的结论仅限本次检索渠道。</p>
+</div>
+
+<div class="fullcard">
+<h3 class="fsec">一、核心结论（8 条）</h3>
+<ol style="margin-left:22px;">
+<li><b>审核可行性：通，但门槛高</b>。微信官方对深度合成类目有完整的成文规则（类目定义、资质 2 选 1、标识要求），非禁令而是资质审查。【事实】</li>
+<li><b>个人主体不可行</b>。深度合成类目明确不对个人开放，需企业/个体工商户主体；个体工商户是最低成本合规路径。【事实】</li>
+<li><b>数字人视频归「深度合成-AI换脸」类目</b>（视频深度合成），LLM 对话归「深度合成-AI问答」类目，两样都要。【事实】</li>
+<li><b>资质走第三方备案 + 合作协议或《在用证明》</b>，均有社区成功案例；驳回集中在材料细节（名称不一致、截图模糊），可修复。【事实】</li>
+<li><b>无完全对标小程序</b>：全网检索范围内，"视频通话式数字人面试官"在小程序中未见完整实现；但数字人面试官（面搭/易面试/多面）、小程序 AI 面试（智面星）、个人技术 demo（TRAE/Wav2Lip）均存在。【事实】</li>
+<li><b>没人做的原因是三重门槛叠加</b>（实时数字人按并发包月的成本结构、合规材料链、小程序实时音视频技术限制），不是审核死结。【推断】</li>
+<li><b>推荐方案 B（预渲染待机 + 实时驱动片段 + video 连播）</b>：绕开 live-player 类目白名单与 TRTC 包月，单场变动成本 ≈3 元，2~4 秒生成延迟用"面试官思考"掩护。【推断】</li>
+<li><b>成本不是瓶颈，获客才是</b>：月固定 ≈3000 元，150 个 19.9 元/月付费用户打平；与上轮调研"商业化瓶颈在获客"结论一致。【推断】</li>
+</ol>
+</div>
+
+<div class="fullcard">
+<h3 class="fsec">二、审核规则全梳理（官方原文级）</h3>
+<h4 class="fsub">2.1 类目与资质要求（微信开放文档·开放的服务类目）</h4>
+<table>
+<tr><th>类目</th><th>适用范围（官方原文）</th><th>资质要求（官方原文摘要）</th></tr>
+<tr><td>深度合成-AI问答</td><td>"适用于提供文本深度合成技术（如：AI问答）等相关服务"</td><td>2 选 1：① 自研：小程序主体的《互联网信息服务算法备案》（生成合成类）；② 第三方：技术主体的备案 + 合作协议（须含算法名称/应用场景/备案编号），或《在用证明》（含小程序主体、appid、订单有效期、备案号）</td></tr>
+<tr><td>深度合成-AI换脸</td><td>"适用于提供视频深度合成技术（如：AI换脸视频）等相关服务"</td><td>同上结构</td></tr>
+<tr><td>深度合成-拟人化互动</td><td>"模拟自然人人格特征、思维模式和沟通风格的<b>持续性的情感互动</b>服务"</td><td>算法备案 + 公示机理覆盖"情感照护、陪伴、支持"——<b>面试训练工具不属此列</b>，不应选此类的"情感陪伴"定位【推断】</td></tr>
+</table>
+<p>注：2026-06 起施行的《人工智能拟人化互动服务管理暂行办法》（国家网信办等五部门令第 21 号）对"拟人化互动服务"新增安全评估义务；面试练习为工具属性、非情感陪伴，原则上不触发，但产品文案应避免"AI 朋友陪你聊"类表述。【事实+推断】</p>
+<h4 class="fsub">2.2 组件权限（live-player/live-pusher）</h4>
+<p>官方 live-player 文档：仅对特定类目开放（社交-直播、社交-直播表演、教育-在线视频课程、医疗、金融、汽车、政府主体、IT 科技相关条目等），需先过类目审核再在"接口设置"自助开通；个人主体不在范围。开放社区官方回复：涉及视频播放/实时音视频（含数字人展示）需补「文娱-其他视频」类目。video 组件播 mp4/HLS 无此限制。【事实】</p>
+<h4 class="fsub">2.3 内容标识（2025-09-01 施行）</h4>
+<p>《人工智能生成合成内容标识办法》+ 强制性国标 GB 45438-2025：显式标识（文本/音频/图片/视频/虚拟场景各有形态要求，虚拟场景需"首次加载及持续服务过程中循环提示"）+ 隐式标识（元数据）。《数字虚拟人信息服务管理办法（征求意见稿）》（2026-04）要求数字虚拟人展示区域<b>全程持续</b>显示含"数字人"字样的显著提示。【事实】</p>
+<h4 class="fsub">2.4 真实驳回案例（社区一手）</h4>
+<ul style="margin-left:22px;">
+<li>合同算法模型名称与备案库名称不一致 → 驳回（知乎·Bowen Tan，2026-11）</li>
+<li>供应商备案截图模糊 → 驳回；第三次提交一天过审（同上）</li>
+<li>达摩院算法材料 + 不完整合作协议 → 驳回（开放社区官方回复，2025-08）</li>
+<li>用 DeepSeek 但拿不出对应协议 → 被要求补深度合成-AI创作类目（开放社区，2026-06）</li>
+<li>微信 AI 成长计划邀请个人开发者参与，但提审时因个人主体无深度合成类目被拒，官方建议注册个体工商户（开放社区，2025-12）</li>
+</ul>
+<p><b>结论</b>：所有可见驳回均为材料问题，无"数字人面试"场景被禁案例。【事实】</p>
+</div>
+
+<div class="fullcard">
+<h3 class="fsec">三、同类产品完整对比（对标库）</h3>
+<table>
+<tr><th>产品</th><th>平台/主体</th><th>数字人能力</th><th>商业模式</th><th>来源</th></tr>
+<tr><td>智面星</td><td>小程序+App（北京夸克互娱）</td><td>AI 面试官读题（文字/语音）；数字人在面试舱/面试屏（线下）</td><td>高校 B 端渠道 + C 端功能；官网宣传 10 万+ 场次、2 万+ offer、另有"AI 面试精灵"实时辅助</td><td>官网/百度百科/高校就业网/中新社</td></tr>
+<tr><td>就业星（即构）</td><td>App+小程序</td><td>"数字人考官即将读题"</td><td>高校 B 端</td><td>马鞍山学院就业中心（2025-09）</td></tr>
+<tr><td>易面试</td><td>App</td><td>数字人沉浸对练</td><td>免费+内购（报告 3~8 元）</td><td>Clove 横评（2026-08）</td></tr>
+<tr><td>面搭</td><td>网页</td><td>数字人 HR + 压力面试 + 断点续练</td><td>免费基础+订阅</td><td>黄冈新闻网横评（2026-10）</td></tr>
+<tr><td>猎聘多面·陶思睿</td><td>企业端</td><td>3D 数字面试官（2022）</td><td>B 端 ATS 一体</td><td>中国日报（2023-08）</td></tr>
+<tr><td>TRAE 社区 demo</td><td>小程序+Web 管理端</td><td>Wav2Lip 数字人口播提问 + 题库管理 + 全流程管理</td><td>个人作品（2026-07）</td><td>TRAE 官方社区帖</td></tr>
+<tr><td>云生涯Max</td><td>小程序</td><td>无数字人；测评+简历+AI 面试</td><td>高校采购；8 个月 4555 人次</td><td>江西科技学院（2026-11）</td></tr>
+<tr><td>陪面搭子</td><td>小程序</td><td>无数字人；月卡 30 次模拟面试</td><td>C 端订阅；明确声明"不构成就业承诺、不提供招聘中介"——与我们合规话术同款</td><td>reallylink.com 官网</td></tr>
+</table>
+<p>缺口判断【推断】：① C 端小程序 + 数字人视频通话形态 = 空位；② 近似元素全被独立验证，组合风险低；③ 竞品数字人产品均未做到微信生态内的"视频通话体感"，差异化空间明确。</p>
+</div>
+
+<div class="fullcard">
+<h3 class="fsec">四、技术方案详解</h3>
+<h4 class="fsub">4.1 方案 B 链路（一期主推）</h4>
+<p>录音（复用 speakup）→ ASR（SenseVoiceSmall，SiliconFlow 免费）→ LLM 生成追问与评分要点 → TTS（CosyVoice2，流式首包 ~150ms）→ LivePortrait/Wav2Lip 以 TTS 音频驱动面试官人像生成回答片段（LivePortrait 单帧 ~15ms、8GB 显存可跑、推荐 16GB；语言无关，质量取决于 TTS）→ 小程序 <code>video</code> 连播：待机循环视频 ⇄ 回答片段无缝切换 → 字幕文本同步渲染。片段生成期显示"思考中"过渡动画。</p>
+<h4 class="fsub">4.2 方案 A 链路（二期可选）</h4>
+<p>腾讯云智能数智人（交互版，aPaaS 接口）云端渲染推流 → 小程序 <code>live-player</code>（flv，RTC/live 模式）拉流 → 音频上行可走 TRTC 小程序 SDK（需包月套餐 625 元/月起，基础版含 11 万分钟）或自建 wss 通道。注意微信小程序限制：锁屏/切后台断流、无原始 PCM 帧回调（ASR 必须云端）、不支持 WebRTC API。【事实】</p>
+<h4 class="fsub">4.3 价格事实表</h4>
+<table>
+<tr><th>项目</th><th>价格</th><th>来源</th></tr>
+<tr><td>腾讯云 交互数智人 2D 精品</td><td>140 元/天/并发（约 5.9 元/小时）</td><td>腾讯云产品页</td></tr>
+<tr><td>腾讯云 播报数智人（生成视频）</td><td>1200 元/小时（20 元/分钟）</td><td>腾讯云产品页</td></tr>
+<tr><td>腾讯云 AIGC 数字人直播生成</td><td>42 元/分钟（视频）、6 元/分钟（直播生成）</td><td>腾讯云 CDN 文档</td></tr>
+<tr><td>阿里云 2D 全链路实时交互</td><td>3000 元/月/路（含 ASR/TTS/LLM/驱动）</td><td>阿里云计费文档</td></tr>
+<tr><td>阿里云 3D 端渲染交互</td><td>1000 元/月/路；3D 云渲染 4800 元/月/路</td><td>阿里云计费文档</td></tr>
+<tr><td>腾讯云 TRTC 包月</td><td>基础版 625 元/月（11 万分钟）起</td><td>TRTC 计费文档</td></tr>
+<tr><td>阿里云 AI 实时交互（无数字人）</td><td>约 0.009 元/分钟（ARTC，中国大陆）</td><td>阿里云 IMS 文档</td></tr>
+</table>
+<h4 class="fsub">4.4 数字人形象来源</h4>
+<p>三条路：① 真人录制 1~2 分钟出镜素材 → 小样本克隆（合规前提：肖像授权协议）；② 云厂商官方形象库（腾讯/阿里预置形象，授权干净，推荐首选）；③ 完全合成脸。风险红线：使用可识别的未授权真人形象属结构性合规不可行。【事实+推断】</p>
+</div>
+
+<div class="fullcard">
+<h3 class="fsec">五、成本与定价推演</h3>
+<p><b>关键结构洞察</b>：云厂商"文本→数字人视频"API 按分钟计费（20~42 元/分钟）面向的是营销视频生产，用于交互产品单场即 600~1200 元——不可用。交互数字人按并发包月/包天（140/天 或 1000~3000/月/路），用户量越大摊得越薄。自部署开源驱动（GPU 租赁 2000~3000/月）把边际成本压到最低，代价是运维。三档选择对应三档业务阶段。【事实+推断】</p>
+<table>
+<tr><th>阶段</th><th>月固定</th><th>单场变动</th><th>打平点（19.9 元/月卡）</th></tr>
+<tr><td>一期（方案 D 纸片人）</td><td>≈500 元（服务器+API）</td><td>≈0.3 元</td><td>≈25 个付费用户</td></tr>
+<tr><td>二期（方案 B 自部署）</td><td>≈3000 元</td><td>≈3 元</td><td>≈150 个付费用户</td></tr>
+<tr><td>三期（方案 A 腾讯云）</td><td>≈4500~5000 元（数字人 4200 + TRTC 625）</td><td>≈6 元</td><td>≈230 个付费用户</td></tr>
+</table>
+</div>
+
+<div class="fullcard">
+<h3 class="fsec">六、仍待确认问题清单（10 条）</h3>
+<ol style="margin-left:22px;">
+<li>求职练习小程序最终类目组合（工具/教育/文娱-其他视频）——提审前找小程序后台人工客服确认。</li>
+<li>live-player 白名单中"IT 科技-多方通信"是否覆盖本场景——逐字核对官方表格。</li>
+<li>《数字虚拟人信息服务管理办法》正式稿出台时间与加码内容。</li>
+<li>LivePortrait 实测：4090 上 20 秒片段生成耗时、并发能力、显存占用。</li>
+<li>SiliconFlow 上 SenseVoice/CosyVoice 等开源模型的算法备案状态，能否开出《在用证明》。</li>
+<li>摄像头采集用户人脸 + 数字人展示的组合审核态度；人脸信息《个保法》同意书模板。</li>
+<li>腾讯云数字人推流是否支持 HLS 转封装（若支持则 video 组件也能拉，绕开 live-player）。</li>
+<li>竞品智面星"AI 面试精灵"（实时答案提示）在小程序的合规状态——判断灰色地带边界。</li>
+<li>个体工商户能否申请深度合成类目（社区回复口径不一，有说个体户可行）。</li>
+<li>待机视频与回答片段的切换丝滑度实测（video 组件首帧延迟）。</li>
+</ol>
+</div>
+
+<div class="fullcard">
+<h3 class="fsec">附：信源清单（主要）</h3>
+<ul style="margin-left:22px; font-size:13.5px;">
+<li>微信开放文档：开放的服务类目（深度合成）；live-player 组件；小程序深度合成在用证明指引</li>
+<li>微信开放社区：深度合成类目修改指引（2023-11）；数字人类目咨询官方回复（2025-11/12）；AI 问答驳回案例（2025-08）；AI 成长计划个人主体讨论（2025-12）</li>
+<li>腾讯云：智能数智人产品页；TRTC 包月计费；AI 面试场景文档；AIGC 直播计费文档</li>
+<li>阿里云：数字人实时交互 2D/3D 计费文档；AI 实时交互计费文档</li>
+<li>知乎：深度合成备案教程（2026-10）；小程序深度合成类目申请全记录（2026-10）；审核折腾一个月实录（2026-08）；两次驳回复盘（2026-11）；AI 标识办法解读（2025-09）；数字人合规自查清单（2026-03）</li>
+<li>政府/监管：拟人化互动服务管理暂行办法（国务院公报 2026-06）；数字虚拟人管理办法征求意见稿（中证报 2026-04）</li>
+<li>产品与案例：智面星官网/百度百科/高校手册；马鞍山学院就业星攻略；中国日报·多面；TRAE 社区 demo 帖；江西科技学院云生涯Max；陪面搭子官网；Clove/黄冈新闻网横评</li>
+<li>技术：VisionStory LivePortrait 指南；Clore LivePortrait 文档；开源 Talking Avatar 对比；CSDN AI 音视频小程序方案（2026-10）</li>
+</ul>
+<p style="font-size:12.5px;color:#6b7a96;">检索渠道与额度：豆包/腾讯元宝/知乎（aios-search 聚合）+ 微信开放文档直读。知乎独立引擎故障已按预案改用三渠道聚合。所有引用在正文标注原始链接；未能核实的均已标注。</p>
+</div>
+
+<footer>调研：CodeBuddy · 2026-12-15 · 基于 speakup 项目 AI 面试立项第二轮 · 完整版与第一轮报告（ai-interview-miniprogram-deep-research-20261215.md / ai-interview-report-plain.html）配套阅读</footer>
+</div>
+
+<script>
+window.addEventListener('scroll', function(){
+  var h = document.documentElement;
+  var p = h.scrollTop / (h.scrollHeight - h.clientHeight) * 100;
+  document.getElementById('prog').style.width = p + '%';
+});
+</script>
+</body>
+</html>
