@@ -1189,12 +1189,100 @@
   // ============ 今日推荐 · 批量上传 Excel ============
   var BATCH_COLORS = ['#BFE3D0', '#C3DCF2', '#F5E3A9', '#F4CCC2', '#D9CDEC', '#F4CBA4'];
   var batchRows = []; // 当前解析出的待上架行
+
+  // ===== 批量预览：标签「按列配色」=====
+  // 需求（2026-12-15）：解析预览的标签按位置分列（标签1/2/3），每列上方放一个颜色按钮，
+  // 管理员点选后，整列（所有题目的第 ci 个标签）统一换成该颜色；应用到所有有标签的批量入口。
+  // 颜色仍写进每行的 tag_colors[ci]，随上架一起提交，与手动表单/自动识别同一套存储。
+  var colPickerCI = -1; // 当前展开的色板对应列（0/1/2），-1 表示未展开
+
+  // 取某行第 ci 个标签的颜色：优先该行 tag_colors[ci]，缺省按 BATCH_COLORS 顺序兜底
+  function batchBadgeColor(r, ci) {
+    var cols = [];
+    try { cols = JSON.parse((r && r.tag_colors) || '[]'); } catch (e) {}
+    return (cols[ci] && cols[ci].color) || BATCH_COLORS[ci % BATCH_COLORS.length];
+  }
+
+  // 表头三列颜色按钮：每个按钮底色 = 当前该列颜色（取第一行），点开色板
+  function colColorButtonsHTML() {
+    var h = '<span class="col-color-picks" style="display:inline-flex;gap:5px;vertical-align:middle;margin-left:6px">';
+    for (var ci = 0; ci < 3; ci++) {
+      var cur = batchRows.length ? batchBadgeColor(batchRows[0], ci) : BATCH_COLORS[ci % BATCH_COLORS.length];
+      h += '<button type="button" class="col-color-btn" data-action="col-color-open" data-ci="' + ci +
+        '" title="点击设置第 ' + (ci + 1) + ' 列全部标签的颜色" ' +
+        'style="display:inline-block;width:15px;height:15px;border-radius:50%;border:1px solid rgba(0,0,0,.2);' +
+        'background:' + esc(cur) + ';cursor:pointer;padding:0;vertical-align:middle"></button>';
+    }
+    h += '</span>';
+    return h;
+  }
+
+  function closeColColorPicker() {
+    var pop = document.getElementById('colColorPop');
+    if (pop && pop.parentNode) pop.parentNode.removeChild(pop);
+    colPickerCI = -1;
+  }
+  function onColPickerOutside(ev) {
+    var pop = document.getElementById('colColorPop');
+    if (!pop) { document.removeEventListener('mousedown', onColPickerOutside); return; }
+    if (pop.contains(ev.target)) return;
+    if (ev.target.closest && ev.target.closest('[data-action="col-color-open"]')) return;
+    closeColColorPicker();
+    document.removeEventListener('mousedown', onColPickerOutside);
+  }
+  function showColColorPicker(anchor, ci) {
+    closeColColorPicker();
+    var rect = anchor.getBoundingClientRect();
+    var pop = document.createElement('div');
+    pop.id = 'colColorPop';
+    pop.style.cssText = 'position:fixed;z-index:9999;width:152px;padding:9px 9px 6px;background:#fff;' +
+      'border:1px solid var(--line,#d8ddd9);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.2)';
+    pop.style.left = Math.max(6, Math.min(rect.left, (window.innerWidth || 1200) - 168)) + 'px';
+    pop.style.top = (rect.bottom + 6) + 'px';
+    var sw = TAG_COLOR_PALETTE.map(function (c) {
+      return '<button type="button" data-action="col-color-pick" data-ci="' + ci + '" data-color="' + c.value +
+        '" title="' + c.name + '" style="display:inline-block;width:24px;height:24px;border-radius:50%;border:2px solid #fff;' +
+        'outline:1px solid rgba(0,0,0,.14);background:' + c.value + ';cursor:pointer;margin:3px"></button>';
+    }).join('');
+    pop.innerHTML = '<div style="font-size:12px;font-weight:600;margin:2px 2px 7px;color:var(--ink,#1C231F)">第 ' +
+      (ci + 1) + ' 列标签颜色</div><div>' + sw + '</div>' +
+      '<div style="font-size:11px;color:var(--muted-fg,#777);margin-top:6px">选中后整列统一变色</div>';
+    document.body.appendChild(pop);
+    colPickerCI = ci;
+    setTimeout(function () { document.addEventListener('mousedown', onColPickerOutside); }, 0);
+  }
+
+  // 应用整列颜色：写入所有行的 tag_colors[ci]，重渲染当前预览
+  function applyColColor(ci, color) {
+    if (!/^#[0-9a-fA-F]{6}$/.test(color || '')) { showToast('颜色格式不正确', true); return; }
+    batchRows.forEach(function (r) {
+      var cols = [];
+      try { cols = JSON.parse(r.tag_colors || '[]'); } catch (e) {}
+      if (!Array.isArray(cols)) cols = [];
+      cols[ci] = { color: color };
+      r.tag_colors = JSON.stringify(cols);
+    });
+    closeColColorPicker();
+    renderActivePreview();
+    showToast('第 ' + (ci + 1) + ' 列标签已统一为 ' + color);
+  }
+
+  // 按当前预览类型重渲染（Excel 批量 / 自动识别）
+  function renderActivePreview() {
+    if (document.getElementById('recognizePreview')) { renderNowPreview(); return; }
+    if (document.getElementById('batchPreview')) {
+      if (isStoryView()) renderStoryBatchPreview();
+      else if (isTopicView()) renderTopicBatchPreview();
+      else renderBatchPreview();
+    }
+  }
+
   var lastAutotagText = ''; // 自动识别：保存用户粘贴的原文，供「返回修改」回填
   var recognizeMode = false; // 当前预览是否来自「自动识别」（区别于 Excel 批量上传）
 
   // 2026-12-12s：识别结果「要素完整性」检查。以各板块识别预览表格展示的列为准：
   // 求职面试/六场景 = 标题/场景描述/开场白/提示要点/参考回应/小类目；
-  // 复述总结 = 标题/正文/引导关键点/小类目；随机话题/今日推荐 = 标题/标签。
+  // 复述总结 = 标题/正文/引导关键点/小类目；随机话题 = 标题/方向提示/标签；今日推荐 = 标题/标签。
   // 返回缺失要素名称数组，空数组表示该行要素齐全、可上架。
   function missingFieldsOf(row) {
     row = row || {};
@@ -4741,7 +4829,21 @@
         '<div class="modal-foot"><button class="btn" data-action="autotag-back">返回修改</button>' +
         '<button class="btn primary" data-action="batch-confirm" id="batchConfirmBtn">确认上架</button></div>' +
         '</div></div>';
+      enableModalResize(root);
       renderNowPreview();
+      autoExpandModal(parsed.length); // 自动识别预览弹窗同样按 B+C 自动撑满
+      return;
+    }
+    // 批量预览：点表头列颜色按钮 → 展开色板（按列配色，所有有标签的批量入口共用）
+    if (action === 'col-color-open') {
+      var ciOpen = parseInt(el.getAttribute('data-ci'), 10) || 0;
+      showColColorPicker(el, ciOpen);
+      return;
+    }
+    // 批量预览：色板选色 → 整列统一变色
+    if (action === 'col-color-pick') {
+      var ciPick = parseInt(el.getAttribute('data-ci'), 10) || 0;
+      applyColColor(ciPick, el.getAttribute('data-color'));
       return;
     }
     // 预览里：点击标签徽章换色（仅今日推荐）
