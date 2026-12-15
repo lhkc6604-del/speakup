@@ -25,7 +25,7 @@
 
   <!-- hero（板块说明，保留） -->
   <view class="hero">
-    <text class="hero-deco">✳</text>
+    <image class="hero-deco" src="{{decoStar}}" mode="aspectFit" />
     <view class="hero-overline">故事复述</view>
     <view class="hero-title">把一件事讲清楚</view>
     <view class="hero-sub">读懂故事，用自己的话再讲一遍</view>

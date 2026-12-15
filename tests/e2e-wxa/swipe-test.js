@@ -76,10 +76,11 @@ const BASE = process.env.E2E_BASE || 'http://localhost:3212';
     process.exit(1);
   }
 
-  // 用真实触摸事件模拟左滑（超过 48px 阈值）
+  // 用真实触摸事件模拟右滑（超过 48px 阈值）。
+  // 需求04（2026-12-15）后左滑=回看不换题，换题主路径改为右滑，这里同步对齐。
   const y = off.y + box.y + Math.min(60, box.h / 3);
-  const x0 = off.x + box.x + box.w * 0.75;
-  const x1 = off.x + box.x + box.w * 0.15;
+  const x0 = off.x + box.x + box.w * 0.15;
+  const x1 = off.x + box.x + box.w * 0.75;
 
   const client = await page.context().newCDPSession(page);
   const touch = (type, x) =>

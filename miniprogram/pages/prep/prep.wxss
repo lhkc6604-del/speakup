@@ -77,24 +77,10 @@
 
 .hero .astro .ar { background: var(--on-brand-faint); }
 
-/* 场景描述卡折叠交互：标签左上角 + 展开提示右侧；折叠时正文只留一行预览 */
+/* 场景描述卡：标签行（需求 7，2026-12-15：简介常显，折叠交互已删） */
 .scene-desc-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-}
-
-.scene-desc-toggle {
-  flex: 0 0 auto;
-  font-size: var(--fs-caption);
-  color: var(--brand-strong);
-}
-
-.scene-desc-folded {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 1;
-  overflow: hidden;
 }
 
 /* 龙哥需求 9：原「准备不限时」卡删除后，场景 guidance 改挂在说话人卡底部小字 */

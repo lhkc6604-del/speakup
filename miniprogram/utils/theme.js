@@ -38,6 +38,9 @@ const THEMES = [
       iconAlt: '#143F31', // 次按钮内的描边（浅底）
       // 2026-12-13 新21项 #17：竹青「就它了」白底 + #1D5C46 文字与麦克风 → 实心图标改绿（原 #FFFFFF 白上白不可见）
       iconSolid: '#1D5C46', // 主按钮内的实心图标
+      // 需求 8（2026-12-15）：装饰星芒 SVG 描边——同 app.wxss 的 --on-brand/--on-block 口径
+      onBrand: '#FFFFFF',
+      onBlock: '#FFFFFF',
       grid: 'rgba(29, 92, 70, 0.14)',
       axis: 'rgba(29, 92, 70, 0.10)',
       area: 'rgba(29, 92, 70, 0.16)',
@@ -61,6 +64,9 @@ const THEMES = [
       icon: '#8CC5A5', // 墨夜：描边改浅荷绿，压暗底才看得清
       iconAlt: '#8CC5A5',
       iconSolid: '#0E1211', // 墨夜主按钮是浅荷绿，图标跟文字同色
+      // 需求 8（2026-12-15）：装饰星芒 SVG 描边——同 app.wxss 的 --on-brand/--on-block 口径
+      onBrand: '#0E1211',
+      onBlock: '#E4EBE6',
       grid: 'rgba(140, 197, 165, 0.16)',
       axis: 'rgba(140, 197, 165, 0.12)',
       area: 'rgba(140, 197, 165, 0.18)',

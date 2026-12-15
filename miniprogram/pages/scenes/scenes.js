@@ -16,6 +16,7 @@ const refUtil = require('../../utils/ref')
 const nav = require('../../utils/nav')
 const copy = require('../../utils/copy')
 const theme = require('../../utils/theme')
+const icons = require('../../utils/icons')
 
 /**
  * 「已练」集合（完成打卡口径）。
@@ -28,13 +29,18 @@ const practicedSet = new Set()
 // 需求 11（2026-12-13）：题库分批渲染，每批 20 条
 const PAGE = 20
 
+// 需求 8（2026-12-15）：题库 hero 装饰星芒（✳ 字形换 SVG，描边随主题 --on-block 口径）
+function decoStar() {
+  return icons.decoStar('onBlock', theme.canvasColors(theme.current()))
+}
+
 Page({
   data: {
     themeCls: '', // 主题类（竹青/墨夜/日光白）· 首帧快照，避免闪白闪黑
+    decoStar: '', // 需求 8（2026-12-15）：hero 装饰星芒（SVG data URI，onLoad/onShow 按主题注入）
     loading: true,
     failed: false,
     catLabel: '场景模拟',
-    randomSub: '抽一个场景，练习如何回应',
     total: 0,
     doneCount: 0,
     status: 'all', // all | undone | done
@@ -67,7 +73,7 @@ Page({
     this.setData({
       catLabel: catLabel,
       showCat: !cat,
-      randomSub: catLabel === '公开表达' ? '抽一个发言场合，练习当众表达' : '抽一个场景，练习如何回应'
+      decoStar: decoStar()
     })
     wx.setNavigationBarTitle({ title: cat ? catLabel + ' · 题库' : '场景模拟' })
     this.load()
@@ -75,6 +81,7 @@ Page({
 
   onShow() {
     theme.apply(this) // 主题同步：切换主题后回页即时生效
+    this.setData({ decoStar: decoStar() }) // 需求 8：星芒描边随主题换挡
     // 从准备 / 录音页练完回来：「已练」标记和计数要刷新（题库本身走缓存，只重拉记录）
     // 首载还没就绪时不重拉：applyDone 会落在未就绪的 this.all 上，标记丢到下次 onShow 才恢复
     if (this._shownOnce && this.all) this.refreshDone()
@@ -212,8 +219,8 @@ Page({
   },
 
   /** 状态 × 小类目组合过滤（内存过滤：场景/题池本来就是全量下发）。
-   * 需求 01：搜索关键词维度已删；需求 11：全量匹配存 _matched（随机抽题用它，
-   * 未滚到底也能抽中后面的题），列表只渲染分批窗口。 */
+   * 需求 01：搜索关键词维度已删；需求 05（2026-12-15）：随机一题已删，
+   * _matched 仍保留（分批渲染窗口的匹配全集），列表只渲染分批窗口。 */
   apply() {
     const status = this.data.status
     const doneReady = Boolean(this._doneLoaded)
@@ -286,17 +293,6 @@ Page({
 
   tapScene(e) {
     this.goScene(e.currentTarget.dataset.id)
-  },
-
-  tapRandom() {
-    // 需求 11：随机一题从当前筛选的全部匹配题抽（_matched），不限于已渲染窗口
-    const pool = (this._matched && this._matched.length ? this._matched : this.data.shown) || []
-    if (!pool.length) {
-      wx.showToast({ title: '没有可抽的题目', icon: 'none' })
-      return
-    }
-    const pick = pool[Math.floor(Math.random() * pool.length)]
-    this.goScene(pick.id)
   },
 
   onRetry() {

@@ -33,9 +33,8 @@ page {
   right: 22rpx; /* 12px */
   top: 50%;
   transform: translateY(-50%);
-  font-size: var(--fs-display); /* clamp(44px,14vw,84px) @390≈54.6px */
-  line-height: 1;
-  color: var(--on-brand); /* 需求 03：深底上星芒随前景色 */
+  width: 72rpx; /* 需求 8（2026-12-15）：✳ 字形换 8 向星芒 SVG（约 0.55×--fs-display），描边随主题 --on-brand */
+  height: 72rpx;
   opacity: 0.18;
 }
 

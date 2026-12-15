@@ -14,13 +14,12 @@
     <view class="hero-sub">{{hero.sub}}</view>
   </view>
 
-  <!-- 题目卡：话题形态同款；场景形态=「场景描述」白卡，默认折叠点卡片展开/收起（龙哥 2026-12-11） -->
-  <view class="card topic-card {{module === 'scene' ? 'topic-card-scene' : ''}}" wx:if="{{snapshot}}" bindtap="onSceneCardTap">
+  <!-- 题目卡：话题形态同款；场景形态=「场景描述」白卡，简介常显（龙哥需求 7，2026-12-15：删折叠交互） -->
+  <view class="card topic-card {{module === 'scene' ? 'topic-card-scene' : ''}}" wx:if="{{snapshot}}">
     <view class="scene-desc-head">
       <text class="topic-tag">{{module === 'scene' ? '场景描述' : '话题'}}</text>
-      <text class="scene-desc-toggle" wx:if="{{module === 'scene'}}">{{sceneDescOpen ? '收起 ▲' : '展开 ▼'}}</text>
     </view>
-    <view class="topic-title {{module === 'scene' && !sceneDescOpen ? 'scene-desc-folded' : ''}}">{{snapshot.body || snapshot.title}}</view>
+    <view class="topic-title">{{snapshot.body || snapshot.title}}</view>
   </view>
 
   <!-- 加载中 / 加载失败：放在倒计时卡的位置，别让按钮莫名其妙是灰的 -->

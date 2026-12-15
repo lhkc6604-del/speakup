@@ -68,7 +68,9 @@
             bindtouchend="{{deck.touchend}}"
             bindtouchcancel="{{deck.touchcancel}}"
             change:prop="{{deck.prop}}"
-            prop="{{deckBusy}}">
+            prop="{{deckBusy}}"
+            data-canreview="{{canReview}}"
+            data-reviewing="{{reviewing}}">
         <block wx:for="{{deckLayers}}" wx:for-item="layerItem" wx:key="layer">
           <view class="jy-hero jy-deck-{{layerItem.layer}} {{layerItem.cls}}"
                 data-layer="{{layerItem.layer}}"
@@ -77,8 +79,9 @@
             <block wx:if="{{layerItem.content}}">
               <view class="jy-hero-wave"></view>
               <view class="jy-hero-top">
-                <view class="jy-hero-chip">今日推荐</view>
-                <view class="jy-hero-hint {{layerItem.layer === 'l1' && swiping ? 'jy-hero-hint-on' : ''}}">{{layerItem.layer === 'l1' && swiping ? (swipeDir > 0 ? '下一题' : '上一题') : '左右滑动换题'}}</view>
+                <view class="jy-hero-chip">{{layerItem.layer === 'l1' && reviewing ? '回看' : '今日推荐'}}</view>
+                <!-- 需求04（2026-12-15 左滑回看）：提示语教新手势——左滑回看（不落库），右滑换新题 -->
+                <view class="jy-hero-hint {{layerItem.layer === 'l1' && swiping ? 'jy-hero-hint-on' : ''}}">{{layerItem.layer === 'l1' ? (reviewing ? '回看中 · 右滑返回新题' : (swiping ? (swipeDir > 0 ? '下一题' : (canReview ? '回看上一题' : '左滑不换题')) : (canReview ? '左滑回看 · 右滑换题' : '右滑换新题'))) : '左右滑动换题'}}</view>
               </view>
               <view class="jy-hero-title">{{layerItem.content.title}}</view>
               <view class="jy-hero-tags" wx:if="{{layerItem.tags.length}}">

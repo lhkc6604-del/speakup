@@ -3,7 +3,7 @@
  * 参数：module=topic|scene&ref_id=xx[&limit=秒数]
  * 随机话题：60 秒倒计时（2026-12-07 拍板）；今日推荐入口显式传 limit=30 仍 30 秒。
  * 场景（PRD 2.4 详情页）：不限时；「第 X / 总题数」、换一题（客户端从 /v1/scenes 同大类随机排除，
- * 与题库页「随机一题」同口径，服务端无 scenes/random）、对方开场绿卡、「开始回应」。
+ * 服务端无 scenes/random；题库页「随机一题」入口已删，见需求 05）、对方开场绿卡、「开始回应」。
  * 复述总结已删独立准备页（龙哥需求 6）：阅读页读完后直达录音页，本页不再承接 story。
  * 倒计时结束或点主按钮 → redirectTo 录音页（本页不进返回栈）
  */
@@ -40,9 +40,7 @@ Page({
     sceneSpeaker: '对方说',
     sceneGuidance: '',
     showRef: false,
-    hasRef: false,
-    // 龙哥 2026-12-11：场景描述卡默认折叠，点卡片展开/收起
-    sceneDescOpen: false
+    hasRef: false
   },
 
   onLoad(options) {
@@ -112,15 +110,8 @@ Page({
       sceneSpeaker: meta.speaker || '对方说',
       sceneGuidance: meta.guidance || '',
       hasRef: Boolean(snap.refAnswer),
-      showRef: false,
-      sceneDescOpen: false
+      showRef: false
     })
-  },
-
-  // 龙哥 2026-12-11：场景描述卡展开/收起（话题形态卡片不响应）
-  onSceneCardTap() {
-    if (this.data.module !== 'scene') return
-    this.setData({ sceneDescOpen: !this.data.sceneDescOpen })
   },
 
   hydrate() {
@@ -164,7 +155,7 @@ Page({
   /**
    * 场景详情页（PRD 2.4）：拉同大类全量题池，算出「第 X / 总题数」。
    * 服务端没有 scenes/random：场景本来就是全量列表下发（loadRef 也依赖它），
-   * 换一题在客户端随机排除当前题，与题库页「随机一题」同口径。
+   * 换一题在客户端随机排除当前题（题库页「随机一题」入口已删，见需求 05）。
    */
   loadScenePool() {
     if (this.data.module !== 'scene') return

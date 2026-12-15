@@ -10,9 +10,15 @@ const session = require('../../utils/session')
 const ref = require('../../utils/ref')
 const nav = require('../../utils/nav')
 const theme = require('../../utils/theme')
+const icons = require('../../utils/icons')
 
 const PREP_SECONDS = 60 // 2026-12-07 拍板：随机话题准备 60 秒
 const DAILY_PREP_SECONDS = 30 // 今日推荐仍 30 秒（拍板决议②；换题后保持，不回落 60）
+
+// 需求 8（2026-12-15）：hero 装饰星芒（✳ 字形换 SVG，描边随主题 --on-brand 口径）
+function decoStar() {
+  return icons.decoStar('onBrand', theme.canvasColors(theme.current()))
+}
 
 Page({
   data: {
@@ -27,11 +33,14 @@ Page({
     fixedId: 0,
     switching: false,
     // 今日推荐模式（src=daily）：页面主标题/绿卡文案/换题行为全套切换（龙哥需求 1/2/3）
-    todayMode: false
+    todayMode: false,
+    // 需求 8（2026-12-15）：hero 装饰星芒（SVG data URI，onLoad/onShow 按主题注入）
+    decoStar: ''
   },
 
   onLoad(options) {
     theme.apply(this) // 主题首帧快照：同步 setData，首帧就带对主题
+    this.setData({ decoStar: decoStar() }) // 需求 8：星芒描边随主题换挡
     this.fixedId = options && options.id ? Number(options.id) : 0
     this.todayMode = Boolean(options && options.src === 'daily')
     // 顶部导航按模块切换（json 里是静态标题，运行时覆盖）
@@ -54,6 +63,7 @@ Page({
   onShow() {
     // 换主题回本页：同步重刷主题类（首帧快照逻辑在 onLoad，这里补回页场景）
     theme.apply(this)
+    this.setData({ decoStar: decoStar() }) // 需求 8：星芒描边随主题换挡
   },
 
   load() {

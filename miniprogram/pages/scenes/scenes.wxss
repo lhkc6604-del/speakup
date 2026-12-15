@@ -14,71 +14,17 @@ page {
   padding-right: var(--page-pad);
 }
 
-/* ---------- 随机一题条（需求 16：高度较原减约 25%，左右两部分垂直居中） ---------- */
-.bank-split {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: nowrap;
-  gap: 18rpx;
-  /* 与介绍卡间距 14rpx（介绍卡 margin-bottom），与筛选行间距 12rpx */
-  margin: 0 0 12rpx;
-  min-height: 84rpx;
-  box-sizing: border-box;
-  padding: 12rpx 20rpx;
-  border: 2rpx solid var(--line);
-  border-radius: var(--radius-card);
-  background: var(--surface);
-}
-
-.bank-split-main {
-  flex: 1;
-  min-width: 0;
-}
-
-.bank-split-title {
-  display: block;
-  font-size: 24rpx;
-  line-height: 1.3;
-  font-weight: 700;
-  color: var(--text-primary);
-}
-
-.bank-split-sub {
-  display: block;
-  margin-top: 4rpx;
-  font-size: 22rpx;
-  line-height: 1.3;
-  color: var(--text-secondary);
-}
-
-.btn-random {
-  flex: 0 0 auto;
-  min-height: 60rpx;
-  padding: 0 24rpx;
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  border-radius: var(--radius-pill);
-  background: var(--brand-block);
-  color: var(--on-block);
-  border: 2rpx solid var(--brand-block-border);
-  font-size: 24rpx;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-/* ---------- 筛选条（需求 16：三个按钮等宽铺满一行，高 52rpx） ---------- */
+/* ---------- 筛选条（需求 6，2026-12-15：与 stories 页同规格，chip 高 60rpx） ---------- */
 .filter-row {
   display: flex;
   align-items: center;
-  gap: 12rpx;
-  margin-bottom: 12rpx;
+  gap: 14rpx;
+  margin-bottom: 20rpx;
 }
 
 .filter-chip {
   flex: 0 0 auto;
-  min-height: 52rpx;
+  min-height: 60rpx;
   padding: 0 30rpx;
   box-sizing: border-box;
   display: flex;
@@ -88,7 +34,7 @@ page {
   border-radius: var(--radius-pill);
   background: var(--surface);
   color: var(--text-secondary);
-  font-size: 24rpx;
+  font-size: var(--fs-caption);
 }
 
 .filter-chip-on {
@@ -247,9 +193,8 @@ page {
   z-index: -1;
   right: 18rpx;
   top: -30rpx;
-  font-size: 150rpx;
-  line-height: 1;
-  color: var(--on-block);
+  width: 96rpx; /* 需求 8（2026-12-15）：✳ 字形换 8 向星芒 SVG（约 0.55×原 150rpx 字号） */
+  height: 96rpx;
   opacity: 0.08;
 }
 
@@ -325,17 +270,13 @@ page {
   margin-top: 2rpx;
 }
 
-/* ── 需求 05（2026-12-14 · 龙哥9项）：竹青下介绍卡/随机按钮/两行筛选选中统一 #1E5C47 ──
- * 同 stories #04：局部写死文档精确色值，墨夜保留原 token；随机入口外层白卡不动（只改按钮本体）；
- * 两行筛选采用 #04 的高度/圆角/字号/字重基准（.filter-chip 基类已共用）。 */
+/* ── 需求 05（2026-12-14 · 龙哥9项）：竹青下介绍卡/两行筛选选中统一 #1E5C47 ──
+ * 同 stories #04：局部写死文档精确色值，墨夜保留原 token；
+ * 两行筛选采用 #04 的高度/圆角/字号/字重基准（.filter-chip 基类已共用）。
+ * 需求 05（2026-12-15）：随机一题整块删除，.btn-random 样式随之移除。 */
 .jy-theme-bamboo .bank-hero {
   background: #1E5C47;
   color: #FFFFFF;
-}
-.jy-theme-bamboo .btn-random {
-  background: #1E5C47;
-  color: #FFFFFF;
-  border-color: #1E5C47;
 }
 .jy-theme-bamboo .filter-chip-on {
   border-color: #1E5C47;

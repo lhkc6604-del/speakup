@@ -94,11 +94,6 @@
   font-weight: 700;
 }
 
-.day-plan {
-  border: 2rpx solid var(--brand-line);
-  color: var(--brand-strong);
-}
-
 .day-empty { color: var(--text-secondary); }
 .day-future {
   color: var(--text-secondary);
@@ -173,7 +168,6 @@
 }
 
 .legend-checked { background: var(--brand); }
-.legend-plan { border: 2rpx solid var(--brand-line); }
 .legend-today { border: 3rpx solid var(--accent); }
 
 /* 海报入口 */
@@ -198,39 +192,6 @@
 .pe-arrow {
   font-size: var(--fs-body);
   color: var(--brand-line);
-}
-
-/* 21 天计划行 */
-.plan-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.plan-left {
-  display: flex;
-  align-items: center;
-}
-
-.plan-emoji {
-  margin-right: 12rpx;
-  font-size: var(--fs-body);
-}
-
-.plan-text {
-  font-size: var(--fs-caption);
-  color: var(--text-primary);
-  font-weight: 600;
-}
-
-.plan-end {
-  font-size: var(--fs-caption);
-  color: var(--text-secondary);
-}
-
-.plan-cta {
-  color: var(--brand-strong);
-  font-weight: 700;
 }
 
 /* 近 7 天趋势 */

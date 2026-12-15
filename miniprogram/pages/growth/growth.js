@@ -2,23 +2,14 @@
  * pages/growth · 成长 Tab
  * GET /v1/growth/summary?month=YYYY-MM ＋ GET /v1/growth/history
  * calendar 元素：{date, checked, is_today, in_plan, future}
- * 渲染规则（PRD §5）：checked=绿实心；in_plan && !checked=空心；is_today=橙色圆环叠加。
- * 批1：删「近 7 天得分趋势」区块（含空态占位与 trend 计算）；练习记录/打卡日历/21 天计划保留。
+ * 渲染规则：checked=绿实心；is_today=橙色圆环叠加；in_plan 字段忽略（需求 9，2026-12-15：21 天计划展示已删）。
+ * 批1：删「近 7 天得分趋势」区块（含空态占位与 trend 计算）；练习记录/打卡日历保留。
  */
 const api = require('../../utils/api')
 const fmt = require('../../utils/format')
 const copy = require('../../utils/copy')
-const config = require('../../utils/config')
 const nav = require('../../utils/nav')
 const theme = require('../../utils/theme')
-
-function addDays(dateStr, n) {
-  if (!dateStr || dateStr.length < 10) return ''
-  const y = Number(dateStr.slice(0, 4))
-  const m = Number(dateStr.slice(5, 7))
-  const d = Number(dateStr.slice(8, 10))
-  return fmt.todayStr(new Date(y, m - 1, d + n))
-}
 
 // 练习记录筛选 chips：固定全套（2026-12-10 对齐审计，demo 0 条也显示；逐字与 demo 一致）
 const HIST_CHIPS = [
@@ -50,7 +41,6 @@ Page({
     cells: [],
     weekHeads: ['日', '一', '二', '三', '四', '五', '六'],
     canNext: false,
-    plan: { started: false, day: 0, totalDays: config.PLAN_TOTAL_DAYS, startDate: '', endDate: '' },
     shownHistory: [],
     historyFailed: false,
     histChips: HIST_CHIPS,
@@ -204,38 +194,6 @@ Page({
     wx.switchTab({ url: '/pages/me/me' })
   },
 
-  /** 21 天计划开始后没有中止接口：先确认一次 */
-  startPlanTap() {
-    const that = this
-    if (this.data.plan.started || this._starting) return
-    wx.showModal({
-      title: '开始 21 天表达计划',
-      content: '从今天起连续 21 天，每天完成一轮 AI 点评并打卡。开始后不能中途取消，确定开始吗？',
-      confirmText: '开始计划',
-      cancelText: '再想想',
-      success: (res) => {
-        if (res.confirm) that.startPlan()
-      }
-    })
-  },
-
-  startPlan() {
-    const that = this
-    if (this._starting) return
-    this._starting = true
-    api
-      .startPlan()
-      .then(() => {
-        wx.showToast({ title: '计划已开始', icon: 'success' })
-        // 写操作后的刷新必须绕过缓存读：否则可能复用「开始」之前就在途的旧 summary
-        that.load(false, true)
-      })
-      .catch(() => wx.showToast({ title: '开始失败，请重试', icon: 'none' }))
-      .then(() => {
-        that._starting = false
-      })
-  },
-
   // 门禁态派生（与 home 同口径）：locked=门禁开+未激活+试用尽（wxml 只出未激活卡）
   // memberUiHidden = 2026-12-10 审核联动（任务A）：隐藏会员/付费 UI（口径见 home.js gateView）
   gateView(gate) {
@@ -265,10 +223,9 @@ Page({
     }
     for (let i = 0; i < calendar.length; i++) {
       const d = calendar[i]
-      // PRD §5：已打卡 = 绿实心 > 计划内未练 = 空心（含未来的计划日）> 未来 = 暗 > 其余
+      // 已打卡 = 绿实心 > 未来 = 暗 > 其余；in_plan 字段忽略（需求 9，2026-12-15）
       let cls = 'day-empty'
       if (d.checked) cls = 'day-checked'
-      else if (d.in_plan) cls = 'day-plan'
       else if (d.future) cls = 'day-future'
       cells.push({
         key: d.date || 'd' + i,
@@ -281,8 +238,6 @@ Page({
     }
 
     const nowMonth = fmt.monthStr()
-    const plan = res.plan || {}
-    const started = !!plan.started
     // 龙哥 2026-12-11（阶段二）：主标题「坚持 N 天，每次开口都算数」单行自适应——按数字位数选字号
     const streakNum = Number(res.streak || 0)
     const digitLen = String(Math.abs(streakNum)).length
@@ -300,16 +255,7 @@ Page({
       avgScore: fmt.scoreText(res.avg_score),
       cells: cells,
       monthLabel: fmt.monthLabel(this.data.month),
-      canNext: this.data.month < nowMonth,
-      plan: {
-        started: started,
-        day: Number(plan.day || 0),
-        totalDays: Number(plan.total_days || config.PLAN_TOTAL_DAYS),
-        startDate: plan.start_date || '',
-        endDate: plan.start_date
-          ? addDays(plan.start_date, Number(plan.total_days || config.PLAN_TOTAL_DAYS) - 1)
-          : ''
-      }
+      canNext: this.data.month < nowMonth
     })
   },
 
@@ -329,16 +275,6 @@ Page({
   nextMonth() {
     if (!this.data.canNext) return
     this.shiftMonth(1)
-  },
-
-  showLegend() {
-    wx.showModal({
-      title: '日历怎么看',
-      content:
-        '绿色实心：已打卡；空心圆：21 天计划内还没练；橙色圆圈：今天。\n打卡按自然日统计：完成一次 AI 点评后点「完成打卡」，一天只记一次。',
-      showCancel: false,
-      confirmText: '知道了'
-    })
   },
 
   onRetry() {

@@ -69,7 +69,7 @@
 
     <!-- 原话摘录（AI 从转写中逐字摘的一句） -->
     <view class="card quote-card" wx:if="{{quote}}">
-      <view class="quote-label">AI 精炼摘要</view>
+      <view class="quote-label">AI 精简摘要</view>
       <view class="quote-text">{{quote}}</view>
     </view>
 

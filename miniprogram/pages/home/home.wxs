@@ -100,30 +100,15 @@ function move(e, owner) {
   owner.callMethod('onDeckDrag', { dir: damp > 0 ? 1 : -1 })
 }
 
-function end(e, owner) {
-  if (st.busy || !st.live) return // live=false：busy 期被吞 touchstart 后的孤儿 touchend
-  st.live = false
-  var t = e.changedTouches && e.changedTouches[0]
-  var dx = t ? t.clientX - st.x : 0
-  var d0 = deck(owner)
-  if (!st.moved || st.axis !== 'x' || Math.abs(dx) < TH) {
-    // 未达标：回弹，什么都不换
-    if (d0.l1) d0.l1.setStyle({ transition: BACK_EASE, transform: 'translateX(0) rotate(0deg)', opacity: '1' })
-    if (d0.l2) d0.l2.setStyle({ transition: BACK_EASE, transform: REST_L2, opacity: '1' })
-    if (d0.l3) d0.l3.setStyle({ transition: BACK_EASE, transform: REST_L3, opacity: '0' })
-    owner.callMethod('onDeckCancel', {})
-    return
-  }
-  // 达标但没有预取内容：卡片不飞出（飞出去就等于「空等」），回弹到原位走服务端老路径
-  if (!st.hasNext) {
-    if (d0.l1) d0.l1.setStyle({ transition: BACK_EASE, transform: 'translateX(0) rotate(0deg)', opacity: '1' })
-    if (d0.l2) d0.l2.setStyle({ transition: BACK_EASE, transform: REST_L2, opacity: '1' })
-    if (d0.l3) d0.l3.setStyle({ transition: BACK_EASE, transform: REST_L3, opacity: '0' })
-    owner.callMethod('onDeckCommitNoNext', {})
-    return
-  }
-  // 达标：顶层卡飞出（全程不透明，出屏即不可见），下层卡浮起补位；无透明度过渡
-  var dir = dx > 0 ? 1 : -1
+// 三层回弹回静息位（未达标 / 左滑不可回看时共用）
+function bounce(d0) {
+  if (d0.l1) d0.l1.setStyle({ transition: BACK_EASE, transform: 'translateX(0) rotate(0deg)', opacity: '1' })
+  if (d0.l2) d0.l2.setStyle({ transition: BACK_EASE, transform: REST_L2, opacity: '1' })
+  if (d0.l3) d0.l3.setStyle({ transition: BACK_EASE, transform: REST_L3, opacity: '0' })
+}
+
+// 达标飞出（全程不透明，出屏即不可见），下层卡浮起补位；无透明度过渡
+function flyOut(d0, dir) {
   st.busy = true
   if (d0.l1) {
     d0.l1.setStyle({
@@ -133,6 +118,53 @@ function end(e, owner) {
   }
   if (d0.l2) d0.l2.setStyle({ transition: FLY_EASE, transform: REST_L2, opacity: '1' })
   if (d0.l3) d0.l3.setStyle({ transition: FLY_EASE, transform: REST_L3, opacity: '1' })
+}
+
+function end(e, owner) {
+  if (st.busy || !st.live) return // live=false：busy 期被吞 touchstart 后的孤儿 touchend
+  st.live = false
+  var t = e.changedTouches && e.changedTouches[0]
+  var dx = t ? t.clientX - st.x : 0
+  var d0 = deck(owner)
+  // 需求04（2026-12-15 左滑回看）：canReview=还有划走的题可回看；reviewing=正在回看。
+  // 两个标记由 JS 写在 deck 节点 dataset（data-canreview / data-reviewing），随 setData 同步。
+  var ds = (e && e.currentTarget && e.currentTarget.dataset) || {}
+  var canReview = !!ds.canreview
+  var reviewing = !!ds.reviewing
+  if (!st.moved || st.axis !== 'x' || Math.abs(dx) < TH) {
+    // 未达标：回弹，什么都不换
+    bounce(d0)
+    owner.callMethod('onDeckCancel', {})
+    return
+  }
+  var dir = dx > 0 ? 1 : -1
+  if (reviewing) {
+    // 回看态：右滑=返回新题（还原，不落库）；继续左滑=看更早（有货才飞出，没有则回弹提示）
+    if (dir > 0 || canReview) {
+      flyOut(d0, dir)
+      owner.callMethod(dir > 0 ? 'onDeckCommit' : 'onDeckReview', { dir: dir })
+    } else {
+      bounce(d0)
+      owner.callMethod('onDeckCommitNoNext', { dir: dir })
+    }
+    return
+  }
+  // 需求04：左滑回看不落库——有历史就本地换上看过的题（零接口）；
+  // 没历史则左滑只回弹提示，不再换新题（换题只认右滑，落账口径见拍板 2）
+  if (dir < 0 && canReview) {
+    flyOut(d0, dir)
+    owner.callMethod('onDeckReview', { dir: dir })
+    return
+  }
+  // 对抗审查 B1：无回看历史时左滑绝不能落到 flyOut+commit（那是换题落账路径）。
+  // 与「达标但没有预取内容」合并兜底：卡片不飞出，回弹原位由 JS 侧提示
+  // （dir=-1 只提示不换题；dir=+1 无队列时维持服务端老路径换题）。
+  if (dir < 0 || !st.hasNext) {
+    bounce(d0)
+    owner.callMethod('onDeckCommitNoNext', { dir: dir })
+    return
+  }
+  flyOut(d0, dir)
   owner.callMethod('onDeckCommit', { dir: dir })
 }
 

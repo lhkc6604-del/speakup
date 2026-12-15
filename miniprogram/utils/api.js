@@ -671,9 +671,6 @@ const api = {
     if (parent) q.parent = String(parent)
     return cachedGet('/v1/categories', Object.keys(q).length ? q : null, TTL_CONTENT, opt)
   },
-  startPlan() {
-    return post('/v1/growth/plan/start', {}, SILENT).then(after('/v1/growth'))
-  },
   nextEncouragement() {
     return get('/v1/growth/encouragement/next', null, SILENT).then((res) => unwrap(res, 'text') || '')
   },

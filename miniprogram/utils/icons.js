@@ -1,18 +1,20 @@
 /**
- * utils/icons.js · 首页线性图标（data URI 内联 SVG，零外部资源）
+ * utils/icons.js · 线性图标（data URI 内联 SVG，零外部资源）
  * 来源：ChatGPT 精修 demo（jiuyan-expressions · 2026-12-07 拍板 1:1 复刻首页）。
  * 规则：viewBox 24×24、线性、fill none、圆角端点——卡片图标 stroke #286451 / width 1.8（demo .app-tile-head）。
- * 禁止表情图标；本文件仅首页引用，其他页面不走此件。
+ * 禁止表情图标；2026-12-15（需求 8）起 scenes/stories/topic-detail 的装饰星芒也走此件。
  *
  * 2026-12-11 三主题：描边色不能写死——墨夜底上深绿描边会糊掉。
- * 这里按「角色」定义（默认 / 次按钮 / 主按钮实心），颜色由 utils/theme.js 的 canvas 色表按主题注入。
+ * 这里按「角色」定义（默认 / 次按钮 / 主按钮实心 / 深底前景两档），颜色由 utils/theme.js 的 canvas 色表按主题注入。
  */
 
 /** 角色 → theme.canvas 里的色值键 */
 var ROLE = {
   base: 'icon',
   alt: 'iconAlt',
-  solid: 'iconSolid'
+  solid: 'iconSolid',
+  onBrand: 'onBrand', // hero 深底前景（--on-brand 口径）
+  onBlock: 'onBlock' // 题库 hero 深底前景（--on-block 口径）
 }
 
 function svg(paths, stroke, width) {
@@ -44,7 +46,11 @@ var DEFS = {
   check: { p: '<path d="M4.6 12.6l4.6 4.6L19.4 7"/>', role: 'base' },
   home: { p: '<path d="M4 11.4L12 4.4l8 7"/><path d="M6.2 10v9.6h11.6V10"/><path d="M10 19.6v-4.8h4v4.8"/>', role: 'base' },
   chart: { p: '<path d="M3.6 20h16.8"/><path d="M7.4 20v-6.4M12 20V8.8M16.6 20v-9.2"/>', role: 'base' },
-  user: { p: '<circle cx="12" cy="8" r="3.6"/><path d="M5 20.2c0-3.6 3.1-5.8 7-5.8s7 2.2 7 5.8"/>', role: 'base' }
+  user: { p: '<circle cx="12" cy="8" r="3.6"/><path d="M5 20.2c0-3.6 3.1-5.8 7-5.8s7 2.2 7 5.8"/>', role: 'base' },
+
+  // 需求 8（2026-12-15）：装饰星芒（8 向）——hero 深底上的 ✳ 字形换 SVG（随主题描边色）。
+  // 不进 build 表（build 只服务首页整表），走下方 decoStar() 单取。
+  'deco-star': { p: '<path d="M12 2.4v19.2M2.4 12h19.2M5.3 5.3l13.4 13.4M18.7 5.3L5.3 18.7"/>', role: 'onBrand', w: 1.4 }
 }
 
 /** 按主题色表生成一份图标 */
@@ -63,9 +69,17 @@ function build(colors) {
 // 默认（竹青）图标表：保持旧调用方兼容
 var ICONS = build(null)
 
+/** 装饰星芒 data URI（需求 8，2026-12-15）：role 传 'onBrand'/'onBlock'，colors 传 theme.canvasColors() */
+function decoStar(role, colors) {
+  var c = colors || {}
+  var d = DEFS['deco-star']
+  return svg(d.p, c[ROLE[role]] || c[ROLE.base] || '#FFFFFF', d.w)
+}
+
 module.exports = {
   ICONS: ICONS,
   svg: svg,
+  decoStar: decoStar,
   /** 按主题色表重建图标（theme.canvasColors() 传入） */
   forTheme: function (colors) {
     return build(colors)

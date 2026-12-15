@@ -10,7 +10,9 @@
 }
 
 .jy-nav-title {
-  font-size: var(--fs-body);
+  /* 需求03（2026-12-15）：标题 28→34rpx 更醒目；与胶囊中线对齐由 jy-nav.js 的
+     胶囊公式（navBarHeight = 胶囊高 + 上下对称留白）+ flex 居中保证，改字号不破中线 */
+  font-size: 34rpx;
   font-weight: 700;
   color: var(--text-primary);
   letter-spacing: 1rpx;

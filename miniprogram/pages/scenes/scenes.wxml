@@ -2,7 +2,7 @@
   <!-- 2026-12-13 龙哥需求 16：介绍卡改版——题量/时长合并一行，删双统计方框，
        第一行 overline / 第二行主标题 / 第三行介绍文案，横线下单行统计 -->
   <view class="bank-hero" wx:if="{{!loading && !failed}}">
-    <view class="bank-hero-deco">✳</view>
+    <image class="bank-hero-deco" src="{{decoStar}}" mode="aspectFit" />
     <view class="bank-hero-overline">{{hero.overline}}</view>
     <view class="bank-hero-title">{{hero.title}}</view>
     <view class="bank-hero-sub">{{hero.sub}}</view>
@@ -12,15 +12,6 @@
       <view class="bank-hero-vline"></view>
       <text>建议表达 {{hero.advice}}</text>
     </view>
-  </view>
-
-  <!-- 随机一题条：轻量白卡 + 主色胶囊 -->
-  <view class="bank-split">
-    <view class="bank-split-main">
-      <text class="bank-split-title">不知道练哪一题？</text>
-      <text class="bank-split-sub">{{randomSub}}</text>
-    </view>
-    <view class="btn-random" bindtap="tapRandom">随机一题</view>
   </view>
 
   <!-- 筛选条：全部 / 未练 / 已练（单行胶囊） -->

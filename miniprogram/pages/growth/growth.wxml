@@ -15,7 +15,7 @@
   <view class="card gate-card" wx:elif="{{gate.locked && !gate.memberUiHidden}}">
     <view class="gate-ico">🔒</view>
     <view class="gate-title">开启表达练习</view>
-    <view class="gate-desc">激活会员后解锁成长记录、打卡日历与 21 天计划</view>
+    <view class="gate-desc">激活会员后解锁成长记录与打卡日历</view>
     <button class="btn btn-primary gate-btn" bindtap="goActivate">激活会员</button>
   </view>
   <view class="card gate-card" wx:elif="{{gate.locked && gate.memberUiHidden}}">
@@ -41,20 +41,10 @@
       <view class="hero-title {{titleCls}}">坚持 {{streak}} 天，每次开口都算数</view>
     </view>
 
-    <!-- 21 天计划 -->
-    <view class="card plan-row" wx:if="{{plan.started}}">
-      <view class="plan-left"><text class="plan-emoji">🗓️</text><text class="plan-text">21 天计划 · 第 {{plan.day}} / {{plan.totalDays}} 天</text></view>
-      <view class="plan-end">至 {{plan.endDate}}</view>
-    </view>
-    <view class="card plan-row plan-row-off" wx:else bindtap="startPlanTap">
-      <view class="plan-left"><text class="plan-emoji">🗓️</text><text class="plan-text">21 天表达计划 · 今天开始</text></view>
-      <view class="plan-end plan-cta">开始 ›</view>
-    </view>
-
-    <!-- 打卡日历（龙哥 2026-12-11 阶段二：整块上移至 21 天计划正下方，高度压缩至约 75% 见 wxss） -->
+    <!-- 打卡日历（龙哥 2026-12-11 阶段二：高度压缩至约 75% 见 wxss；
+         需求 9（2026-12-15）：21 天计划卡与图例入口已删，日历直接接在 hero 下） -->
     <view class="sec">
       <view class="sec-title">打卡日历</view>
-      <view class="sec-more" bindtap="showLegend">怎么看 ›</view>
     </view>
 
     <view class="card cal-card {{monthLoading ? 'cal-loading' : ''}}">
@@ -77,7 +67,6 @@
 
       <view class="cal-legend">
         <view class="legend-item"><view class="legend-dot legend-checked"></view><text>已打卡</text></view>
-        <view class="legend-item"><view class="legend-dot legend-plan"></view><text>计划内未练</text></view>
         <view class="legend-item"><view class="legend-dot legend-today"></view><text>今天</text></view>
       </view>
     </view>

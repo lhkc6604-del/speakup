@@ -4,7 +4,7 @@
 
   <!-- hero（需求 03/07：与「开始准备」同色 --brand/--on-brand） -->
   <view class="hero">
-    <text class="hero-deco">✳</text>
+    <image class="hero-deco" src="{{decoStar}}" mode="aspectFit" />
     <block wx:if="{{todayMode}}">
       <view class="hero-overline">今日推荐 · 每日精选</view>
       <view class="hero-title">每天一道题，表达更进一步</view>
