@@ -55,8 +55,13 @@ Page({
   },
 
   onLoad() {
+    this._unloaded = false
     this._loadedMonth = fmt.monthStr() // 日历上实际渲染着的月份（切月失败时退回它）
     this.setData({ month: fmt.monthStr(), monthLabel: fmt.monthLabel(fmt.monthStr()) })
+  },
+
+  onUnload() {
+    this._unloaded = true
   },
 
   onShow() {
@@ -86,7 +91,7 @@ Page({
         api.growthSummary(this.data.month, opt).catch((err) => err)
       )
       .then((res) => {
-        if (seq !== that._seq) {
+        if (that._unloaded || seq !== that._seq) {
           that.finishPull(fromPull) // 被更新的一次加载取代：下拉动画也要收起
           return
         }
@@ -102,7 +107,7 @@ Page({
         that.loadHistory(opt)
       })
       .catch(() => {
-        if (seq !== that._seq) {
+        if (that._unloaded || seq !== that._seq) {
           that.finishPull(fromPull)
           return
         }
@@ -136,12 +141,17 @@ Page({
     api
       .growthHistory(null, opt)
       .then((res) => {
-        const rows = (res && res.history) || []
+        if (that._unloaded) return
+        // 审查 F-12 收尾：错误对象（{code,message,status}）不能当空历史静默吞掉
+        if (isErr(res) || !Array.isArray(res.history)) {
+          that.setData({ historyFailed: true })
+          return
+        }
         that.setData({ historyFailed: false })
-        that.applyHistory(rows)
+        that.applyHistory(res.history)
       })
       .catch(() => {
-        that.setData({ historyFailed: true })
+        if (!that._unloaded) that.setData({ historyFailed: true })
       })
   },
 

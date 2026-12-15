@@ -55,7 +55,8 @@ function buildDots() {
 /** 原生录音错误 → 用户能看懂的一句话 */
 function friendlyRecordError(err) {
   const msg = String((err && err.message) || '')
-  if (/privacy|not declared/i.test(msg)) return '录音功能暂不可用，请稍后再试'
+  const code = Number((err && (err.errno || err.retcode)) || 0) || 0
+  if (code === 112 || /privacy|not declared|隐私.{0,6}(声明|协议|指引|授权)/i.test(msg)) return '录音功能暂不可用，请稍后再试'
   if (/auth|deny|permission/i.test(msg)) return '没有麦克风权限，录音没能开始'
   if (/interrupt/i.test(msg)) return '录音被打断（来电或其他应用占用了麦克风）'
   if (/storage|space/i.test(msg)) return '手机存储空间不足，无法保存录音'
@@ -299,7 +300,9 @@ Page({
   handleRecordError(err) {
     this._errToastAt = Date.now()
     const msg = String((err && err.message) || '')
-    if (/auth|deny|permission/i.test(msg) && !/privacy|not declared/i.test(msg)) {
+    const code = Number((err && (err.errno || err.retcode)) || 0) || 0
+    const privacyBlocked = code === 112 || /privacy|not declared|隐私.{0,6}(声明|协议|指引|授权)/i.test(msg)
+    if (/auth|deny|permission/i.test(msg) && !privacyBlocked) {
       wx.showModal({
         title: '需要麦克风权限',
         content: '录音需要用到麦克风，请在设置里打开「麦克风」后重试。',
@@ -387,18 +390,22 @@ Page({
     return this.requestRound().catch((err) => this.handleRoundError(err))
   },
 
+  /** 自选材料（refId<=0）建轮次要带的标题/正文；公共题库返回 null（审查 F-44：两处建轮复用） */
+  customPayload() {
+    const snap = this.data.snapshot
+    return snap && Number(this.refId) <= 0 ? { title: snap.title, article: snap.article } : null
+  },
+
   /** 建轮次请求本体：成功 resolve 轮次 id；被更新的请求取代 / 页面已离开 → reject {code:'stale'} */
   requestRound() {
     const seq = ++this._roundSeq
     this._roundPending = true
     // 自选材料（refId<=0）：材料全文随建轮次带上（服务端存 topic_snapshot，不入公共题库）
-    const snap = this.data.snapshot
-    const custom = snap && Number(this.refId) <= 0 ? { title: snap.title, article: snap.article } : null
     return api
       // 先确保有登录态再建轮次：冷启动无 token 时省掉一轮「401 → 重登 → 重放」
       .ensureLogin()
       .catch(() => {})
-      .then(() => api.createRound(this.data.module, this.refId, custom, this._src))
+      .then(() => api.createRound(this.data.module, this.refId, this.customPayload(), this._src))
       .then((round) => this.acceptRound(round, seq, false))
   },
 
@@ -422,7 +429,7 @@ Page({
       return api
         .abandonRound(round.id)
         .catch(() => {})
-        .then(() => api.createRound(this.data.module, this.refId, null, this._src))
+        .then(() => api.createRound(this.data.module, this.refId, this.customPayload(), this._src))
         .then((r2) => that.acceptRound(r2, seq, true))
     }
     if (this._unloaded) return Promise.reject(stale) // 页面已离开：孤儿轮次不在这里作废（避免误伤重进后复用的同一轮）
@@ -535,22 +542,26 @@ Page({
     recorder.checkPermission().then((state) => {
       that._permAsking = false
       if (that._unloaded) return
-      if (state === 'unavailable') {
-        // 平台侧拦下了授权（多半是后台隐私指引没声明麦克风）：去设置里也开不了，别误导用户
+      // 审查 F-45：只有明确 granted 才开录；未知失败不放行（原逻辑非 denied/unavailable 即开录）
+      if (state !== 'granted') {
         that.setData({ statusText: '点击开始' })
-        wx.showToast({ title: '录音功能暂不可用，请稍后再试', icon: 'none', duration: 2400 })
-        return
-      }
-      if (state === 'denied') {
-        that.setData({ statusText: '点击开始' })
-        wx.showModal({
-          title: '需要麦克风权限',
-          content: '录音需要用到麦克风，请在设置里打开「麦克风」后重试。',
-          confirmText: '去设置',
-          success: (res) => {
-            if (res.confirm) wx.openSetting({})
-          }
-        })
+        if (state === 'unavailable') {
+          // 平台侧拦下了授权（多半是后台隐私指引没声明麦克风）：去设置里也开不了，别误导用户
+          wx.showToast({ title: '录音功能暂不可用，请稍后再试', icon: 'none', duration: 2400 })
+          return
+        }
+        if (state === 'denied') {
+          wx.showModal({
+            title: '需要麦克风权限',
+            content: '录音需要用到麦克风，请在设置里打开「麦克风」后重试。',
+            confirmText: '去设置',
+            success: (res) => {
+              if (res.confirm) wx.openSetting({})
+            }
+          })
+          return
+        }
+        wx.showToast({ title: '麦克风授权异常，请稍后重试', icon: 'none', duration: 2400 })
         return
       }
       // 先拿到本题的轮次再开录：没有轮次的录音交不了，白录一场
@@ -885,10 +896,18 @@ Page({
   onSubmitted(round) {
     wx.hideLoading()
     this._submitted = true
+    // 审查 F-43：先收集本地录音文件（内存草稿 + 尚未恢复的暂存段），再清草稿/暂存，最后删文件；
+    // 原顺序先 clearDraft 再 draftFiles() 恒得空数组，临时文件永远删不掉
+    const draft = session.getDraft()
+    const resume = session.getResumeDraft()
+    const files = []
+      .concat(((draft && draft.segments) || []).map((sg) => (sg && sg.tempFilePath) || sg))
+      .concat((resume && resume.segments) || [])
+      .filter((p) => typeof p === 'string' && !!p)
     session.clearDraft()
     session.clearResumeDraft() // T3.1：提交成功即清未完成暂存（临时副本随之清理）
     // 音频已上传，本地文件不再需要
-    recorder.removeFiles(draftFiles())
+    recorder.removeFiles(files)
     // 用户已经离开：次数已扣，点评在后台照常进行——留个指针，不把人拽回来
     if (this._unloaded) {
       session.setPendingRound(round.id)

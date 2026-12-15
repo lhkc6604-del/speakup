@@ -12,6 +12,7 @@ const fmt = require('../../utils/format')
 const config = require('../../utils/config')
 const audio = require('../../utils/audio')
 const nav = require('../../utils/nav')
+const refUtil = require('../../utils/ref')
 const theme = require('../../utils/theme')
 
 // 「这轮报告已经问过订阅」的轮次 id 存一个 key 里的滚动列表（最多留 20 个），别每轮留一个 storage 键
@@ -127,6 +128,8 @@ Page({
     this._lastTheme = theme.apply(this) // 主题首帧快照：同步 setData，首帧就带对主题
     this.roundId = Number((options && options.round_id) || 0)
     this._unloaded = false
+    this._visible = true // 审查 F-48：下载/播放异步回调必须校验页面可见性
+    this._playSeq = 0
     const win = wx.getWindowInfo ? wx.getWindowInfo() : {}
     this.setData({
       statusBarH: (win && win.statusBarHeight) || 20,
@@ -136,6 +139,7 @@ Page({
   },
 
   onShow() {
+    this._visible = true
     // 从「我的」换完主题回本页：主题类要重刷，雷达 canvas 颜色不跟 CSS 变量走，得重画
     const key = theme.apply(this)
     if (this._lastTheme && this._lastTheme !== key) {
@@ -144,8 +148,20 @@ Page({
     this._lastTheme = key
   },
 
+  onHide() {
+    // 审查 F-48：push 到再练页/切后台只是 onHide，不停播会跨页继续放；在途下载回调也要失效
+    this._visible = false
+    this._playSeq = (this._playSeq || 0) + 1
+    audio.stop()
+    if (this.data.playing || this.data.audioLoading) {
+      this.setData({ playing: false, audioLoading: false })
+    }
+  },
+
   onUnload() {
     this._unloaded = true
+    this._visible = false
+    this._playSeq = (this._playSeq || 0) + 1
     // 回听播放器是页级资源：离开报告页就停掉销毁，别让声音跨页漂着
     audio.stop()
     audio.destroy()
@@ -290,6 +306,7 @@ Page({
       return
     }
     this.setData({ audioLoading: true })
+    const seq = (this._playSeq = (this._playSeq || 0) + 1)
     const segs = []
     const fetch = (n) =>
       api
@@ -300,13 +317,13 @@ Page({
         })
     fetch(1)
       .then(() => {
-        if (that._unloaded) return
+        if (that._unloaded || !that._visible || seq !== that._playSeq) return
         that._localFiles = segs
         that.setData({ audioLoading: false })
         that.startPlayback()
       })
       .catch(() => {
-        if (that._unloaded) return
+        if (that._unloaded || !that._visible || seq !== that._playSeq) return
         that.setData({ audioLoading: false, playing: false })
         wx.showToast({ title: '回听加载失败，请稍后重试', icon: 'none' })
       })
@@ -314,11 +331,17 @@ Page({
 
   startPlayback() {
     const that = this
+    if (this._unloaded || !this._visible) return
     this.setData({ playing: true })
     audio.play(this._localFiles, {
-      onStop: () => that.setData({ playing: false }),
-      onEnded: () => that.setData({ playing: false }),
+      onStop: () => {
+        if (!that._unloaded) that.setData({ playing: false })
+      },
+      onEnded: () => {
+        if (!that._unloaded) that.setData({ playing: false })
+      },
       onError: () => {
+        if (that._unloaded || !that._visible) return
         that.setData({ playing: false })
         wx.showToast({ title: '播放失败，请重试', icon: 'none' })
       }
@@ -424,19 +447,45 @@ Page({
   retrySame() {
     if (this._navigating) return
     const round = this.round || session.getRound() || {}
-    if (!round.ref_id) {
-      wx.showToast({ title: '题目信息缺失，请回首页重新选择', icon: 'none' })
-      return
-    }
-    this._navigating = true
     const mod = round.module || 'topic'
-    // 今日推荐轮「再练一遍」保持 daily 链路（审查 B3：prep 带 src=daily →
-    // 30 秒/今日推荐名/rounds.source 都不丢；story 不回阅读页直达录音，无 prep）
-    const dailyQ = round.source === 'daily' ? '&src=daily' : ''
-    const url =
-      mod === 'story'
-        ? '/pages/record/record?module=story&ref_id=' + round.ref_id + dailyQ
-        : '/pages/prep/prep?module=' + mod + '&ref_id=' + round.ref_id + dailyQ
+    const refId = Number(round.ref_id || 0)
+    let url = ''
+    if (!refId) {
+      // 审查 F-11：自选材料 ref_id=0 不能按“题目缺失”拦死——用轮次快照恢复材料后直达录音
+      if (mod !== 'story') {
+        wx.showToast({ title: '题目信息缺失，请回首页重新选择', icon: 'none' })
+        return
+      }
+      const snap = refUtil.customFromRound(round)
+      if (!snap) {
+        // 快照不可恢复：回自选材料导入入口，别让用户卡死
+        this._navigating = true
+        this._playSeq = (this._playSeq || 0) + 1
+        audio.stop()
+        if (this.data.playing || this.data.audioLoading) this.setData({ playing: false, audioLoading: false })
+        wx.showToast({ title: '材料信息已失效，请重新导入', icon: 'none' })
+        nav.push('/pages/stories/stories', () => {
+          this._navigating = false
+        })
+        return
+      }
+      session.cacheRef('story:0', snap)
+      session.setPractice(snap)
+      url = '/pages/record/record?module=story&ref_id=0'
+    } else {
+      // 今日推荐轮「再练一遍」保持 daily 链路（审查 B3：prep 带 src=daily →
+      // 30 秒/今日推荐名/rounds.source 都不丢；story 不回阅读页直达录音，无 prep）
+      const dailyQ = round.source === 'daily' ? '&src=daily' : ''
+      url =
+        mod === 'story'
+          ? '/pages/record/record?module=story&ref_id=' + refId + dailyQ
+          : '/pages/prep/prep?module=' + mod + '&ref_id=' + refId + dailyQ
+    }
+    // 审查 F-48：跳转前停止回听并复位播放态，避免 onHide 前还在响
+    this._playSeq = (this._playSeq || 0) + 1
+    audio.stop()
+    if (this.data.playing || this.data.audioLoading) this.setData({ playing: false, audioLoading: false })
+    this._navigating = true
     nav.push(url, () => {
       this._navigating = false
     })

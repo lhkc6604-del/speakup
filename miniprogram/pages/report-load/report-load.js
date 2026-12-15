@@ -9,6 +9,7 @@ const api = require('../../utils/api')
 const session = require('../../utils/session')
 const copy = require('../../utils/copy')
 const nav = require('../../utils/nav')
+const refUtil = require('../../utils/ref')
 const theme = require('../../utils/theme')
 
 const POLL_MS = 2000
@@ -19,8 +20,15 @@ const NO_RETRY_CODES = ['asr_empty_text', 'asr_bad_audio', 'asr_disabled', 'llm_
 
 function redoUrlOf(round) {
   const refId = Number((round && round.ref_id) || 0)
-  if (!refId) return ''
-  return '/pages/record/record?module=' + ((round && round.module) || 'topic') + '&ref_id=' + refId
+  const mod = (round && round.module) || 'topic'
+  if (!refId) {
+    // 审查 F-11：自选材料 ref_id=0：能从轮次快照恢复就直达录音，否则回导入入口
+    if (mod !== 'story') return ''
+    return refUtil.customFromRound(round)
+      ? '/pages/record/record?module=story&ref_id=0'
+      : '/pages/stories/stories'
+  }
+  return '/pages/record/record?module=' + mod + '&ref_id=' + refId
 }
 
 Page({
@@ -43,6 +51,7 @@ Page({
   onLoad(options) {
     const roundId = Number((options && options.round_id) || 0)
     this.roundId = roundId
+    this._alive = true // 审查 F-49：离开后异步回调（重试/恢复）不得重启轮询或弹 toast
     this.stopAll = false
     this._visible = true
     this._pendingRedirect = ''
@@ -74,6 +83,7 @@ Page({
   },
 
   onUnload() {
+    this._alive = false
     this.stopAll = true
     this.clearTimers()
   },
@@ -199,6 +209,11 @@ Page({
 
   showFailed(round, res) {
     const redoUrl = redoUrlOf(round)
+    // 审查 F-11：自选材料失败重来要恢复快照；快照不可恢复时 redoUrl 已指向导入入口
+    this._redoSnap =
+      !Number((round && round.ref_id) || 0) && ((round && round.module) || 'topic') === 'story'
+        ? refUtil.customFromRound(round)
+        : null
     if (round.status === 'void') {
       this.setData({
         state: 'failed',
@@ -257,6 +272,8 @@ Page({
       .reviewRound(this.roundId)
       .then(() => {
         wx.hideLoading()
+        // 审查 F-49：已离开页面时迟到的成功回调不得 resume() 重启轮询/计时器
+        if (!that._alive) return
         that._retrying = false
         that.startAt = Date.now()
         that.setData({ state: 'loading', failedMessage: '', failedNote: '', retryable: false, activeStep: 2, needCode: false })
@@ -266,6 +283,8 @@ Page({
       })
       .catch((err) => {
         wx.hideLoading()
+        // 审查 F-49：已离开页面时不得对别的页面弹 toast / setData
+        if (!that._alive) return
         that._retrying = false
         const code = (err && err.code) || ''
         if (code === 'retry_limit' || code === 'not_reviewable' || code === 'quota_exhausted') {
@@ -285,6 +304,7 @@ Page({
 
   /** 重新放行轮询（超时 / 失败之后点「继续等待」「重新点评」） */
   resume() {
+    if (!this._alive) return // 审查 F-49：页面已卸载不得复活轮询
     this.stopAll = false
     this.clearTimers()
     this.advanceSteps()
@@ -293,6 +313,7 @@ Page({
 
   /** 超时后继续等 */
   keepWaiting() {
+    if (!this._alive) return
     this.startAt = Date.now()
     this.setData({ state: 'loading' })
     this.resume()
@@ -300,7 +321,12 @@ Page({
 
   /** 放弃这一轮，回到录音页重来 */
   redo() {
-    if (this.data.redoUrl) nav.redirect(this.data.redoUrl)
+    if (!this.data.redoUrl) return
+    if (this._redoSnap) {
+      session.cacheRef('story:0', this._redoSnap)
+      session.setPractice(this._redoSnap)
+    }
+    nav.redirect(this.data.redoUrl)
   },
 
   goHome() {

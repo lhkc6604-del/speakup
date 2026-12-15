@@ -650,35 +650,51 @@ const api = {
    * @returns {Promise<string>} 本地临时文件路径
    */
   downloadRoundAudio(roundId, n) {
-    return new Promise((resolve, reject) => {
-      const header = {}
-      const token = getToken()
-      if (token) header.Authorization = 'Bearer ' + token
-      wx.downloadFile({
-        url: BASE_URL + '/v1/practice/rounds/' + roundId + '/audio/' + n,
-        header: header,
-        timeout: 20000,
-        success: (res) => {
-          if (res.statusCode >= 200 && res.statusCode < 300 && res.tempFilePath) {
-            resolve(res.tempFilePath)
-            return
+    const dl = (retried) =>
+      new Promise((resolve, reject) => {
+        const header = {}
+        const token = getToken()
+        if (token) header.Authorization = 'Bearer ' + token
+        wx.downloadFile({
+          url: BASE_URL + '/v1/practice/rounds/' + roundId + '/audio/' + n,
+          header: header,
+          timeout: 20000,
+          success: (res) => {
+            if (res.statusCode >= 200 && res.statusCode < 300 && res.tempFilePath) {
+              resolve(res.tempFilePath)
+              return
+            }
+            // 审查 F-41：原生 downloadFile 绕开 request() 封装，401 时同样清 token 重登后重试一次
+            if (res.statusCode === 401 && !retried) {
+              clearToken()
+              login().then(
+                () => dl(true).then(resolve, reject),
+                () =>
+                  reject({
+                    code: 'login_failed',
+                    message: ERROR_TEXT.login_failed,
+                    status: 0
+                  })
+              )
+              return
+            }
+            reject({
+              code: 'audio_not_found',
+              message: '音频不存在',
+              status: res.statusCode
+            })
+          },
+          fail: (e) => {
+            const isTimeout = e && /timeout/i.test(e.errMsg || '')
+            reject({
+              code: isTimeout ? 'timeout' : 'network',
+              message: isTimeout ? ERROR_TEXT.timeout : ERROR_TEXT.network,
+              status: 0
+            })
           }
-          reject({
-            code: 'audio_not_found',
-            message: '音频不存在',
-            status: res.statusCode
-          })
-        },
-        fail: (e) => {
-          const isTimeout = e && /timeout/i.test(e.errMsg || '')
-          reject({
-            code: isTimeout ? 'timeout' : 'network',
-            message: isTimeout ? ERROR_TEXT.timeout : ERROR_TEXT.network,
-            status: 0
-          })
-        }
+        })
       })
-    })
+    return dl(false)
   },
   checkinRound(roundId) {
     return post('/v1/practice/rounds/' + roundId + '/checkin', {}, { silent: true }).then(after('/v1/'))

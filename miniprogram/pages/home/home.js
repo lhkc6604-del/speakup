@@ -181,6 +181,7 @@ Page({
   },
 
   onLoad() {
+    this._unloaded = false
     this.startSplash()
     this.initAppContent()
   },
@@ -289,10 +290,16 @@ Page({
 
   onHide() {
     this.clearSplashTimers()
+    // 审查 F-34：开屏未播完就切后台，定时器已清——回前台别让开屏卡住不消失
+    if (this.data.splashShow) {
+      this.setData({ splashShow: false, splashLeaving: false, splashSkipHint: false })
+    }
   },
 
   onUnload() {
+    this._unloaded = true
     this.clearSplashTimers()
+    clearTimeout(this._measureT2)
     clearTimeout(this._deckFlyT)
     clearTimeout(this._deckWatchT)
     if (this._onCopyChange) copy.offChange(this._onCopyChange)
@@ -308,7 +315,7 @@ Page({
     copy.onChange(this._onCopyChange)
     this.applyCopyToData()
     api.getAppConfig().then((cfg) => {
-      if (!cfg || typeof cfg !== 'object') return
+      if (this._unloaded || !cfg || typeof cfg !== 'object') return
       if (cfg.ui_copy) copy.applyUICopy(cfg.ui_copy)
       this.maybeShowAnnouncement(cfg.announcement)
     }).catch(() => {})
@@ -403,7 +410,7 @@ Page({
         ])
       )
       .then(([gate, home]) => {
-        if (seq !== that._seq) return
+        if (that._unloaded || seq !== that._seq) return
         // 批1 v2：/v1/home 已摘门禁（橱窗），gate_locked 特判随之移除
         if (!home || home.error || home.code) {
           that.setData({ loading: false, failed: true })
@@ -412,7 +419,7 @@ Page({
         that.apply(home, gate)
       })
       .catch(() => {
-        if (seq !== that._seq) return
+        if (that._unloaded || seq !== that._seq) return
         that.setData({ loading: false, failed: true })
       })
   },
@@ -912,7 +919,9 @@ Page({
     // 中间态，量出的 deckOcc 抖一下、tileH 跟着跳两拍；只留 400ms 一次，此时渲染已稳定，
     // applyLayout 的 patch diff 同值不重复 setData，无跳动感。
     clearTimeout(this._measureT2)
-    this._measureT2 = setTimeout(() => this.measureLayout(), 400)
+    this._measureT2 = setTimeout(() => {
+      if (!this._unloaded) this.measureLayout()
+    }, 400)
 
     // 预取滑动队列（2026-12-13）：仅重建牌堆时拉；同题回页复用现有队列（不清回看进度）
     if (rebuildDeck) this.loadDeckQueue(incoming)

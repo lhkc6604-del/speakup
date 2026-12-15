@@ -92,6 +92,47 @@ function normalize(module, data) {
 }
 
 /**
+ * 审查 F-11：自选材料轮次（ref_id=0）的 topic_snapshot 还原成练习快照。
+ * 服务端快照字段：{module,title,body,custom:1,content:[段落],read_seconds}；
+ * 报告页/轮询页「再练一次」时快照可能已被打卡清掉，用轮次里的快照恢复直达录音。
+ */
+function customFromRound(round) {
+  let snap = round && round.topic_snapshot
+  if (typeof snap === 'string') {
+    try {
+      snap = JSON.parse(snap)
+    } catch (e) {
+      snap = null
+    }
+  }
+  if (!snap || typeof snap !== 'object' || !snap.custom) return null
+  const title = String(snap.title || '').trim()
+  const article = String(snap.body || '').trim()
+  if (!title || !article) return null
+  let paragraphs = parseJsonArray(snap.content).map((p) => String(p)).filter((p) => !!p)
+  if (!paragraphs.length) {
+    paragraphs = article
+      .split(/\r\n|\r|\n/)
+      .map((p) => p.trim())
+      .filter((p) => !!p)
+  }
+  return {
+    module: 'story',
+    refId: 0,
+    custom: true,
+    title: title,
+    body: '',
+    article: article,
+    paragraphs: paragraphs,
+    questions: [],
+    hint: '',
+    refAnswer: '',
+    level: '自选',
+    readSeconds: Number(snap.read_seconds) || 60
+  }
+}
+
+/**
  * 按模块 + id 取素材（带内存缓存），失败抛错由页面处理。
  * @returns {Promise<object>} snapshot
  */
@@ -133,5 +174,6 @@ module.exports = {
   normalize: normalize,
   loadRef: loadRef,
   parseJsonArray: parseJsonArray,
-  normalizeTags: normalizeTags
+  normalizeTags: normalizeTags,
+  customFromRound: customFromRound
 }

@@ -123,7 +123,10 @@ Page({
     const that = this
     api
       .growthPracticed('story', { fresh: true })
-      .then((res) => that.applyDone((res && res.ref_ids) || []))
+      .then((res) => {
+        if (that._unloaded) return
+        that.applyDone((res && res.ref_ids) || [])
+      })
       .catch(() => {})
   },
 
@@ -346,6 +349,7 @@ Page({
     api
       .materialCheck(title, article)
       .catch((err) => {
+        if (that._unloaded) return null
         if (err && err.code === 'material_violation') {
           // 422：details 是 {category, excerpt, suggestion}，把类别/建议拼进提示，用户知道往哪改
           const d = err.details || {}
@@ -362,7 +366,7 @@ Page({
         return true
       })
       .then((pass) => {
-        if (pass !== true) return // 违规已提示 / Promise 链已结束
+        if (pass !== true || that._unloaded) return // 违规已提示 / Promise 链已结束 / 页面已离开
         // 组快照 → cacheRef（阅读页 load 优先走缓存）→ setPractice → 阅读页（读 60s → 录音 → 报告）
         const snap = buildCustomSnapshot(title, article)
         session.cacheRef('story:0', snap)

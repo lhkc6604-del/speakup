@@ -586,13 +586,34 @@ function getResult() {
 }
 
 /**
- * 检查/申请麦克风权限：返回 Promise<'granted' | 'denied' | 'unavailable'>
+ * 检查/申请麦克风权限：返回 Promise<'granted' | 'denied' | 'unavailable' | 'unknown'>
  * - denied：用户拒绝过 → 页面引导去设置打开
  * - unavailable：授权本身被平台拦下（如 errno 112：后台《用户隐私保护指引》没声明麦克风），
  *   去设置里也开不了，只能提示稍后再试
+ * - unknown：系统异常等未知失败 → 不放行、不乱引导去设置
  */
+function classifyAuthorizeFail(e) {
+  const msg = String((e && (e.errMsg || e.message)) || '')
+  const errno = Number((e && (e.errno || e.retcode)) || 0) || 0
+  // 审查 F-45：errno 112 或隐私协议未声明（中英文文案）都属于平台侧拦下，去设置也开不了
+  if (errno === 112 || /not declared in the privacy agreement|privacy agreement|隐私.{0,6}(声明|协议|指引|授权)/i.test(msg)) {
+    return 'unavailable'
+  }
+  if (errno === 104 || /auth deny|authorize:fail|permission denied|deny/i.test(msg)) {
+    return 'denied'
+  }
+  return 'unknown'
+}
+
 function checkPermission() {
   return new Promise((resolve) => {
+    const askAuthorize = () => {
+      wx.authorize({
+        scope: 'scope.record',
+        success: () => resolve('granted'),
+        fail: (e) => resolve(classifyAuthorizeFail(e))
+      })
+    }
     wx.getSetting({
       success: (res) => {
         const auth = res.authSetting || {}
@@ -600,20 +621,10 @@ function checkPermission() {
           resolve('denied')
           return
         }
-        wx.authorize({
-          scope: 'scope.record',
-          success: () => resolve('granted'),
-          fail: (e) => {
-            const msg = (e && e.errMsg) || ''
-            if (/not declared in the privacy agreement/.test(msg)) {
-              resolve('unavailable')
-              return
-            }
-            resolve('denied')
-          }
-        })
+        askAuthorize()
       },
-      fail: () => resolve('granted')
+      // 审查 F-45：getSetting 失败不再 fail-open 当已授权放行，继续走 authorize 由平台裁决
+      fail: () => askAuthorize()
     })
   })
 }
