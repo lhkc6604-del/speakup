@@ -316,6 +316,9 @@ Page({
   },
 
   goRedeem() {
-    nav.push('/pages/member/member')
+    // 独立 member 页已废除，统一去「我的」页并在 onShow 自动弹兑换码弹窗
+    const app = getApp()
+    if (app && app.globalData) app.globalData.pendingRedeem = true
+    wx.switchTab({ url: '/pages/me/me' })
   }
 })

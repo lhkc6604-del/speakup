@@ -287,12 +287,12 @@ Page({
   /* ---------- 激活与兑换弹窗（需求 1/2：入口卡 + 居中精简弹窗，替代独立 member 页） ---------- */
 
   openRedeem() {
-    this.setData({ redeemOpen: true, code: '', redeemErr: '' })
+    this.setData({ redeemOpen: true, code: '', redeemErr: '', redeeming: false })
   },
 
   closeRedeem() {
     // 需求 2：关闭弹窗返回原「我的」页面状态，不强制刷新
-    this.setData({ redeemOpen: false, code: '', redeemErr: '' })
+    this.setData({ redeemOpen: false, code: '', redeemErr: '', redeeming: false })
   },
 
   /** wxml catchtap 占位：阻止冒泡关闭弹窗 */
@@ -322,7 +322,7 @@ Page({
           title: permanent ? '已开通永久会员' : '激活成功',
           icon: 'success'
         })
-        that.setData({ redeemOpen: false, code: '', redeemErr: '' })
+        that.setData({ redeemOpen: false, code: '', redeemErr: '', redeeming: false })
         // 需求 3：激活成功关闭弹窗时立即更新会员信息（额度/有效期/门禁）
         that.load(true)
       })

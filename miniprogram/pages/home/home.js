@@ -813,7 +813,10 @@ Page({
   // memberUiHidden = 2026-12-10 审核联动（任务A）：review_mode 开启，或后台手动关「会员入口显示」，
   //   小程序隐藏所有会员/付费相关 UI（弹码卡、激活入口、会员徽章）；老后端无该字段视为显示
   gateView(gate) {
-    const g = gate || {}
+    // 审查 F-03：gate 没拉到时保持 null（fail-open），不能造一个假对象把用户挡在弹卡；
+    // 同时判定 gate_enabled 开关（后台关门前端也不应弹卡）。
+    if (!gate || gate.error) return null
+    const g = gate
     return {
       enabled: !!g.gate_enabled,
       activated: !!g.activated,
@@ -1000,7 +1003,7 @@ Page({
   // memberUiHidden=true，守卫本来就放行，审核员完整可玩不弹卡。
   requireActivated(run) {
     const gate = this.data.gate
-    if (!gate || gate.memberUiHidden || gate.activated) {
+    if (!gate || !gate.enabled || gate.memberUiHidden || gate.activated) {
       run()
       return
     }

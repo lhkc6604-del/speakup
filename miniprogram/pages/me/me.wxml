@@ -112,14 +112,6 @@
           <view class="set-desc"><text user-select="{{true}}">{{accountId || '登录后显示'}}</text></view>
         </view>
       </view>
-      <view class="set-item" bindtap="showAbout">
-        <view class="set-icon">ℹ️</view>
-        <view class="set-main">
-          <view class="set-title">关于九言</view>
-          <view class="set-desc">AI 生成内容说明与算法备案信息</view>
-        </view>
-        <view class="set-arrow">›</view>
-      </view>
       <view class="set-item" bindtap="clearCache">
         <view class="set-icon">🧹</view>
         <view class="set-main">
@@ -130,6 +122,18 @@
       </view>
     </view>
   </block>
+
+  <!-- 关于九言：AI 生成内容说明与算法备案信息，合规入口永久可达（不归 audit_ui 管） -->
+  <view class="card card-flat">
+    <view class="set-item" bindtap="showAbout">
+      <view class="set-icon">ℹ️</view>
+      <view class="set-main">
+        <view class="set-title">关于九言</view>
+        <view class="set-desc">AI 生成内容说明与算法备案信息</view>
+      </view>
+      <view class="set-arrow">›</view>
+    </view>
+  </view>
 
   <!-- 页脚：合规入口永久可达（不归 audit_ui 管，审核员随时能点） -->
   <view class="foot">
