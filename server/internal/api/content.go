@@ -778,12 +778,17 @@ func (s *Server) handleTopicsList(w http.ResponseWriter, r *http.Request, u *sto
 			s.writeErr(w, err)
 			return
 		}
-		t.TagColors = rawJSON(s.topicTagColors(t.ID), "[]")
 		list = append(list, *t)
 	}
 	if err := rows.Err(); err != nil {
 		s.writeErr(w, err)
 		return
+	}
+	// 标签颜色查询必须在 rows 迭代收口之后：连接池只有 1 条连接（store.Open
+	// SetMaxOpenConns(1)），迭代中嵌套 QueryRow 会申请不到连接自死锁
+	// （TestGateDisabledByDefault 60s 挂死实证，go test 补闸拦截）。
+	for i := range list {
+		list[i].TagColors = rawJSON(s.topicTagColors(list[i].ID), "[]")
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"topics": list, "total": len(list)})
 }
