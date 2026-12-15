@@ -427,6 +427,39 @@ const TTL_USER = 15 * 1000 // 用户数据：额度 / 打卡 / 记录
 let gen = 0 // 全局代次：每失效一次 +1。失效之前发出的在途请求，回来的是「写前数据」
 const inflightGen = {}
 
+/* ---------------- 批B：内容型公开端点（无鉴权） ----------------
+ * app-config：界面文案 override + 启动公告。60s 内存缓存 + inflight 去重，
+ * 失败不缓存不提示（文案回落客户端内置默认，公告下次启动再查）。
+ * agreements：三份协议全文，协议页打开时实时拉（无缓存）。
+ */
+let appConfigCache = { at: 0, data: null }
+let appConfigInflight = null
+
+function getAppConfig() {
+  const now = Date.now()
+  if (appConfigCache.data && now - appConfigCache.at < 60 * 1000) {
+    return Promise.resolve(appConfigCache.data)
+  }
+  if (appConfigInflight) return appConfigInflight
+  appConfigInflight = rawRequest({ path: '/v1/app-config', auth: false })
+    .then(
+      (data) => {
+        appConfigInflight = null
+        appConfigCache = { at: Date.now(), data: data }
+        return data
+      },
+      (err) => {
+        appConfigInflight = null
+        throw err
+      }
+    )
+  return appConfigInflight
+}
+
+function getAgreements() {
+  return rawRequest({ path: '/v1/agreements', auth: false })
+}
+
 function cachedGet(path, data, ttl, opt) {
   const key = path + '|' + JSON.stringify(data || null)
   const hit = mem[key]
@@ -685,7 +718,11 @@ const api = {
       { template_id: templateId, accepted: !!accepted },
       { silent: true }
     )
-  }
+  },
+  // 批B（2026-12-16）：界面文案 override + 启动公告（公开端点，60s 缓存 + inflight 去重）
+  getAppConfig,
+  // 三份协议全文（公开端点，协议页打开实时拉）
+  getAgreements
 }
 
 module.exports = api

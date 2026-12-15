@@ -438,6 +438,7 @@
     { key: 'report_settings', label: '练习报告设置', ico: '报', title: '练习报告设置', crumb: '九大板块 / 练习报告设置' },
     { key: 'audit', label: '抽检台', ico: '检', title: 'AI 点评抽检台', crumb: '质量 / AI 点评巡检' },
     { key: 'codes', label: '兑换码', ico: '码', title: '兑换码', crumb: '运营 / 会员兑换码' },
+    { key: 'app_content', label: '小程序内容', ico: '容', title: '小程序内容', crumb: '运营 / 界面文案·协议·公告' },
     { key: 'users', label: '用户', ico: '用', title: '用户', crumb: '数据 / 用户列表' },
     { key: 'rounds', label: '练习记录', ico: '记', title: '练习记录', crumb: '数据 / 轮次与转写' }
   ];
@@ -1164,6 +1165,255 @@
       return;
     }
     await patchSettings({ free_trial_total: n }, '免费试用次数已保存：' + n);
+  }
+
+  /* ============================================================
+   * 5.6 小程序内容（批B 2026-12-16）：界面文案 / 协议内容 / 公告通知
+   *   - 界面文案：分组表单编辑弹卡/首页/练习页/六大场景文字，留空=回落
+   *     小程序内置默认（DEFAULT_COPY 与 miniprogram/utils/copy.js 同步维护，
+   *     改 copy.js 默认文案时这里要跟着改）。
+   *   - 协议内容：三份协议全文 textarea，PUT 后小程序协议页即时生效。
+   *   - 公告通知：标题/正文 + 启动通知（启用即 bump version，客户端按
+   *     「version > 上次已见」去重，重复启动不重弹）。
+   * ============================================================ */
+
+  // 界面文案默认值（与 miniprogram/utils/copy.js / home.wxml 现值一致）
+  var DEFAULT_COPY_SCENES = {
+    '求职面试': { hooks: '简历看着亮眼\n一问就卡壳', hero_title: '从容回应面试提问', hero_sub: '抓住经历重点，清楚表达岗位匹配', guidance: '建议回应 30 秒至 3 分钟，讲清一个具体例子。', speaker: '面试官问' },
+    '职场沟通': { hooks: '一汇报就乱\n一被追问就结巴', hero_title: '把工作沟通讲清楚', hero_sub: '汇报进展、回应追问，表达更有条理', guidance: '用一次清楚的回应交代重点、影响和下一步。', speaker: '对方问' },
+    '公开表达': { hooks: '台下侃侃而谈\n上台就结巴发抖', hero_title: '站上台，也能讲明白', hero_sub: '组织观点和事例，练习公开表达', guidance: '说明场合，再用开头、正文和收尾组织发言。', speaker: '现场要求' },
+    '日常聊天': { hooks: '脑子千言万语\n嘴上接不上话', hero_title: '自然接话，聊得更顺畅', hero_sub: '从日常场景开始，练习清楚回应', guidance: '自然地回一句就可以继续，录音最长 3 分钟。', speaker: '对方问' },
+    '商务对接': { hooks: '前期聊得不错\n最后很难成交', hero_title: '把合作意图说清楚', hero_sub: '把握需求和重点，推进有效沟通', guidance: '先确认对方的诉求，再给出方案和下一步。', speaker: '合作方问' },
+    '冲突处理': { hooks: '明明占着道理\n一争辩就慌乱', hero_title: '稳住情绪，讲清诉求', hero_sub: '面对分歧，练习有边界地回应', guidance: '先确认事实和感受，讲清立场与下一步。', speaker: '对方说' }
+  };
+
+  // 分组字段定义：path 为 override JSON 的点路径；multi=true 渲染 textarea
+  var COPY_GROUPS = [
+    { title: '激活码弹卡', note: '未激活用户点练习动作时弹出的底部卡片', fields: [
+      { path: 'gate.title', label: '弹卡标题', def: '开通会员' },
+      { path: 'gate.perk1', label: '权益条 1', def: '海量表达题库，持续更新' },
+      { path: 'gate.perk2', label: '权益条 2', def: 'AI 深度点评，找到表达不足' },
+      { path: 'gate.perk3', label: '权益条 3', def: '真实场景模拟，提升临场表达能力' },
+      { path: 'gate.code_label', label: '输入框上方提示', def: '输入兑换码，开通会员或领取体验课' },
+      { path: 'gate.cta', label: '兑换按钮文字', def: '兑换' }
+    ] },
+    { title: '首页卡片', note: '今日推荐角标与三张练习模块卡（图标和跳转不受影响）', fields: [
+      { path: 'home.hero_chip', label: '今日推荐角标', def: '今日推荐' },
+      { path: 'home.modules.story.label', label: '复述总结 · 名称', def: '复述总结' },
+      { path: 'home.modules.story.home_desc', label: '复述总结 · 卡片两行描述', def: '提炼内容转化为\n自身表述', multi: true },
+      { path: 'home.modules.topic.label', label: '随机话题 · 名称', def: '随机话题' },
+      { path: 'home.modules.topic.home_desc', label: '随机话题 · 卡片两行描述', def: '选定话题自主表达\n限时口述', multi: true },
+      { path: 'home.modules.scene.label', label: '场景模拟 · 名称', def: '场景模拟' },
+      { path: 'home.modules.scene.home_desc', label: '场景模拟 · 卡片描述', def: '六大类实战场景 · 对方先开口，你来回应', multi: true }
+    ] },
+    { title: '练习页顶部', note: '各模块录音/准备页顶部的大标题与副标题', fields: [
+      { path: 'hero.story.overline', label: '复述总结 · 顶栏小字', def: '复述总结' },
+      { path: 'hero.story.title', label: '复述总结 · 大标题', def: '用自己的话，把内容讲完整' },
+      { path: 'hero.story.sub', label: '复述总结 · 副标题', def: '说清冲突、行动和结局' },
+      { path: 'hero.topic.overline', label: '随机话题 · 顶栏小字', def: '随机话题' },
+      { path: 'hero.topic.title', label: '随机话题 · 大标题', def: '针对这个话题，说出你的想法' },
+      { path: 'hero.topic.sub', label: '随机话题 · 副标题', def: '5—10 秒内开口，持续表达，不追求完美' },
+      { path: 'hero.scene.overline', label: '场景模拟 · 顶栏小字', def: '场景模拟' },
+      { path: 'hero.scene.title', label: '场景模拟 · 大标题', def: '对方先开口，你来接话' },
+      { path: 'hero.scene.sub', label: '场景模拟 · 副标题', def: '先接住话，再说清自己的立场' }
+    ] }
+  ];
+
+  function copyFieldValue(uiCopy, path) {
+    var parts = path.split('.');
+    var cur = uiCopy || {};
+    for (var i = 0; i < parts.length; i++) {
+      if (cur == null || typeof cur !== 'object') return '';
+      cur = cur[parts[i]];
+    }
+    return (typeof cur === 'string') ? cur : '';
+  }
+
+  function setCopyValue(uiCopy, path, value) {
+    var parts = path.split('.');
+    var cur = uiCopy;
+    for (var i = 0; i < parts.length - 1; i++) {
+      if (cur[parts[i]] == null || typeof cur[parts[i]] !== 'object') cur[parts[i]] = {};
+      cur = cur[parts[i]];
+    }
+    cur[parts[parts.length - 1]] = value;
+  }
+
+  function delCopyValue(uiCopy, path) {
+    var parts = path.split('.');
+    var cur = uiCopy;
+    for (var i = 0; i < parts.length - 1; i++) {
+      if (cur == null || typeof cur[parts[i]] !== 'object') return;
+      cur = cur[parts[i]];
+    }
+    delete cur[parts[parts.length - 1]];
+  }
+
+  function copyFieldRow(field) {
+    var val = copyFieldValue(APP_CONTENT_STATE.uiCopy, field.path);
+    var placeholder = String(field.def || '').replace(/\n/g, ' ');
+    var attrs = ' data-copy-path="' + esc(field.path) + '" placeholder="' + esc(placeholder) + '"';
+    var control = field.multi
+      ? '<textarea class="input" rows="2" style="width:100%"' + attrs + '>' + esc(val) + '</textarea>'
+      : '<input class="input" style="width:100%"' + attrs + ' value="' + esc(val) + '">';
+    return '<div style="margin-bottom:10px"><div style="font-size:12.5px;margin-bottom:4px;color:var(--muted,#666)">' + esc(field.label) + '</div>' + control + '</div>';
+  }
+
+  function copyGroupHtml(group, open) {
+    var rows = group.fields.map(function (f) { return copyFieldRow(f); }).join('');
+    return '<details' + (open ? ' open' : '') + ' style="border:1px solid rgba(15,23,42,.12);border-radius:10px;padding:10px 14px;margin-bottom:12px;background:#fff">' +
+      '<summary style="cursor:pointer;font-weight:600;font-size:14px">' + esc(group.title) +
+      ' <span class="muted" style="font-weight:400;font-size:12px">(' + group.fields.length + ' 项)</span></summary>' +
+      '<p class="muted" style="font-size:12px;margin:8px 0 10px">' + esc(group.note || '') + '</p>' + rows + '</details>';
+  }
+
+  var APP_CONTENT_STATE = { uiCopy: {}, loaded: false };
+
+  async function viewAppContent() {
+    var data = await api('/admin/api/app-content');
+    APP_CONTENT_STATE.uiCopy = (data && data.ui_copy) || {};
+    APP_CONTENT_STATE.loaded = true;
+    var agr = (data && data.agreements) || {};
+    var ann = (data && data.announcement) || {};
+
+    var html = '<div class="fade-in">';
+    html += '<div class="page-head"><div><h1>小程序内容</h1>' +
+      '<p>界面文案、三份协议与启动公告的统一编辑入口；保存即时生效（客户端下次拉取即感知，无需发版）。</p></div>' +
+      '<span class="spacer"></span><button class="btn" data-action="reload-view">刷新</button></div>';
+
+    // ── 卡一：界面文案（分组表单，留空回落内置默认） ──
+    html += '<div class="card"><div class="card-head"><h3>界面文案</h3>' +
+      '<span class="spacer"></span><span class="pill gray">留空 = 使用小程序内置默认文案</span></div><div class="card-body">';
+    COPY_GROUPS.forEach(function (g, idx) { html += copyGroupHtml(g, idx === 0); });
+    var sceneFieldDefs = [
+      { path: 'hooks', label: '首页场景卡两行痛点', multi: true },
+      { path: 'hero_title', label: '题库页大卡标题' },
+      { path: 'hero_sub', label: '题库页大卡副标题' },
+      { path: 'guidance', label: '题目详情页回应建议（含表达时间口径）' },
+      { path: 'speaker', label: '说话人标签' }
+    ];
+    var sceneGroups = '';
+    var first = true;
+    Object.keys(DEFAULT_COPY_SCENES).forEach(function (name) {
+      var defs = DEFAULT_COPY_SCENES[name];
+      var fields = sceneFieldDefs.map(function (f) {
+        return { path: 'scenes.' + name + '.' + f.path, label: f.label, def: defs[f.path], multi: f.multi };
+      });
+      sceneGroups += copyGroupHtml({ title: name, note: '', fields: fields }, first);
+      first = false;
+    });
+    html += '<details style="border:1px solid rgba(15,23,42,.12);border-radius:10px;padding:10px 14px;margin-bottom:12px;background:#fff">' +
+      '<summary style="cursor:pointer;font-weight:600;font-size:14px">六大场景文案 <span class="muted" style="font-weight:400;font-size:12px">(30 项)</span></summary>' +
+      '<p class="muted" style="font-size:12px;margin:8px 0 10px">「共 N 题」等自动统计数字由题库实时计算，不在此编辑范围。</p>' + sceneGroups + '</details>';
+    html += '<button class="btn primary" id="copySaveBtn">保存界面文案</button>' +
+      '<span class="muted" style="font-size:12px;margin-left:10px">改动会在小程序下次启动（或页面刷新）后生效</span>' +
+      '</div></div>';
+
+    // ── 卡二：协议内容 ──
+    html += '<div class="card"><div class="card-head"><h3>协议内容</h3>' +
+      '<span class="spacer"></span><span class="muted">最近更新：' + esc(agr.updated_at || '—') + '</span></div><div class="card-body">' +
+      '<div style="margin-bottom:10px"><div style="font-size:12.5px;margin-bottom:4px;color:var(--muted,#666)">隐私政策</div>' +
+      '<textarea class="input" id="agrPrivacy" rows="12" style="width:100%">' + esc(agr.privacy || '') + '</textarea></div>' +
+      '<div style="margin-bottom:10px"><div style="font-size:12.5px;margin-bottom:4px;color:var(--muted,#666)">用户协议</div>' +
+      '<textarea class="input" id="agrUser" rows="12" style="width:100%">' + esc(agr.user || '') + '</textarea></div>' +
+      '<div style="margin-bottom:10px"><div style="font-size:12.5px;margin-bottom:4px;color:var(--muted,#666)">声纹授权协议</div>' +
+      '<textarea class="input" id="agrVoice" rows="12" style="width:100%">' + esc(agr.voice || '') + '</textarea></div>' +
+      '<button class="btn primary" id="agrSaveBtn">保存三份协议</button>' +
+      '<span class="muted" style="font-size:12px;margin-left:10px">格式：小标题行以「一、」开头，编号条目以「1.」开头，空行分段</span>' +
+      '</div></div>';
+
+    // ── 卡三：公告通知 ──
+    var annOn = !!ann.enabled;
+    html += '<div class="card"><div class="card-head"><h3>公告通知</h3>' +
+      '<span class="spacer"></span>' +
+      (annOn ? '<span class="pill" style="background:#e7f5ec;color:#1D5C46">启用中 · 版本 ' + esc(String(ann.version || '')) + '</span>'
+             : '<span class="pill gray">已停用</span>') + '</div><div class="card-body">' +
+      '<p class="muted" style="font-size:12.5px;margin:0 0 10px">用户下次打开小程序时弹出居中公告卡；每个版本对每位用户只弹一次（点「我知道了」后不再提醒）。</p>' +
+      '<div style="margin-bottom:10px"><div style="font-size:12.5px;margin-bottom:4px;color:var(--muted,#666)">公告标题</div>' +
+      '<input class="input" id="annTitle" style="width:100%" maxlength="60" value="' + esc(ann.title || '') + '" placeholder="例如：小程序维护通知"></div>' +
+      '<div style="margin-bottom:10px"><div style="font-size:12.5px;margin-bottom:4px;color:var(--muted,#666)">公告正文</div>' +
+      '<textarea class="input" id="annBody" rows="5" style="width:100%" maxlength="5000" placeholder="公告正文，建议 200 字以内">' + esc(ann.body || '') + '</textarea></div>' +
+      '<button class="btn primary" id="annStartBtn">保存并启动通知</button> ' +
+      '<button class="btn" id="annStopBtn"' + (annOn ? '' : ' disabled') + '>停用公告</button>' +
+      '<span class="muted" style="font-size:12px;margin-left:10px">每次「启动通知」都是新版本，会对全员重新弹一次</span>' +
+      '</div></div>';
+
+    html += '</div>';
+    return { html: html };
+  }
+
+  function wireAppContent() {
+    var saveCopy = $('#copySaveBtn');
+    if (saveCopy) saveCopy.addEventListener('click', async function () {
+      var overrides = {};
+      Array.prototype.forEach.call(document.querySelectorAll('[data-copy-path]'), function (el) {
+        var v = el.value.trim();
+        if (v) setCopyValue(overrides, el.getAttribute('data-copy-path'), v);
+      });
+      saveCopy.disabled = true;
+      saveCopy.textContent = '保存中…';
+      try {
+        await api('/admin/api/ui-copy', { method: 'PUT', body: { ui_copy: overrides } });
+        APP_CONTENT_STATE.uiCopy = overrides;
+        showToast('界面文案已保存，小程序下次拉取即生效');
+      } catch (err) {
+        showToast(err.message || '保存失败', true);
+      } finally {
+        saveCopy.disabled = false;
+        saveCopy.textContent = '保存界面文案';
+      }
+    });
+
+    var saveAgr = $('#agrSaveBtn');
+    if (saveAgr) saveAgr.addEventListener('click', async function () {
+      saveAgr.disabled = true;
+      saveAgr.textContent = '保存中…';
+      try {
+        await api('/admin/api/agreements', { method: 'PUT', body: {
+          privacy: $('#agrPrivacy').value,
+          user: $('#agrUser').value,
+          voice: $('#agrVoice').value
+        } });
+        showToast('三份协议已保存，协议页即时生效');
+        reloadView();
+      } catch (err) {
+        showToast(err.message || '保存失败', true);
+        saveAgr.disabled = false;
+        saveAgr.textContent = '保存三份协议';
+      }
+    });
+
+    var annStart = $('#annStartBtn');
+    if (annStart) annStart.addEventListener('click', async function () {
+      var title = $('#annTitle').value.trim();
+      var body = $('#annBody').value.trim();
+      if (!title) { showToast('请填写公告标题', true); return; }
+      if (!body) { showToast('请填写公告正文', true); return; }
+      annStart.disabled = true;
+      annStart.textContent = '启动中…';
+      try {
+        await api('/admin/api/announcement', { method: 'PUT', body: { title: title, body: body, enabled: true } });
+        showToast('公告已启动，用户下次打开小程序会收到弹窗');
+        reloadView();
+      } catch (err) {
+        showToast(err.message || '启动失败', true);
+        annStart.disabled = false;
+        annStart.textContent = '保存并启动通知';
+      }
+    });
+
+    var annStop = $('#annStopBtn');
+    if (annStop) annStop.addEventListener('click', async function () {
+      annStop.disabled = true;
+      try {
+        await api('/admin/api/announcement', { method: 'PUT', body: { enabled: false } });
+        showToast('公告已停用');
+        reloadView();
+      } catch (err) {
+        showToast(err.message || '停用失败', true);
+        annStop.disabled = false;
+      }
+    });
   }
 
   /* ============================================================
@@ -4538,6 +4788,7 @@
     scene_conflict: function () { return viewResource('scene_conflict'); },
     // 需求 5：练习报告设置入口
     report_settings: viewReportSettings,
+    app_content: viewAppContent,
     codes: viewCodes,
     users: viewUsers,
     rounds: viewRounds,
@@ -4620,6 +4871,10 @@
 
     if (key === 'report_settings') {
       wireReportSettings();
+    }
+
+    if (key === 'app_content') {
+      wireAppContent();
     }
 
     if (key === 'codes') {

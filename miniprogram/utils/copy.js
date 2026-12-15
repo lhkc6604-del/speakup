@@ -108,6 +108,97 @@ const SCENE_COPY = {
 // 场景题库 hero 兜底（大类没配文案时）
 const SCENE_HERO_FALLBACK = { title: '练习真实场景中的表达', sub: '挑一道题，练习清楚回应' }
 
+// ── 批B（2026-12-16）：界面文案后台可编辑 ──
+// 真相源 = 本文件内置默认（离线兜底）；服务端 settings.ui_copy 的 override 在
+// 启动时经 applyUICopy() 深合并进下面的导出对象（mutate），已加载页面通过
+// onChange() 订阅刷新。后台留空的键不进 override，回落这里。
+// GATE_COPY：兑换码弹卡文案（home.wxml gsheet 绑定，后台「界面文案·激活码弹卡」组）
+const GATE_COPY = {
+  title: '开通会员',
+  perks: ['海量表达题库，持续更新', 'AI 深度点评，找到表达不足', '真实场景模拟，提升临场表达能力'],
+  codeLabel: '输入兑换码，开通会员或领取体验课',
+  cta: '兑换'
+}
+
+// HOME_COPY：首页大卡角标等零散文案
+const HOME_COPY = {
+  heroChip: '今日推荐',
+  reviewChip: '回看'
+}
+
+// applyUICopy 把后台 override JSON 灌进上面各常量（原地 mutate，页面持有的引用即生效）。
+// JSON 键名（snake_case，与后台表单一致）→ copy 内部键名（camelCase）映射在此收口：
+//   gate.{title,perk1..3,code_label,cta} → GATE_COPY
+//   home.hero_chip / home.modules.<mod>.{label,home_desc,train_desc} → HOME_COPY / MODULE_META
+//   hero.<mod>.{overline,title,sub} → HERO_COPY
+//   scenes.<中文名>.{hooks,hero_title,hero_sub,guidance,speaker} → SCENE_COPY
+// 被覆盖的 MODULE_META 条目打 overridden 标记：首页卡名优先用覆盖值（服务端 title 让位）。
+const listeners = []
+
+function onChange(fn) {
+  if (typeof fn === 'function') listeners.push(fn)
+}
+
+function offChange(fn) {
+  const i = listeners.indexOf(fn)
+  if (i >= 0) listeners.splice(i, 1)
+}
+
+function notify() {
+  listeners.forEach((fn) => {
+    try { fn() } catch (e) { /* 单个页面刷新失败不影响其它 */ }
+  })
+}
+
+function setStr(obj, key, v) {
+  if (typeof v === 'string' && v) obj[key] = v
+}
+
+function applyUICopy(ov) {
+  if (!ov || typeof ov !== 'object') return
+  const gate = ov.gate || {}
+  setStr(GATE_COPY, 'title', gate.title)
+  setStr(GATE_COPY, 'codeLabel', gate.code_label)
+  setStr(GATE_COPY, 'cta', gate.cta)
+  const perks = GATE_COPY.perks.slice()
+  let perkChanged = false
+  ;['perk1', 'perk2', 'perk3'].forEach((k, i) => {
+    if (typeof gate[k] === 'string' && gate[k]) { perks[i] = gate[k]; perkChanged = true }
+  })
+  if (perkChanged) GATE_COPY.perks = perks
+  const home = ov.home || {}
+  setStr(HOME_COPY, 'heroChip', home.hero_chip)
+  const mods = home.modules || {}
+  Object.keys(MODULE_META).forEach((mod) => {
+    const m = mods[mod]
+    if (!m || typeof m !== 'object') return
+    const meta = MODULE_META[mod]
+    setStr(meta, 'label', m.label)
+    setStr(meta, 'homeDesc', m.home_desc)
+    setStr(meta, 'trainDesc', m.train_desc)
+    if (m.label || m.home_desc || m.train_desc) meta.overridden = true
+  })
+  const heroOv = ov.hero || {}
+  Object.keys(HERO_COPY).forEach((mod) => {
+    const h = heroOv[mod]
+    if (!h || typeof h !== 'object') return
+    setStr(HERO_COPY[mod], 'overline', h.overline)
+    setStr(HERO_COPY[mod], 'title', h.title)
+    setStr(HERO_COPY[mod], 'sub', h.sub)
+  })
+  const scenes = ov.scenes || {}
+  Object.keys(SCENE_COPY).forEach((name) => {
+    const s = scenes[name]
+    if (!s || typeof s !== 'object') return
+    setStr(SCENE_COPY[name], 'hooks', s.hooks)
+    setStr(SCENE_COPY[name], 'heroTitle', s.hero_title)
+    setStr(SCENE_COPY[name], 'heroSub', s.hero_sub)
+    setStr(SCENE_COPY[name], 'guidance', s.guidance)
+    setStr(SCENE_COPY[name], 'speaker', s.speaker)
+  })
+  notify()
+}
+
 // 复述·独立准备页已删除（龙哥需求 6，2026-12-10）：阅读页读后直达录音，此组常量退役
 
 // 准备页「脑袋空白时的展开方向」
@@ -146,5 +237,10 @@ module.exports = {
   PREP_TIPS,
   QUOTA_RULES,
   QUOTA_SHORT,
-  REMIND_TIP
+  REMIND_TIP,
+  GATE_COPY,
+  HOME_COPY,
+  applyUICopy,
+  onChange,
+  offChange
 }

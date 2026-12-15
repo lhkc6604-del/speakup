@@ -24,6 +24,16 @@ const (
 	KeyReportShowQuote       = "report_show_quote"
 	KeyReportShowNextTip     = "report_show_next_tip"
 	KeyReportShowRefAnswer   = "report_show_ref_answer"
+
+	// 批B（2026-12-16）：内容型键——协议/公告/界面文案。与大开关不同，
+	// 这批是大段 TEXT/JSON，读取走直接查库（低频公开接口，无需进程内缓存），
+	// 只在这里登记键名与 Ensure 播种默认值；后台 PUT 后下一个请求即生效。
+	KeyUiCopy             = "ui_copy"               // 界面文案 override（JSON 对象，键缺失回落客户端内置默认）
+	KeyAgreementPrivacy   = "agreement_privacy"     // 隐私政策全文
+	KeyAgreementUser      = "agreement_user"        // 用户协议全文
+	KeyAgreementVoice     = "agreement_voice"       // 声纹授权协议全文
+	KeyAgreementsUpdateAt = "agreements_updated_at" // 三份协议最近更新日期（YYYY-MM-DD）
+	KeyAnnouncement       = "announcement"          // 公告 JSON：{version,title,body,enabled}
 )
 
 // Defaults match the current production behaviour (gate off, one free trial).
@@ -130,6 +140,13 @@ func Ensure(db *sql.DB) error {
 		{KeyReportShowQuote, "true"},
 		{KeyReportShowNextTip, "true"},
 		{KeyReportShowRefAnswer, "true"},
+		// 批B 内容型键：INSERT OR IGNORE 只在首次播种，之后以后台编辑为准
+		{KeyUiCopy, "{}"},
+		{KeyAgreementPrivacy, AgreementPrivacyText},
+		{KeyAgreementUser, AgreementUserText},
+		{KeyAgreementVoice, AgreementVoiceText},
+		{KeyAgreementsUpdateAt, "2026-12-16"},
+		{KeyAnnouncement, AnnouncementSeed},
 	} {
 		if _, err := db.Exec(`INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)`, kv.k, kv.v); err != nil {
 			return err

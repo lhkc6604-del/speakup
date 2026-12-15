@@ -1995,6 +1995,55 @@ test('M37', '今日推荐全链路（龙哥需求 1/3/10）：src=daily 进题�
   await cleanupRound('topic', drec.snapshot && drec.snapshot.refId)
 })
 
+test('M38', '批B：界面文案接线（弹卡/首页 chip 默认值）+ 公告弹窗版本号去重（弹出→关闭记版→同版不重弹→新版重弹）', async (t) => {
+  const d = await t.open('/pages/home/home')
+  // 界面文案默认接线：copy.js 内置默认 → onLoad applyCopyToData → data（后台 override 链路走 smoke HTTP 契约）
+  t.ok(d.gateCopy && d.gateCopy.title === '开通会员', '弹卡标题默认「开通会员」（实际 ' + (d.gateCopy && d.gateCopy.title) + '）')
+  t.ok(d.gateCopy && Array.isArray(d.gateCopy.perks) && d.gateCopy.perks.length === 3, '弹卡三条权益齐全')
+  t.ok(d.gateCopy && !!d.gateCopy.codeLabel && d.gateCopy.cta === '兑换', '兑换码标签与按钮文案接线')
+  t.ok(d.homeCopy && d.homeCopy.heroChip === '今日推荐' && d.homeCopy.reviewChip === '回看', '首页推荐/回看角标默认接线')
+
+  // 清历史痕迹，版本号去重四步从零开始（storage 跨轮持久）
+  await mini.evaluate(() => wx.removeStorageSync('ann_seen_v'))
+
+  // ① v99 弹出
+  await t.call('maybeShowAnnouncement', { enabled: true, title: '测试公告', body: '第一行\n第二行', version: 99 })
+  let da = await t.data()
+  t.ok(da.annShow === true && da.annTitle === '测试公告' && da.annVersion === 99, '公告 v99 弹出（title/version 接线）')
+  const ph = await t.page()
+  t.ok(!!(await ph.$('.ann-card')), '公告弹窗 DOM 渲染（.ann-card）')
+  await t.shot('m38-announcement')
+
+  // ② 关闭记版
+  await t.call('onAnnClose')
+  da = await t.data()
+  const seen = await mini.evaluate(() => wx.getStorageSync('ann_seen_v'))
+  t.ok(da.annShow === false, '关闭后弹窗收起')
+  t.ok(Number(seen) === 99, '关闭记版 ann_seen_v=99（实际 ' + seen + '）')
+
+  // ③ 同版本不重弹
+  await t.call('maybeShowAnnouncement', { enabled: true, title: '测试公告', body: '第一行', version: 99 })
+  da = await t.data()
+  t.ok(da.annShow === false, '同版本（v99）启动不重弹')
+
+  // ④ 新版本重弹
+  await t.call('maybeShowAnnouncement', { enabled: true, title: '测试公告2', body: '新版本', version: 100 })
+  da = await t.data()
+  t.ok(da.annShow === true && da.annVersion === 100, '新版本（v100）重新弹出')
+  await t.call('onAnnClose')
+
+  // ⑤ 兜底校验：disabled / 缺 title 不弹
+  await t.call('maybeShowAnnouncement', { enabled: false, title: '不该弹', version: 101 })
+  da = await t.data()
+  t.ok(da.annShow === false, 'enabled=false 不弹')
+  await t.call('maybeShowAnnouncement', { enabled: true, title: '', version: 102 })
+  da = await t.data()
+  t.ok(da.annShow === false, '缺 title 不弹')
+
+  // 收尾：清测试痕迹，不给后续轮次留版本号
+  await mini.evaluate(() => wx.removeStorageSync('ann_seen_v'))
+})
+
 /* ---------------- 主流程 ---------------- */
 
 /** 启动前清空小程序用户文件系统：历轮用例的录音/音频与微信运行时日志

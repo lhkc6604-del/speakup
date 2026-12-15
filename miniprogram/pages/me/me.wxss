@@ -226,7 +226,8 @@ button.set-btn {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8rpx;
+  flex-wrap: wrap;
+  gap: 8rpx 4rpx;
 }
 
 .foot-link {

@@ -134,10 +134,13 @@
   <!-- 页脚：合规入口永久可达（不归 audit_ui 管，审核员随时能点） -->
   <view class="foot">
     <view class="foot-links">
-      <!-- 微信原生「意见反馈」页：不依赖任何后台配置，用户能发文字和截图 -->
+      <!-- 微信原生「意见反馈」页：不依赖任何后台配置，用户能发文字和截图。
+           批B（2026-12-16 龙哥拍板）：页脚一行三链接，协议入口进 agreement 页（后台可编辑） -->
       <button class="foot-link" open-type="feedback" hover-class="none">意见反馈</button>
       <text class="foot-sep">·</text>
-      <view class="foot-link" bindtap="showPrivacy">隐私说明</view>
+      <view class="foot-link" bindtap="goAgreement" data-tab="privacy">用户协议与隐私政策</view>
+      <text class="foot-sep">·</text>
+      <view class="foot-link" bindtap="goAgreement" data-tab="voice">声纹授权协议</view>
     </view>
     <view class="foot-sub">{{appName}} · {{version}}</view>
   </view>

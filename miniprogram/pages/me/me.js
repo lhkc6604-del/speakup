@@ -335,14 +335,10 @@ Page({
       })
   },
 
-  showPrivacy() {
-    wx.showModal({
-      title: '隐私说明',
-      content:
-        '我们收集：微信登录标识、你自己填写的昵称、你的录音文件、语音转写文本、点评结果与打卡记录。\n录音和文字会交由第三方语音识别与 AI 服务处理，仅用于生成点评，结果保存在你的账号下；我们不向他人出售你的数据。\n我们不收集：通讯录、位置、相册、剪贴板。',
-      showCancel: false,
-      confirmText: '知道了'
-    })
+  // 批B：协议入口进 agreement 页（tab=privacy 隐私+用户 / tab=voice 声纹授权），内容后台可编辑
+  goAgreement(e) {
+    const tab = (e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.tab) || 'privacy'
+    wx.navigateTo({ url: '/pages/agreement/agreement?tab=' + tab })
   },
 
   showAbout() {

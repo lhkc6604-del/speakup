@@ -108,6 +108,11 @@ func (s *Server) Router(demoFS, adminFS fs.FS) http.Handler {
 	// 门禁状态查询：客户端启动拉取，按 gate_enabled/activated/free_trial_left 渲染未激活卡。
 	mux.HandleFunc("GET /v1/gate", s.withUser(s.handleGate))
 
+	// 批B（2026-12-16）：内容型公开端点——界面文案/公告（启动拉取，未登录也要能渲染）
+	// 与三份协议全文（agreement 页按需拉取）。无鉴权：未登录用户同样看得到。
+	mux.HandleFunc("GET /v1/app-config", s.handleAppConfig)
+	mux.HandleFunc("GET /v1/agreements", s.handleAgreements)
+
 	// Practice
 	mux.HandleFunc("POST /v1/practice/rounds", s.withUser(s.handleRoundCreate))
 	mux.HandleFunc("GET /v1/practice/rounds/{id}", s.withUser(s.handleRoundGet))
@@ -207,6 +212,11 @@ func (s *Server) Router(demoFS, adminFS fs.FS) http.Handler {
 	// 批次D：审核与门禁面板——三开关 + 免费试用次数（D1/D3/D4）
 	adminMux.HandleFunc("GET /api/settings", s.withAdmin(s.handleAdminSettingsGet))
 	adminMux.HandleFunc("PUT /api/settings", s.withAdmin(s.handleAdminSettingsPut))
+	// 批B（2026-12-16）：协议/公告/界面文案三卡
+	adminMux.HandleFunc("GET /api/app-content", s.withAdmin(s.handleAdminAppContentGet))
+	adminMux.HandleFunc("PUT /api/ui-copy", s.withAdmin(s.handleAdminUiCopyPut))
+	adminMux.HandleFunc("PUT /api/agreements", s.withAdmin(s.handleAdminAgreementsPut))
+	adminMux.HandleFunc("PUT /api/announcement", s.withAdmin(s.handleAdminAnnouncementPut))
 	adminMux.HandleFunc("GET /api/counts", s.withAdmin(s.handleAdminCounts))
 
 	// 商家后台 P0 四件套（2026-12-02）：用户下钻 / 抽检台 / 额度看板 / 每日精选

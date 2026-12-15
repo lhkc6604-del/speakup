@@ -1,0 +1,32 @@
+<!-- 批B（2026-12-16）：三份协议同页切换，对标截图四顶部 tab。
+     内容走 GET /v1/agreements（后台「协议内容」卡可编辑），轻量行级渲染。 -->
+<view class="agr">
+  <view class="agr-tabs">
+    <view
+      class="agr-tab {{tab === item.key ? 'agr-tab-on' : ''}}"
+      wx:for="{{tabs}}"
+      wx:key="key"
+      data-tab="{{item.key}}"
+      bindtap="switchTab"
+      hover-class="none"
+    >{{item.label}}</view>
+  </view>
+
+  <view class="agr-meta" wx:if="{{updatedAt}}">更新日期：{{updatedAt}}</view>
+
+  <view class="agr-loading" wx:if="{{loading}}">加载中…</view>
+
+  <view class="agr-empty" wx:if="{{failed}}">
+    <view>协议加载失败，请检查网络</view>
+    <button class="btn btn-ghost btn-sm agr-retry" bindtap="retry" hover-class="none">重试</button>
+  </view>
+
+  <view class="agr-doc" wx:if="{{!loading && !failed}}">
+    <block wx:for="{{blocks}}" wx:key="index">
+      <view wx:if="{{item.t === 'title'}}" class="agr-title">{{item.s}}</view>
+      <view wx:elif="{{item.t === 'h'}}" class="agr-h">{{item.s}}</view>
+      <view wx:elif="{{item.t === 'li'}}" class="agr-li">{{item.s}}</view>
+      <view wx:else class="agr-p">{{item.s}}</view>
+    </block>
+  </view>
+</view>

@@ -626,5 +626,59 @@ ck dq-commit-reject-unknown true "$([ "$C" = "400" ] || [ "$C" = "404" ] && echo
 C=$(curl -s -o /dev/null -w '%{http_code}' $BASE/v1/content/daily/queue)
 ck dq-queue-auth-401 401 "$C"
 
+# 24 小程序内容（批B 2026-12-16）：界面文案 override / 公告版本号 / 协议内容
+# 契约：app-config 与 agreements 公开无鉴权（未登录用户也要渲染弹卡文案与公告）；
+# 内容键不进 snapshot 缓存，后台 PUT 后下一请求即生效。写入落临时库（dev_smoke mktemp）。
+ATB=$(curl -s $BASE${ADMIN_BASE:-/admin}/api/login -H 'Content-Type: application/json' -d '{"password":"'$PW'"}' | jget "['token']")
+ck ac-admin-login ok $([ -n "$ATB" ] && echo ok || echo fail)
+
+# 默认态：ui_copy 空对象 + 公告 null + 三协议播种（口径：硅基流动/兑换码/麦克风，宁少勿多）
+AC0=$(curl -s $BASE/v1/app-config)
+ck ac-default-ui-copy-empty true "$([ "$(echo "$AC0" | jget "['ui_copy']")" = "{}" ] && echo true || echo false)"
+ck ac-default-ann-null None "$(echo "$AC0" | jget "['announcement']")"
+AG0=$(curl -s $BASE/v1/agreements)
+ck agr-privacy-seeded true "$(echo "$AG0" | jget "['privacy']" | grep -q 硅基流动 && echo true || echo false)"
+ck agr-user-seeded true "$(echo "$AG0" | jget "['user_agreement']" | grep -q 兑换码 && echo true || echo false)"
+ck agr-voice-seeded true "$(echo "$AG0" | jget "['voice']" | grep -q 麦克风 && echo true || echo false)"
+ck agr-updated-at-present true "$([ "$(echo "$AG0" | jget "['updated_at']")" != "None" ] && echo true || echo false)"
+
+# PUT ui-copy → 公开端点下一请求即生效（gate.title / home.hero_chip 两个代表键）
+curl -s -o /dev/null -X PUT $BASE${ADMIN_BASE:-/admin}/api/ui-copy -H "X-Admin-Token: $ATB" -H 'Content-Type: application/json' \
+  -d '{"ui_copy":{"gate":{"title":"冒烟弹卡标题"},"home":{"hero_chip":"冒烟角标"}}}'
+AC1=$(curl -s $BASE/v1/app-config)
+ck ac-override-gate true "$([ "$(echo "$AC1" | jget "['ui_copy']['gate']['title']")" = "冒烟弹卡标题" ] && echo true || echo false)"
+ck ac-override-chip true "$([ "$(echo "$AC1" | jget "['ui_copy']['home']['hero_chip']")" = "冒烟角标" ] && echo true || echo false)"
+C=$(curl -s -o /dev/null -w '%{http_code}' -X PUT $BASE${ADMIN_BASE:-/admin}/api/ui-copy -H "X-Admin-Token: $ATB" -H 'Content-Type: application/json' -d '{}')
+ck ui-copy-empty-obj-400 400 "$C"
+C=$(curl -s -o /dev/null -w '%{http_code}' -X PUT $BASE${ADMIN_BASE:-/admin}/api/ui-copy -H 'Content-Type: application/json' -d '{"ui_copy":{}}')
+ck ui-copy-auth-401 401 "$C"
+
+# PUT announcement 启用 → version>0 且下发；停用 → 回 null（版本号保留但客户端拿不到）
+curl -s -o /dev/null -X PUT $BASE${ADMIN_BASE:-/admin}/api/announcement -H "X-Admin-Token: $ATB" -H 'Content-Type: application/json' \
+  -d '{"title":"冒烟公告","body":"第一行\n第二行","enabled":true}'
+ANN=$(curl -s $BASE/v1/app-config)
+ck ann-enabled true "$([ "$(echo "$ANN" | jget "['announcement']['enabled']")" = "True" ] && echo true || echo false)"
+ck ann-version-bumped true "$(echo "$ANN" | jget "['announcement']['version']" | grep -qE '^[1-9][0-9]*$' && echo true || echo false)"
+ck ann-title true "$([ "$(echo "$ANN" | jget "['announcement']['title']")" = "冒烟公告" ] && echo true || echo false)"
+LONG=$(python3 -c "print('长'*61)")
+C=$(curl -s -o /dev/null -w '%{http_code}' -X PUT $BASE${ADMIN_BASE:-/admin}/api/announcement -H "X-Admin-Token: $ATB" -H 'Content-Type: application/json' -d "{\"title\":\"$LONG\",\"enabled\":false}")
+ck ann-title-too-long-400 400 "$C"
+curl -s -o /dev/null -X PUT $BASE${ADMIN_BASE:-/admin}/api/announcement -H "X-Admin-Token: $ATB" -H 'Content-Type: application/json' \
+  -d '{"enabled":false}'
+ck ann-disabled-null None "$(curl -s $BASE/v1/app-config | jget "['announcement']")"
+
+# PUT agreements：省略字段不覆盖（privacy 不动）、写入即刷 updated_at=今天、超长 400
+curl -s -o /dev/null -X PUT $BASE${ADMIN_BASE:-/admin}/api/agreements -H "X-Admin-Token: $ATB" -H 'Content-Type: application/json' \
+  -d '{"voice":"冒烟声纹授权协议正文"}'
+AG1=$(curl -s $BASE/v1/agreements)
+ck agr-voice-updated true "$([ "$(echo "$AG1" | jget "['voice']")" = "冒烟声纹授权协议正文" ] && echo true || echo false)"
+ck agr-privacy-kept true "$(echo "$AG1" | jget "['privacy']" | grep -q 硅基流动 && echo true || echo false)"
+ck agr-updated-at-today true "$([ "$(echo "$AG1" | jget "['updated_at']")" = "$(date +%F)" ] && echo true || echo false)"
+python3 -c "import json;open(r'$T/long_agr.json','w').write(json.dumps({'voice':'字'*50001}))"
+C=$(curl -s -o /dev/null -w '%{http_code}' -X PUT $BASE${ADMIN_BASE:-/admin}/api/agreements -H "X-Admin-Token: $ATB" -H 'Content-Type: application/json' --data-binary @$T/long_agr.json)
+ck agr-too-long-400 400 "$C"
+C=$(curl -s -o /dev/null -w '%{http_code}' -X PUT $BASE${ADMIN_BASE:-/admin}/api/agreements -H 'Content-Type: application/json' -d '{"voice":"x"}')
+ck agreements-auth-401 401 "$C"
+
 echo; echo "PASS=$PASS FAIL=$FAIL"
 [ "$FAIL" = "0" ]

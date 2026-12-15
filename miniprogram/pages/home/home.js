@@ -75,7 +75,8 @@ function enrichModules(list, newSet) {
     const meta = copy.MODULE_META[key] || {}
     return {
       key: key,
-      title: m.title || meta.label || key,
+      // 批B：后台覆盖过模块名（meta.overridden）时显示名以覆盖值为准，服务端 title 让位
+      title: (meta.overridden && meta.label) ? meta.label : (m.title || meta.label || key),
       // demo 两行痛点文案优先（copy.js homeDesc = demo 逐字），后端单行 description 不再用
       desc: meta.homeDesc || m.desc || m.description || m.subtitle || '',
       iconKey: meta.icon || 'book',
@@ -144,6 +145,20 @@ Page({
     gateSheetBusy: false,
     // 键盘高度（px）：键盘弹起时弹卡 transform 平滑跟随，收起复位 0
     kbHeight: 0,
+    // 批B（2026-12-16）：界面文案 override（后台「界面文案」卡下发，拉 /v1/app-config
+    // 灌入 copy.js 导出对象后 applyCopyToData 刷新；离线/失败回落内置默认）
+    gateCopy: {
+      title: copy.GATE_COPY.title,
+      perks: copy.GATE_COPY.perks.slice(),
+      codeLabel: copy.GATE_COPY.codeLabel,
+      cta: copy.GATE_COPY.cta
+    },
+    homeCopy: { heroChip: copy.HOME_COPY.heroChip, reviewChip: copy.HOME_COPY.reviewChip },
+    // 启动公告（后台「公告通知」卡）：version > 本地已见版本才弹，点「我知道了」记版本
+    annShow: false,
+    annTitle: '',
+    annBody: '',
+    annVersion: 0,
     icons: icons.ICONS // 首次渲染用默认（竹青）表，onShow 里按主题重建
   },
 
@@ -167,6 +182,7 @@ Page({
 
   onLoad() {
     this.startSplash()
+    this.initAppContent()
   },
 
   /* 需求 01/02（2026-12-14 · 龙哥9项批B）：首页量屏 —— 见 measureLayout 注释 */
@@ -279,6 +295,55 @@ Page({
     this.clearSplashTimers()
     clearTimeout(this._deckFlyT)
     clearTimeout(this._deckWatchT)
+    if (this._onCopyChange) copy.offChange(this._onCopyChange)
+  },
+
+  /* ══════════ 批B：界面文案 override + 启动公告 ══════════ */
+
+  // 冷启动拉一次 /v1/app-config（60s 缓存 + inflight 去重）：ui_copy 灌 copy.js
+  // （applyUICopy 内 notify → applyCopyToData 刷新已渲染页面），announcement 走版本号去重弹窗。
+  // 失败静默：文案回落内置默认，公告下次启动再查，不阻塞首页主流程。
+  initAppContent() {
+    this._onCopyChange = () => this.applyCopyToData()
+    copy.onChange(this._onCopyChange)
+    this.applyCopyToData()
+    api.getAppConfig().then((cfg) => {
+      if (!cfg || typeof cfg !== 'object') return
+      if (cfg.ui_copy) copy.applyUICopy(cfg.ui_copy)
+      this.maybeShowAnnouncement(cfg.announcement)
+    }).catch(() => {})
+  },
+
+  applyCopyToData() {
+    const patch = {
+      gateCopy: {
+        title: copy.GATE_COPY.title,
+        perks: copy.GATE_COPY.perks.slice(),
+        codeLabel: copy.GATE_COPY.codeLabel,
+        cta: copy.GATE_COPY.cta
+      },
+      homeCopy: { heroChip: copy.HOME_COPY.heroChip, reviewChip: copy.HOME_COPY.reviewChip }
+    }
+    // 模块卡已有服务端数据时按新文案重排一遍（enrichModules 幂等；_homeModules
+    // 是 load() 存的原始列表，缺省时用当前 data 也能算出同样结果）
+    if ((this.data.modules || []).length) {
+      patch.modules = enrichModules(this._homeModules || this.data.modules, this._newSet)
+    }
+    this.setData(patch)
+  },
+
+  maybeShowAnnouncement(ann) {
+    if (!ann || typeof ann !== 'object' || !ann.enabled || !ann.title) return
+    const seen = Number(wx.getStorageSync('ann_seen_v') || 0)
+    const version = Number(ann.version || 0)
+    if (version <= seen) return
+    this.setData({ annShow: true, annTitle: ann.title, annBody: ann.body || '', annVersion: version })
+  },
+
+  onAnnClose() {
+    // 点「我知道了」记下版本号：同一版本不再弹（后台重新「启动通知」= 新版本 = 全员重弹）
+    if (this.data.annVersion > 0) wx.setStorageSync('ann_seen_v', this.data.annVersion)
+    this.setData({ annShow: false })
   },
 
   /* ══════════ 开屏层（A）══════════ */
@@ -818,6 +883,7 @@ Page({
     const cur = this.data.dailyTopic
     const incoming = home.daily_topic || null
     const rebuildDeck = !cur || !incoming || cur.id !== incoming.id
+    this._homeModules = home.modules // 批B：文案 override 到位后按原始列表重算卡片
     const patch = {
       loading: false,
       failed: false,

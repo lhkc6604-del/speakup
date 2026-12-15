@@ -64,7 +64,7 @@
             <block wx:if="{{layerItem.content}}">
               <view class="jy-hero-wave"></view>
               <view class="jy-hero-top">
-                <view class="jy-hero-chip">{{layerItem.layer === 'l1' && reviewing ? '回看' : '今日推荐'}}</view>
+                <view class="jy-hero-chip">{{layerItem.layer === 'l1' && reviewing ? homeCopy.reviewChip : homeCopy.heroChip}}</view>
                 <!-- 需求04（2026-12-15 左滑回看）：提示语教新手势——左滑回看（不落库），右滑换新题 -->
                 <view class="jy-hero-hint {{layerItem.layer === 'l1' && swiping ? 'jy-hero-hint-on' : ''}}">{{layerItem.layer === 'l1' ? (reviewing ? '回看中 · 右滑返回新题' : (swiping ? (swipeDir > 0 ? '下一题' : (canReview ? '回看上一题' : '左滑不换题')) : (canReview ? '左滑回看 · 右滑换题' : '右滑换新题'))) : '左右滑动换题'}}</view>
               </view>
@@ -130,12 +130,12 @@
   <view class="gsheet-mask" wx:if="{{gateSheetOpen}}" bindtap="closeGateSheet" catchtouchmove="noop">
     <view class="gsheet" catchtap="noop" style="{{kbHeight ? 'transform: translateY(-' + kbHeight + 'px);' : ''}}">
       <view class="gsheet-grab"></view>
-      <view class="gsheet-title">开通会员</view>
-      <view class="gsheet-perk" wx:for="{{['海量表达题库，持续更新','AI 深度点评，找到表达不足','真实场景模拟，提升临场表达能力']}}" wx:key="*this">
+      <view class="gsheet-title">{{gateCopy.title}}</view>
+      <view class="gsheet-perk" wx:for="{{gateCopy.perks}}" wx:key="*this">
         <text class="gsheet-check">✓</text><text class="gsheet-perk-text">{{item}}</text>
       </view>
       <view class="gsheet-form">
-        <view class="gsheet-code-label">输入兑换码，开通会员或领取体验课</view>
+        <view class="gsheet-code-label">{{gateCopy.codeLabel}}</view>
         <view class="gsheet-row">
           <view class="gsheet-input-wrap">
             <text class="gsheet-key">🔑</text>
@@ -151,10 +151,22 @@
               bindconfirm="gateRedeem"
             />
           </view>
-          <button class="btn btn-primary gsheet-cta" bindtap="gateRedeem" loading="{{gateSheetBusy}}">兑换</button>
+          <button class="btn btn-primary gsheet-cta" bindtap="gateRedeem" loading="{{gateSheetBusy}}">{{gateCopy.cta}}</button>
         </view>
         <view class="gsheet-err" wx:if="{{gateSheetErr}}">{{gateSheetErr}}</view>
       </view>
+    </view>
+  </view>
+
+  <!-- 批B：启动公告（后台「公告通知」卡下发）。居中卡 + 遮罩防穿透；
+       version > 本地已见版本才弹，点「我知道了」记版本号，同版本不再弹 -->
+  <view class="ann-mask" wx:if="{{annShow}}" catchtouchmove="noop">
+    <view class="ann-card" catchtap="noop">
+      <view class="ann-title">{{annTitle}}</view>
+      <scroll-view scroll-y class="ann-body" enhanced show-scrollbar="{{false}}">
+        <text user-select="{{true}}">{{annBody}}</text>
+      </scroll-view>
+      <button class="btn btn-primary btn-block ann-btn" bindtap="onAnnClose">我知道了</button>
     </view>
   </view>
 </view>
