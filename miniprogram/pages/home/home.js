@@ -135,8 +135,13 @@ Page({
     // 透传给 WXS 手势引擎）；reviewing=回看态（L1 显示的是划走的旧题，右滑返回、不落库）
     canReview: false,
     reviewing: false,
-    // 批次D：门禁态（gate_enabled 且未激活且试用用尽 → 显示未激活卡）
+    // 批1 v2：门禁态（动作门守卫只看 enabled/activated/memberUiHidden）
     gate: null,
+    // 兑换码弹卡（动作门拦截态）：对标稳稳表达底部卡，激活后从原动作继续
+    gateSheetOpen: false,
+    gateSheetCode: '',
+    gateSheetErr: '',
+    gateSheetBusy: false,
     icons: icons.ICONS // 首次渲染用默认（竹青）表，onShow 里按主题重建
   },
 
@@ -214,22 +219,18 @@ Page({
     try {
       const q = wx.createSelectorQuery().in(this)
       q.select('.jy-deck').boundingClientRect()
-      q.select('.trial-tip').boundingClientRect()
       q.select('.jy-grid-cat').boundingClientRect()
       q.exec((rects) => {
         if (rects && rects[0] && rects[0].height) {
           this._deckOcc = rects[0].height + px(26)
           deckOcc = this._deckOcc
         }
-        if (rects && rects[1] && rects[1].height) {
-          this._hintH = rects[1].height + px(20) // tip 自带 margin-bottom 20rpx
-          hintH = this._hintH
-        }
         // 闭环校准（需求 01 验收：末排完整可见）：实测末排底边 vs 目标线（tab 上沿−末排下间距
-        // 20px），超出部分从四排均扣——hero 渲染高度与预算的几像素差在这里自动收敛
+        // 20px），超出部分从四排均扣——hero 渲染高度与预算的几像素差在这里自动收敛。
+        // （批1 v2：trial-tip 已删，hintH 恒 0，rects[1] 即宫格）
         this._gridOver = 0
-        if (rects && rects[2] && rects[2].bottom) {
-          const over = rects[2].bottom - (wh - tabTotal - px(40))
+        if (rects && rects[1] && rects[1].bottom) {
+          const over = rects[1].bottom - (wh - tabTotal - px(40))
           if (over > 1) this._gridOver = Math.ceil(over / 4)
         }
         this.applyLayout(wh, navBottom, deckOcc, hintH, tabTotal)
@@ -336,11 +337,7 @@ Page({
       )
       .then(([gate, home]) => {
         if (seq !== that._seq) return
-        // 门禁锁死时 /v1/home 403 gate_locked：不算网络失败，按门禁态渲染未激活卡
-        if (home && home.code === 'gate_locked') {
-          that.applyGateOnly(gate)
-          return
-        }
+        // 批1 v2：/v1/home 已摘门禁（橱窗），gate_locked 特判随之移除
         if (!home || home.error || home.code) {
           that.setData({ loading: false, failed: true })
           return
@@ -744,44 +741,17 @@ Page({
   noop() {},
 
   /* ══════════ 门禁 / 数据 ══════════ */
-  // 门禁态派生字段：wxml 只看 locked/showTrial/memberUiHidden，不直接比数字
-  // locked = 门禁开 && 未激活 && 试用用尽（此时内容接口 403，页面只剩未激活卡）
-  // showTrial = 门禁开 && 未激活 && 还有试用余量（内容照常放行，只挂轻提示）
+  // 门禁态派生字段（批1 v2）：动作门守卫只看 enabled/activated/memberUiHidden；
+  // 整页锁/试用轻提示已随「橱窗+动作弹卡」改造移除（/v1/home 已摘门禁，首页恒可渲染）
   // memberUiHidden = 2026-12-10 审核联动（任务A）：review_mode 开启，或后台手动关「会员入口显示」，
-  //   小程序隐藏所有会员/付费相关 UI（门禁卡、激活按钮、试用余量、会员徽章）；老后端无该字段视为显示
+  //   小程序隐藏所有会员/付费相关 UI（弹码卡、激活入口、会员徽章）；老后端无该字段视为显示
   gateView(gate) {
     const g = gate || {}
-    const enabled = !!g.gate_enabled
-    const activated = !!g.activated
-    const total = Number(g.free_trial_total || 0)
-    const left = Math.max(0, Number(g.free_trial_left || 0))
-    const memberUiHidden = !!g.review_mode || g.member_ui_visible === false
     return {
-      enabled: enabled,
-      activated: activated,
-      locked: enabled && !activated && left <= 0,
-      showTrial: enabled && !activated && left > 0,
-      memberUiHidden: memberUiHidden,
-      trialLeft: left,
-      trialTotal: total
+      enabled: !!g.gate_enabled,
+      activated: !!g.activated,
+      memberUiHidden: !!g.review_mode || g.member_ui_visible === false
     }
-  },
-
-  applyGateOnly(gate) {
-    // 内容接口被门禁拦下：只渲染门禁卡（骨架/旧内容都不再展示，防止抓包残留）。
-    // gate 查询恰好也失败时按 locked 兜底：内容接口 403 已是既成事实，别渲染成空内容页。
-    const gv = this.gateView(gate)
-    if (!gate || !gv.locked) gv.locked = true
-    this.setData({
-      loading: false,
-      failed: false,
-      hasData: true,
-      gate: gv,
-      dailyTopic: null,
-      dailyTags: [],
-      modules: [],
-      sceneCats: []
-    })
   },
 
   apply(home, gate) {
@@ -954,10 +924,67 @@ Page({
 
   /* ══════════ 交互 ══════════ */
 
-  goActivate() {
-    // me 是 tab 页：switchTab + 全局标记触发自动弹窗（需求 2）
-    getApp().globalData.pendingRedeem = true
-    wx.switchTab({ url: '/pages/me/me' })
+  /* ══════════ 动作门（批1 v2：橱窗可看，开练要码）══════════ */
+
+  // 未激活先弹兑换码卡，激活后从原动作继续。
+  // fail-open（审查 P1-4）：gate 没拉到（弱网 catch→null）直接放行——服务端建轮次
+  // 仍被 practice S1 内部 gate 硬拦，不漏权益；审核态（review_mode / 隐藏会员入口）
+  // memberUiHidden=true，守卫本来就放行，审核员完整可玩不弹卡。
+  requireActivated(run) {
+    const gate = this.data.gate
+    if (!gate || gate.memberUiHidden || gate.activated) {
+      run()
+      return
+    }
+    this._pendingNav = run
+    this.setData({ gateSheetOpen: true, gateSheetCode: '', gateSheetErr: '' })
+  },
+
+  closeGateSheet() {
+    this._pendingNav = null
+    this.setData({ gateSheetOpen: false, gateSheetBusy: false, gateSheetErr: '' })
+  },
+
+  onGateCodeInput(e) {
+    this.setData({ gateSheetCode: e.detail.value })
+  },
+
+  gateRedeem() {
+    const code = String(this.data.gateSheetCode || '').trim()
+    if (!code) {
+      this.setData({ gateSheetErr: '请输入兑换码' })
+      return
+    }
+    if (this.data.gateSheetBusy) return
+    const that = this
+    this.setData({ gateSheetBusy: true, gateSheetErr: '' })
+    api
+      .ensureLogin()
+      .catch(() => {})
+      .then(() => api.redeem(code))
+      .then((res) => {
+        const permanent = !!(res && res.permanent) || String((res && res.member_until) || '') >= '9999'
+        wx.showToast({
+          title: permanent ? '已开通永久会员' : '激活成功',
+          icon: 'success'
+        })
+        // 审查 P1-5：/v1/gate 有 TTL 缓存，重拉可能仍回未激活 → 本地先置激活，
+        // 直接分发 _pendingNav 不再过守卫（否则二次弹卡死循环）
+        const gate = that.data.gate
+        if (gate) that.setData({ gate: Object.assign({}, gate, { activated: true }) })
+        api.invalidate('/v1/gate')
+        api.invalidate('/v1/home')
+        that.setData({ gateSheetOpen: false, gateSheetBusy: false, gateSheetCode: '' })
+        const run = that._pendingNav
+        that._pendingNav = null
+        if (run) run()
+      })
+      .catch((err) => {
+        that.setData({
+          gateSheetBusy: false,
+          gateSheetErr: (err && err.message) || '激活失败，请检查兑换码'
+        })
+      })
   },
 
   goModule(e) {
@@ -967,6 +994,10 @@ Page({
       wx.showToast({ title: '这个模块即将上线', icon: 'none' })
       return
     }
+    this.requireActivated(() => this._goModule(key, meta))
+  },
+
+  _goModule(key, meta) {
     // 龙哥需求 11：进入题库 = 已经看过新题，上报基准并摘掉 New 徽标（上报失败不阻断跳转）
     if (key === 'topic' || key === 'story') {
       // 上报成功后作废 /v1/home 短缓存（TTL_USER=15s）：不然返回首页 apply 用旧
@@ -1001,6 +1032,12 @@ Page({
       wx.showToast({ title: '今日推荐还没准备好', icon: 'none' })
       return
     }
+    // 动作门守卫必须挂在吞分支与 reviewing 之后（审查 P0-1）：滑动换题后系统派发的
+    // click 走吞分支，若守卫在最前会截走它 → 锁态用户滑一次弹一次卡
+    this.requireActivated(() => this._goDaily(daily))
+  },
+
+  _goDaily(daily) {
     const module = daily.module || daily.key || 'topic'
     if (module === 'story') {
       nav.push('/pages/story-detail/story-detail?id=' + daily.id + '&src=daily')
@@ -1014,6 +1051,10 @@ Page({
 
   goSceneCat(e) {
     const cat = e.currentTarget.dataset.cat || ''
+    this.requireActivated(() => this._goSceneCat(cat))
+  },
+
+  _goSceneCat(cat) {
     // 龙哥需求 11：场景大类同口径上报（键 = scene:<大类名>），摘掉该大类的 New 徽标
     const key = 'scene:' + cat
     if (this._newSet && this._newSet.has(key)) {

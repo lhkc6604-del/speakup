@@ -135,7 +135,12 @@ func TestGateLockedBlocksContentButNotQuota(t *testing.T) {
 	if items, ok := errObj["topics"].([]any); ok && len(items) > 0 {
 		t.Fatalf("locked response must not carry topic payloads, got %d", len(items))
 	}
-	for _, path := range []string{"/v1/home", "/v1/topics/random", "/v1/stories", "/v1/scenes", "/v1/scene-categories"} {
+	// 批1 v2：/v1/home 是橱窗——锁定态也要 200 放行（今日推荐可看，练习动作另有拦截）
+	status, body = doJSON(t, http.MethodGet, env.srv.URL+"/v1/home", env.token, nil)
+	if status != http.StatusOK {
+		t.Fatalf("locked /v1/home (storefront) status = %d, want 200; body=%s", status, body)
+	}
+	for _, path := range []string{"/v1/topics/random", "/v1/stories", "/v1/scenes", "/v1/scene-categories"} {
 		status, _ = doJSON(t, http.MethodGet, env.srv.URL+path, env.token, nil)
 		if status != http.StatusForbidden {
 			t.Fatalf("locked %s status = %d, want 403", path, status)

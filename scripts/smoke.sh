@@ -473,8 +473,9 @@ ck admin-settings-put true "$(echo "$R" | jget "['gate_enabled']" | tr 'A-Z' 'a-
 B="Authorization: Bearer $(curl -s $BASE/v1/auth/dev-login -H 'Content-Type: application/json' -d '{"device_id":"smoke-gate-'$RANDOM'"}' | jget "['token']")"
 C=$(curl -s -o /dev/null -w '%{http_code}' $BASE/v1/topics -H "$B")
 ck gate-locked-403 403 "$C"
-CODE=$(curl -s $BASE/v1/home -H "$B" | jget "['error']['code']")
-ck gate-locked-code gate_locked "$CODE"
+# 批1 v2（2026-12-16）：/v1/home 摘出门禁——首页是橱窗，未激活也 200 正常下发
+C=$(curl -s -o /dev/null -w '%{http_code}' $BASE/v1/home -H "$B")
+ck gate-home-storefront 200 "$C"
 C=$(curl -s -o /dev/null -w '%{http_code}' $BASE/v1/quota -H "$B")
 ck gate-quota-open 200 "$C"
 # 已激活会员的主用户不受门禁影响

@@ -89,7 +89,10 @@ func (s *Server) Router(demoFS, adminFS fs.FS) http.Handler {
 	mux.HandleFunc("PUT /v1/me", s.withUser(s.handleMePut))
 
 	// Content
-	mux.HandleFunc("GET /v1/home", s.withUser(s.withGate(s.handleHome)))
+	// 批1 v2（2026-12-16 龙哥拍板）：/v1/home 摘出门禁——首页是橱窗，未激活用户
+	// 也要能渲染今日推荐/模块卡/场景小类（练习动作由前端动作门拦截，
+	// 建轮次读题仍被 practice.go S1 内部 gate 硬拦）。
+	mux.HandleFunc("GET /v1/home", s.withUser(s.handleHome))
 	mux.HandleFunc("POST /v1/content/daily/swap", s.withUser(s.handleDailySwap))
 	// 今日推荐预取队列（沉浸式滑动换题）：只读预取 + 显式确认落库，两段式。
 	// queue 不写 user_daily（预取即落库会导致卡面与服务端不一致，见 daily_queue.go 注释）。

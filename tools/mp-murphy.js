@@ -1709,108 +1709,130 @@ test('M32', '录音波形是帧心跳驱动（数据流停则波形静止），�
   await sleep(600)
 })
 
-/* ---------------- 批次D 门禁用例（2026-12-08 拍板 D1/D2/D4） ----------------
+/* ---------------- 批1 v2 门禁用例（2026-12-16 龙哥拍板：橱窗+动作门） ----------------
  * 通过故障注入模拟服务端门禁（真实开关在后台 settings，模拟器后端不动）：
- * /v1/gate 返回 gate 态；内容接口按态放行或 403 gate_locked（题干不下发）。
- * 断言口径与 pages/home、pages/growth 的渲染分支一致：
- *   locked（gate on + 未激活 + 试用尽）→ 整页只剩未激活卡；
- *   showTrial（gate on + 未激活 + 有试用）→ 内容照常 + 试用轻提示；
- *   关/已激活 → 一切如常。 */
+ * /v1/gate 注入门禁态；/v1/home 已摘出门禁（橱窗恒 200，服务端改一行）。
+ * 断言口径与 pages/home 的「动作门」一致：
+ *   未激活 → 首页橱窗照常渲染，点模块卡/场景卡/今日推荐弹兑换码卡（gate-sheet）；
+ *   已激活 / 门禁关 / 审核态（review_mode → memberUiHidden）→ 动作直放不弹卡。 */
 
-const GATE_LOCKED = { gate_enabled: true, review_mode: false, activated: false, free_trial_total: 1, free_trial_left: 0, member_until: '' }
-const GATE_TRIAL = { gate_enabled: true, review_mode: false, activated: false, free_trial_total: 3, free_trial_left: 3, member_until: '' }
-const GATE_OFF = { gate_enabled: false, review_mode: false, activated: false, free_trial_total: 1, free_trial_left: 1, member_until: '' }
-const GATE_ACTIVATED = { gate_enabled: true, review_mode: false, activated: true, free_trial_total: 1, free_trial_left: 0, member_until: '2027-12-31' }
-// 403 gate_locked 错误体：题干不下发（防抓包抄题），error 结构与 httpx.Error 一致
-const GATE_403 = { status: 403, body: { error: { code: 'gate_locked', message: '请先激活会员，解锁全部练习内容' } } }
+const GATE_LOCKED = { gate_enabled: true, review_mode: false, activated: false, member_until: '' }
+const GATE_OFF = { gate_enabled: false, review_mode: false, activated: false, member_until: '' }
+const GATE_ACTIVATED = { gate_enabled: true, review_mode: false, activated: true, member_until: '2027-12-31' }
+const GATE_REVIEW = { gate_enabled: true, review_mode: true, activated: false, member_until: '' }
 
-test('M33', '门禁三态：关=照常；开+未激活+试用尽=整页未激活卡（内容清空）；开+已激活=照常', async (t) => {
-  // 态一：门禁关（默认）——首页照常渲染
+test('M33', '动作门三态（橱窗版）：门禁关=直放；开+未激活=橱窗照常、点卡弹码；已激活=直放', async (t) => {
+  // 态一：门禁关（默认）——首页照常，无弹卡
   await t.faults([{ match: '/v1/gate', mode: 'status', status: 200, body: GATE_OFF }])
   let d = await t.open('/pages/home/home')
-  t.ok(d.gate && d.gate.locked === false && d.gate.showTrial === false, '门禁关：locked/showTrial 均 false')
-  t.ok(!!d.dailyTopic && d.sceneCats.length > 0, '门禁关：首页内容照常')
+  t.ok(d.gate && d.gate.enabled === false, '门禁关：gate.enabled=false')
+  t.ok(!!d.dailyTopic && d.modules.length > 0 && d.sceneCats.length > 0, '门禁关：首页内容照常')
+  t.ok(d.gateSheetOpen === false, '门禁关：无弹卡')
 
-  // 态二：门禁开 + 未激活 + 试用用尽 —— 内容接口 403 gate_locked，整页只剩未激活卡
-  await t.faults([
-    { match: '/v1/gate', mode: 'status', status: 200, body: GATE_LOCKED },
-    { match: '/v1/home', mode: 'status', status: GATE_403.status, body: GATE_403.body },
-    { match: '/v1/topics', mode: 'status', status: GATE_403.status, body: GATE_403.body },
-    { match: '/v1/growth', mode: 'status', status: GATE_403.status, body: GATE_403.body }
-  ])
+  // 态二：门禁开 + 未激活 —— /v1/home 已摘门禁（橱窗恒 200）：内容照常渲染，
+  // 点模块卡不再跳页，弹兑换码卡（动作门）
+  await t.faults([{ match: '/v1/gate', mode: 'status', status: 200, body: GATE_LOCKED }])
   d = await t.open('/pages/home/home')
-  t.ok(d.gate && d.gate.locked === true, '试用尽：home.gate.locked=true')
-  t.ok(!d.dailyTopic && d.modules.length === 0 && d.sceneCats.length === 0, '试用尽：题干/模块/场景全部清空（不渲染抓包残留）')
-  await t.shot('m33-home-locked')
-  // 成长页同口径：403 → 未激活卡而非失败态
-  await mini.switchTab('/pages/growth/growth')
-  await t.waitIdle(350, 8000)
+  t.ok(d.gate && d.gate.enabled === true && d.gate.activated === false, '未激活：enabled=true 且 activated=false')
+  t.ok(!!d.dailyTopic && d.modules.length > 0 && d.sceneCats.length > 0, '未激活：橱窗照常渲染（不再整页锁/清空）')
+  await t.shot('m33-home-storefront')
+  let page = await t.page()
+  t.ok(!(await page.$('.gate-card')), '未激活：整页门禁卡已退役（无 .gate-card）')
+  const tile = await page.$('.jy-tile')
+  t.ok(!!tile, '未激活：首页有模块卡可点')
+  await tile.tap()
   await sleep(500)
   d = await t.data()
-  t.ok(d.gate && d.gate.locked === true && d.failed === false, '成长页：locked=true 且不算失败态')
-  await t.shot('m33-growth-locked')
+  t.ok(d.gateSheetOpen === true, '点模块卡弹兑换码卡（gateSheetOpen=true）')
+  t.ok(!!(await page.$('.gsheet')), '弹卡 DOM 已渲染（.gsheet）')
+  await t.shot('m33-home-gate-sheet')
+  // 「先看看」收卡：不跳页，留在橱窗
+  const later = await page.$('.gsheet-later')
+  await later.tap()
+  await sleep(400)
+  d = await t.data()
+  t.ok(d.gateSheetOpen === false, '「先看看」收卡（gateSheetOpen=false）')
+  t.ok((await t.path()) === 'pages/home/home', '收卡后仍在首页（未跳二级页）')
 
-  // 态三：门禁开 + 已激活 —— 照常
+  // 态三：门禁开 + 已激活 —— 点模块卡直放（弹卡不再出现）
   await t.faults([{ match: '/v1/gate', mode: 'status', status: 200, body: GATE_ACTIVATED }])
   d = await t.open('/pages/home/home')
-  t.ok(d.gate && d.gate.locked === false && !!d.dailyTopic, '已激活：首页照常')
-  await t.faults([])
-})
-
-test('M34', '试用态：有试用余量=内容放行+轻提示；「激活会员」按钮跳 me 页激活弹窗（需求2 口径）', async (t) => {
-  // 有试用余量：内容接口 200（服务端放行），首页正常渲染 + 试用轻提示
-  await t.faults([{ match: '/v1/gate', mode: 'status', status: 200, body: GATE_TRIAL }])
-  const d = await t.open('/pages/home/home')
-  t.ok(d.gate && d.gate.showTrial === true && d.gate.locked === false, '有试用：showTrial=true，不出未激活卡')
-  t.ok(d.gate.trialLeft === 3 && d.gate.trialTotal === 3, '试用余量下发（3/3）')
-  t.ok(!!d.dailyTopic && d.sceneCats.length > 0, '有试用：内容照常渲染')
-  await t.shot('m34-home-trial')
-
-  // 「激活会员」按钮（试用提示里的链接）跳 me 页（需求 2：member 页已并入 me 页弹窗，
-  // me 是 tab 页走 switchTab，自动弹出激活窗）。
-  // 栈内路径无前导斜杠（automator page.path='pages/me/me'），拿 '/pages/...' 去比永远失配；
-  // 走 burst 轮询等导航：新页 webview 创建可能 >1s，固定 sleep 会时序抖动。
-  await t.clearStat()
-  const p = await t.page()
-  const link = await p.$('.trial-link')
-  if (link) {
-    const r = await burst(t, '.trial-link', 1, 'pages/me/me')
-    t.ok(r.stack[r.stack.length - 1] === 'pages/me/me', '试用提示点击跳 me 页激活弹窗（实际 ' + r.stack[r.stack.length - 1] + '）')
-    t.ok(r.stat.navFails.length === 0, '试用跳转无失败记录')
-  } else {
-    t.ok(false, '首页未找到 .trial-link 试用链接')
-  }
-  // 未激活卡主按钮跳 member（locked 态下验证）
-  await t.faults([
-    { match: '/v1/gate', mode: 'status', status: 200, body: GATE_LOCKED },
-    { match: '/v1/home', mode: 'status', status: GATE_403.status, body: GATE_403.body },
-    { match: '/v1/topics', mode: 'status', status: GATE_403.status, body: GATE_403.body },
-    { match: '/v1/growth', mode: 'status', status: GATE_403.status, body: GATE_403.body }
-  ])
-  // 同上：路径无前导斜杠 + burst 轮询等导航（「激活会员」按钮跳 member）
-  await t.invalidate()
-  await mini.navigateBack()
-  await sleep(500)
-  await t.open('/pages/home/home')
-  await t.clearStat()
-  const p2 = await t.page()
-  const btn = await p2.$('.gate-btn')
-  if (btn) {
-    const r2 = await burst(t, '.gate-btn', 1, 'pages/me/me')
-    t.ok(r2.stack[r2.stack.length - 1] === 'pages/me/me', '未激活卡「激活会员」按钮跳 me 页激活弹窗（实际 ' + r2.stack[r2.stack.length - 1] + '）')
-    t.ok(r2.stat.navFails.length === 0, '激活跳转无失败记录')
-  } else {
-    t.ok(false, 'locked 态首页未找到 .gate-btn 按钮')
-  }
+  t.ok(d.gate && d.gate.activated === true, '已激活：gate.activated=true')
+  t.ok(d.gateSheetOpen === false, '已激活：初始无弹卡')
+  page = await t.page()
+  const tile3 = await page.$('.jy-tile')
+  t.ok(!!tile3, '已激活：首页有模块卡可点')
+  await tile3.tap()
+  for (let i = 0; i < 30 && (await t.path()) === 'pages/home/home'; i++) await sleep(200)
+  const top = await t.path()
+  t.ok(top !== 'pages/home/home', '已激活：点模块卡进二级页（实际 ' + top + '）')
   await t.faults([])
   await mini.navigateBack().catch(() => {})
+  await sleep(400)
+})
+
+test('M34', '动作门联动：审核态直放不弹卡；未激活输错码卡内报错、输对码激活后从原动作继续', async (t) => {
+  // 态一：审核态（review_mode=true → memberUiHidden）——审核员完整可玩：点模块卡直放不弹卡
+  await t.faults([{ match: '/v1/gate', mode: 'status', status: 200, body: GATE_REVIEW }])
+  let d = await t.open('/pages/home/home')
+  t.ok(d.gate && d.gate.memberUiHidden === true, '审核态：memberUiHidden=true')
+  let page = await t.page()
+  const tile = await page.$('.jy-tile')
+  t.ok(!!tile, '审核态：首页有模块卡可点')
+  await tile.tap()
+  for (let i = 0; i < 30 && (await t.path()) === 'pages/home/home'; i++) await sleep(200)
+  t.ok((await t.path()) !== 'pages/home/home', '审核态：点模块卡直放进二级页（实际 ' + (await t.path()) + '）')
+  await mini.navigateBack().catch(() => {})
+  await sleep(500)
+
+  // 态二：未激活 → 弹卡 → 错码卡内报错（可改后重试），对码激活 → 收卡并从原动作继续
+  await t.faults([
+    { match: '/v1/gate', mode: 'status', status: 200, body: GATE_LOCKED },
+    { match: '/v1/member/redeem', mode: 'status', status: 400, body: { error: { code: 'bad_code', message: '兑换码无效或已使用' } } }
+  ])
+  d = await t.open('/pages/home/home')
+  t.ok(d.gate && d.gate.activated === false, '未激活：activated=false')
+  page = await t.page()
+  const tile2 = await page.$('.jy-tile')
+  await tile2.tap()
+  await sleep(500)
+  d = await t.data()
+  t.ok(d.gateSheetOpen === true, '未激活：点卡弹码卡')
+  const input = await page.$('.gsheet-input')
+  t.ok(!!input, '弹卡有兑换码输入框')
+  await input.input('BAD-CODE')
+  await sleep(200)
+  const cta = await page.$('.gsheet-cta')
+  t.ok(!!cta, '弹卡有「兑换」按钮')
+  await cta.tap()
+  await sleep(600)
+  d = await t.data()
+  t.ok(d.gateSheetErr === '兑换码无效或已使用', '错码：卡内透出服务端错误（实际 ' + d.gateSheetErr + '）')
+  t.ok(d.gateSheetOpen === true, '错码：弹卡保持打开可改后重试')
+  await t.shot('m34-gate-sheet-err')
+  // 服务端故障翻转为成功 → 同一卡内改码重试 → 激活成功收卡，从原动作继续进二级页
+  await t.faults([
+    { match: '/v1/gate', mode: 'status', status: 200, body: GATE_LOCKED },
+    { match: '/v1/member/redeem', mode: 'status', status: 200, body: { member_until: '2027-12-31' } }
+  ])
+  await input.input('GOOD-CODE')
+  await sleep(200)
+  await cta.tap()
+  await sleep(800)
+  for (let i = 0; i < 30 && (await t.path()) === 'pages/home/home'; i++) await sleep(200)
+  t.ok((await t.path()) !== 'pages/home/home', '激活成功：从原动作继续进二级页（实际 ' + (await t.path()) + '）')
+  const stat = await t.stat()
+  t.ok(stat.toasts.some((x) => /激活成功|永久会员/.test(JSON.stringify(x))), '激活成功 toast 提示')
+  await t.faults([])
+  await mini.navigateBack().catch(() => {})
+  await sleep(400)
 })
 
 test('M35', '我的页删改（需求1 更新口径）：激活入口卡常驻额度卡位置、帮助区无重复；收藏/历史/联系/次数规则不存在；保留项齐全', async (t) => {
-  // 门禁开 + 试用尽：me 页只剩轻提示卡（PRD v2：无任何激活入口，额度用尽只显示剩余次数）
+  // 门禁开 + 未激活：me 页只挂审核联动字段（批1 v2：门禁轻卡已退役，拦截收敛到首页动作门）
   await t.faults([{ match: '/v1/gate', mode: 'status', status: 200, body: GATE_LOCKED }])
   const d = await t.open('/pages/me/me')
-  t.ok(d.gate && d.gate.locked === true, 'me 页门禁态下发 locked=true')
+  t.ok(d.gate && d.gate.memberUiHidden === false, 'me 页审核联动字段下发（memberUiHidden=false）')
   await t.shot('m35-me-locked')
 
   const page = await t.page()
@@ -1818,7 +1840,7 @@ test('M35', '我的页删改（需求1 更新口径）：激活入口卡常驻�
   // （批1 后 me 页保留项改用新容器渲染，「四行入口容器」元素级断言口径已废）
   t.ok(!(await page.$('.rules')), 'me 页无「次数规则」列表')
   t.ok(!(await page.$('.quota-actions')), 'me 页无页内重复激活入口')
-  t.ok(!(await page.$('.gate-soft-btn')), '门禁轻卡无激活按钮（额度用尽只显示文案）')
+  t.ok(!(await page.$('.gate-soft')), '门禁轻卡已退役（批1 v2 无 .gate-soft）')
 
   // 需求 1（2026-12-10 追加）：激活与兑换入口卡常驻原额度卡位置，门禁态也可点（弹窗）
   const heroTicket = await page.$('.set-icon.ticket')

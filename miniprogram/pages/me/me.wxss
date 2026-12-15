@@ -111,35 +111,6 @@
   background: var(--line);
 }
 
-/* 门禁轻卡（批次E）：locked 时额度卡上方的激活引导 */
-.gate-soft {
-  display: flex;
-  align-items: center;
-  gap: 20rpx;
-  padding: 26rpx 30rpx;
-  background: var(--surface-3);
-}
-
-.gate-soft-main { flex: 1; min-width: 0; }
-
-.gate-soft-title {
-  font-size: var(--fs-caption);
-  font-weight: 700;
-  color: var(--green-deep);
-}
-
-.gate-soft-desc {
-  margin-top: 8rpx;
-  font-size: var(--fs-caption);
-  line-height: 1.6;
-  color: var(--green-deep);
-}
-
-.gate-soft-btn {
-  flex: 0 0 200rpx;
-  width: 200rpx;
-}
-
 /* 会员徽章：用户卡里的到期时间行（quota.member_until，预留累加取最新值） */
 .member-badge {
   color: var(--green-deep);

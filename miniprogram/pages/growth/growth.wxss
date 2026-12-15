@@ -300,52 +300,6 @@
   font-weight: 700;
 }
 
-/* ---------- 门禁未激活卡（批次D）与试用提示 ---------- */
-.gate-card {
-  padding: 90rpx 30rpx;
-  text-align: center;
-}
-
-.gate-ico {
-  font-size: 72rpx; /* 旧版手写 72，回档防图标变小 */
-  line-height: 1;
-}
-
-.gate-title {
-  margin-top: 26rpx;
-  font-size: var(--fs-body);
-  font-weight: 700;
-  color: var(--text-primary);
-}
-
-.gate-desc {
-  margin: 14rpx 30rpx 0;
-  font-size: var(--fs-caption);
-  line-height: 1.6;
-  color: var(--text-primary);
-}
-
-.gate-btn {
-  margin: 40rpx auto 0;
-  flex: 0 0 360rpx;
-  width: 360rpx;
-}
-
-.trial-tip {
-  margin-bottom: 20rpx;
-  padding: 16rpx 22rpx;
-  border-radius: var(--radius-ctl);
-  background: var(--surface-3);
-  color: var(--green-deep);
-  font-size: var(--fs-caption);
-  line-height: 1.6;
-}
-
-.trial-link {
-  font-weight: 650;
-  text-decoration: underline;
-}
-
 /* ── 需求 09（2026-12-14 · 龙哥9项）：练习记录分类 chips 竹青下统一 ──
  * 选中 #1E5C47 白字加粗无描边；未选中白底深灰常规字+浅灰细描边（inset shadow 不占布局，
  * 切换零位移）；高度/圆角/字号沿用 .chip 基类。墨夜不写分支 → 原配色不变。 */

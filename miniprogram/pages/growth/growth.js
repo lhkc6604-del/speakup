@@ -47,7 +47,6 @@ Page({
     activeHistChip: '全部',
     monthLoading: false, // 切月请求在途：日历略降透明度，别让旧月份的格子看起来像新月份
     // 批次D：门禁态（locked 时整页只出未激活卡）
-    gate: null
   },
 
   onLoad() {
@@ -79,30 +78,22 @@ Page({
       .ensureLogin()
       .catch(() => {})
       .then(() =>
-        Promise.all([
-          api.gate({ fresh: opt.fresh }).catch(() => null),
-          // 403 gate_locked 也是 reject：接住错误对象交给下面按门禁态渲染，别让它把 Promise.all 打翻进失败态
-          api.growthSummary(this.data.month, opt).catch((err) => err)
-        ])
+        api.growthSummary(this.data.month, opt).catch((err) => err)
       )
-      .then(([gate, res]) => {
+      .then((res) => {
         if (seq !== that._seq) {
           that.finishPull(fromPull) // 被更新的一次加载取代：下拉动画也要收起
           return
         }
         that.finishPull(fromPull)
-        // 门禁锁死：成长接口 403 gate_locked，按未激活卡渲染（不算失败态）
-        if (res && res.code === 'gate_locked') {
-          that.setData({ loading: false, failed: false, gate: that.gateView(gate) })
-          return
-        }
+        // 批1 v2：成长接口无门禁，gate_locked 特判与 gate 拉取一并移除
         // reject 后被 .catch((err) => err) 接住的 err 是 {code,message,status:0} 形状，
         // 没有 error 字段——只判 res.error 会把断网当成功滑进 apply 渲染假空日历
         if (!res || res.error || res.status === 0) {
           that.failLoad()
           return
         }
-        that.apply(res, gate)
+        that.apply(res)
         that.loadHistory(opt)
       })
       .catch(() => {
@@ -188,29 +179,8 @@ Page({
     nav.push('/pages/report/report?round_id=' + id)
   },
 
-  goActivate() {
-    // me 是 tab 页：switchTab + 全局标记触发自动弹窗（需求 2）
-    getApp().globalData.pendingRedeem = true
-    wx.switchTab({ url: '/pages/me/me' })
-  },
-
-  // 门禁态派生（与 home 同口径）：locked=门禁开+未激活+试用尽（wxml 只出未激活卡）
-  // memberUiHidden = 2026-12-10 审核联动（任务A）：隐藏会员/付费 UI（口径见 home.js gateView）
-  gateView(gate) {
-    const g = gate || {}
-    const enabled = !!g.gate_enabled
-    const activated = !!g.activated
-    const left = Math.max(0, Number(g.free_trial_left || 0))
-    return {
-      locked: enabled && !activated && left <= 0,
-      showTrial: enabled && !activated && left > 0,
-      memberUiHidden: !!g.review_mode || g.member_ui_visible === false,
-      trialLeft: left
-    }
-  },
-
-  apply(res, gate) {
-    const gv = this.gateView(gate)
+  // 批1 v2：整页锁删除后 growth 无门禁态派生（gateView/gate 数据链一并移除）
+  apply(res) {
     const calendar = res.calendar || []
     const cells = []
 
@@ -248,7 +218,6 @@ Page({
       failed: false,
       hasData: true,
       monthLoading: false,
-      gate: gv,
       streak: streakNum,
       titleCls: titleCls,
       totalRounds: Number(res.total_rounds || 0),

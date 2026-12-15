@@ -2,7 +2,8 @@
  * pages/me · 我的 Tab
  * 数据：GET /v1/me、GET /v1/quota、GET /v1/growth/summary（三指标）
  * 批1（PRD v2）：删「激活会员 / 输入激活码 / 我的收藏 / 历史记录 / 联系我们 / 次数规则」入口与文案；
- * 门禁态只说明「剩余 0 次」，不提供激活入口；保留免费体验剩余次数 / 意见反馈 / 账号 ID / 关于 / 隐私 / 清理缓存。
+ * 批1 v2（2026-12-16 龙哥拍板）：页面级门禁退役（gate-soft 卡删），拦截统一收敛到首页动作门（弹码卡）；
+ * 本页只保留审核联动（memberUiHidden 控 act-card / member-badge）与诊断区开关（auditUI）。
  */
 const api = require('../../utils/api')
 const copy = require('../../utils/copy')
@@ -22,28 +23,21 @@ function realVersion() {
   }
 }
 
-/** 门禁态派生（与 home/growth 同口径）：locked=门禁开+未激活+试用用尽；memberUiHidden=审核联动（任务A） */
+/** 审核联动派生（批1 v2）：memberUiHidden 控会员入口显隐；auditUI 控诊断区。页面级门禁已退役 */
 function gateView(gate) {
   const g = gate || {}
-  const enabled = !!g.gate_enabled
-  const activated = !!g.activated
-  const left = Math.max(0, Number(g.free_trial_left || 0))
   return {
-    locked: enabled && !activated && left <= 0,
-    showTrial: enabled && !activated && left > 0,
     memberUiHidden: !!g.review_mode || g.member_ui_visible === false,
-    trialLeft: left, // 审查 S2：门禁卡「剩余 N 次」与额度卡同源，不再写死 0
     // audit_ui（2026-12-11 UI 美化 v4）：我的页诊断区开关。老后端无该字段 → false（干净版）
     auditUI: !!g.audit_ui
   }
 }
 
-/** 把 gate 结果并进本页 patch；查询失败不影响其它区块（locked 只在有明确结果时才显示） */
+/** 把 gate 结果并进本页 patch；查询失败不影响其它区块 */
 function patchGate(patch, gate) {
   if (!gate || gate.error) return
   const view = gateView(gate)
   patch.gate = view
-  patch.gateTrialLeft = view.trialLeft
   patch.auditUI = view.auditUI
 }
 
@@ -56,7 +50,6 @@ Page({
     nickname: '',
     avatarText: '练',
     quotaPill: '',
-    quotaLabel: '免费体验剩余',
     quotaLeft: 0,
     quotaTotal: config.FREE_TOTAL,
     quotaPercent: 0,
@@ -78,7 +71,7 @@ Page({
     accountId: '',
     version: realVersion(),
     appName: config.APP_NAME,
-    // 批次E：门禁态（locked 时给激活引导轻卡；me 页接口无 403 风险，仅提示用）
+    // 批1 v2：审核联动派生（memberUiHidden 控 act-card/member-badge；页面级门禁已退役，拦截收敛到首页动作门）
     gate: null,
     // audit_ui（2026-12-11）：我的页诊断区（账号 ID / 关于 / 清理缓存）显示开关
     auditUI: false,
@@ -173,12 +166,12 @@ Page({
         patch.quotaPercent = total ? Math.round((left / total) * 100) : 0
         // 审核联动（任务A）：隐藏会员入口时头像下方 pill 用中性口径，不露会员/免费身份
         const uiHidden = !!(patch.gate && patch.gate.memberUiHidden)
-        patch.quotaLabel = isMember ? '今日会员剩余' : '免费体验剩余'
+        // 批1 v2：未激活不再露「免费用户·剩余 N 次」（需求4 删免费体验口径），统一「未激活会员」
         patch.quotaPill = uiHidden
           ? '剩余 ' + left + '/' + total + ' 次'
           : isMember
           ? '会员 · 今日剩余 ' + baseLeft + ' 次' + (bonus ? '，另赠 ' + bonus + ' 次' : '')
-          : '免费用户 · 剩余 ' + left + '/' + total + ' 次'
+          : '未激活会员'
       }
       // err 形状（{code,message,status:0}）没有 error 字段，status===0 才是断网/请求失败
       if (growth && !growth.error && growth.status !== 0) {

@@ -508,51 +508,119 @@
   width: 300rpx;
 }
 
-.gate-card {
-  padding: 90rpx 30rpx;
-  border-radius: var(--radius-card);
+/* 兑换码弹卡（批1 v2 动作门）——全 token，三主题自适应 */
+.gsheet-mask {
+  position: fixed;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.45);
+  z-index: 1200;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+.gsheet {
   background: var(--surface);
+  border-radius: 24rpx 24rpx 0 0;
+  padding: 24rpx 40rpx calc(40rpx + env(safe-area-inset-bottom));
+  animation: gsheet-up 0.24s ease-out;
+}
+
+@keyframes gsheet-up {
+  from {
+    transform: translateY(40%);
+    opacity: 0.6;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.gsheet-grab {
+  width: 72rpx;
+  height: 8rpx;
+  border-radius: 4rpx;
+  background: var(--line);
+  margin: 0 auto 20rpx;
+}
+
+.gsheet-title {
+  font-size: 36rpx;
+  font-weight: 700;
+  color: var(--text-primary);
   text-align: center;
 }
 
-.gate-ico {
-  font-size: var(--fs-num);
-  line-height: 1;
+.gsheet-perk {
+  display: flex;
+  align-items: flex-start;
+  margin-top: 18rpx;
 }
 
-.gate-title {
-  margin-top: 26rpx;
-  font-size: var(--fs-body);
+.gsheet-check {
+  color: var(--brand);
   font-weight: 700;
-  color: var(--text-primary);
+  margin-right: 14rpx;
 }
 
-.gate-desc {
-  margin: 14rpx 30rpx 0;
+.gsheet-perk-text {
+  flex: 1;
+  color: var(--text-primary);
+  font-size: 28rpx;
+  line-height: 1.5;
+}
+
+.gsheet-code-label {
+  margin-top: 28rpx;
   font-size: var(--fs-caption);
-  line-height: 1.6;
-  color: var(--text-primary);
+  color: var(--text-secondary);
 }
 
-.gate-btn {
-  margin: 40rpx auto 0;
-  flex: 0 0 360rpx;
-  width: 360rpx;
-}
-
-.trial-tip {
-  margin-bottom: 20rpx;
-  padding: 16rpx 22rpx;
+.gsheet-input-wrap {
+  display: flex;
+  align-items: center;
+  margin-top: 14rpx;
+  padding: 0 24rpx;
+  height: 88rpx;
   border-radius: var(--radius-ctl);
   background: var(--surface-3);
-  color: var(--green-deep);
-  font-size: var(--fs-caption);
-  line-height: 1.6;
+  border: 1rpx solid var(--line);
 }
 
-.trial-link {
-  font-weight: 650;
-  text-decoration: underline;
+.gsheet-key {
+  margin-right: 16rpx;
+}
+
+.gsheet-input {
+  flex: 1;
+  height: 100%;
+  font-size: 30rpx;
+  color: var(--text-primary);
+}
+
+.gsheet-ph {
+  color: var(--text-secondary);
+}
+
+.gsheet-err {
+  margin-top: 12rpx;
+  color: var(--danger);
+  font-size: var(--fs-caption);
+}
+
+.gsheet-cta {
+  margin-top: 28rpx;
+  width: 100%;
+}
+
+.gsheet-later {
+  margin-top: 16rpx;
+  width: 100%;
+  background: transparent;
 }
 
 /* ── 紧凑档（需求 01/02 量屏分档：常规间距放不下 tile 自然高时由 measureLayout 触发）──
