@@ -263,7 +263,11 @@ Page({
         // 累积制：over>1 才下压一步；过压回收只在 over<−6（死区）时走；
         // 下压后 over ∈ (−4,0] 落进死区，从此 adj=0 定点稳定，不再横跳。
         // （批1 v2：trial-tip 已删，hintH 恒 0，rects[1] 即宫格；需求 01 验收
-        // 末排完整可见的意图不变——目标线仍是 tab 上沿−末排下间距 20px）
+        // 末排完整可见的意图不变——目标线仍是 tab 上沿−末排下间距 20px；
+        // ÷4 按四排设计，行数随 modules/sceneCats 配置浮动时残差偏安全侧）
+        // 审查 P1-1：锁只在真量到宫格后才上——骨架期（deck/grid 未渲染）
+        // exec 回调 rects[1] 缺失时不上锁，让 apply 的 400ms 实测放行，
+        // 防止预算 deckOcc=203 被锁死、实测值永远拿不到
         if (rects && rects[1] && rects[1].bottom) {
           const over = rects[1].bottom - (wh - tabTotal - px(40))
           const prev = this._gridOver || 0
@@ -271,10 +275,10 @@ Page({
           if (over > 1) adj = Math.ceil(over / 4)
           else if (over < -6 && prev > 0) adj = Math.floor(over / 4) // 负值：回收过压
           this._gridOver = Math.max(0, Math.min(40, prev + adj))
+          this._lastLayoutWH = wh
+          this._lastLayoutNav = navBottom
+          this._layoutLocked = true
         }
-        this._lastLayoutWH = wh
-        this._lastLayoutNav = navBottom
-        this._layoutLocked = true
         this.applyLayout(wh, navBottom, deckOcc, hintH, tabTotal)
       })
     } catch (e3) {

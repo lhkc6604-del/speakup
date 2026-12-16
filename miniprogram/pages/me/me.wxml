@@ -127,8 +127,9 @@
        2026-12-16 龙哥拍板：两行分组——行1 协议两链接（对标竞品一行式），
        行2 意见反馈 · 关于九言·版本号（合并落款，点弹主题化弹窗；
        弹窗文案后台「界面文案·关于九言」可编辑）。目的：版本更新后页脚
-       一眼可见是否生效。feedback 按钮加 size="mini" 杀 UA 幽灵宽度 184px
-       （同 v0.2.42 兑换 CTA 的坑）。
+       一眼可见是否生效。feedback 按钮幽灵宽度 184px 由 button.foot-link
+       的 width:auto 压过 UA（同 v0.2.42 坑类；审查 P1-2：不采 size="mini"，
+       button[size=mini] UA 规则特异性更高会把 .foot-link 的盒模型改回去）。
        F-01 曾把「关于九言」提为常驻卡，现按拍板退役收进页脚——「入口常驻可达」
        的合规意图由页脚小字承接（不归 audit_ui 管，审核态同样可点）。 -->
   <view class="foot">
@@ -138,7 +139,7 @@
       <view class="foot-link" bindtap="goAgreement" data-tab="voice">声纹授权协议</view>
     </view>
     <view class="foot-links">
-      <button class="foot-link" size="mini" open-type="feedback" hover-class="none">意见反馈</button>
+      <button class="foot-link" open-type="feedback" hover-class="none">意见反馈</button>
       <text class="foot-sep">·</text>
       <view class="foot-link" bindtap="showAbout">关于九言 · {{version}}</view>
     </view>
