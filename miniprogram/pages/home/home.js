@@ -849,7 +849,9 @@ Page({
         const exclude = cur && cur.id ? cur.id : 0
         const clean = queue.filter((q) => q && q.id && (!exclude || q.id !== exclude))
         // 追加到待补位队列（不能覆盖：promoteDeckPatch 可能正在消费）
-        that._queueRest = (that._queueRest || []).concat(clean)
+        // 【轮5性能 P2-1】每次滑动 shift 1 补 3 净增 2 个题目对象，长会话无界累积——
+        // 截到 12 道预取上限（牌堆可视 3 层，12 道余量充足）
+        that._queueRest = (that._queueRest || []).concat(clean).slice(0, 12)
         // 最底层还空着的话立刻补上（refill）。
         // 这里绝不能去动 L1/L2 槽 —— 那些位置归 promoteDeckPatch 轮转管，
         // 两边同时改会抢槽位，滑出来的题就可能不是队列里的下一道。

@@ -913,7 +913,20 @@ Page({
         wx.showLoading({ title: '上传录音', mask: true })
         that.runChain({ id: roundId, module: this.data.module, ref_id: this.refId }, payload, 0)
       },
-      (err) => that.failChain(err, { id: this._roundId, module: this.data.module })
+      (err) => {
+        // 【轮4 e2e P1-1】建轮失败时 _roundId 还是 0：round_in_progress/already_reviewing
+        // 走 failChain 会 redirect report-load?round_id=0 死页。改走 handleRoundError——
+        // 弹窗用 session.getPendingRound() 的真实轮次 id；其余错误 round.id 不被引用，
+        // 维持 failChain 的「重新提交/稍后再试」弹窗（录音已保留）。
+        if (err && (err.code === 'round_in_progress' || err.code === 'already_reviewing')) {
+          wx.hideLoading()
+          if (that._unloaded) return
+          that.setData({ submitting: false, statusText: '可以提交' })
+          that.handleRoundError(err)
+          return
+        }
+        that.failChain(err, { id: this._roundId, module: this.data.module })
+      }
     )
   },
 

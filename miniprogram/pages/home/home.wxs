@@ -98,7 +98,9 @@ function start(e, owner) {
 }
 
 function move(e, owner) {
-  if (st.busy) return
+  // 【轮5 P1-1】busy 期被吞 touchstart 后 live 仍为 false：解锁时手指未抬的 touchmove
+  // 不得拿上一手势残留 st.x/axis 错位驱动卡片（end 已有同款守卫）
+  if (st.busy || !st.live) return
   var t = e.touches && e.touches[0]
   if (!t) return
   var dx = t.clientX - st.x

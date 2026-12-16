@@ -512,18 +512,18 @@ ck sub-days-45 true "$(echo "$R" | jget "['user']['is_member']" | tr 'A-Z' 'a-z'
 U45=$(echo "$R" | jget "['user']['member_until']")
 TODAY=$(date +%F)
 ck sub-days-45-future true "$([ "$U45" \> "$TODAY" ] && echo true || echo false)"
-# ② 赠送 7 次 → bonus_remaining=7
-R=$(curl -s -X PATCH $BASE${ADMIN_BASE:-/admin}/api/users/$U18 -H "X-Admin-Token: $AT" -H 'Content-Type: application/json' -d '{"grant_quota":7}')
-ck sub-grant-7 7 "$(echo "$R" | jget "['quota']['bonus_remaining']")"
-# ③ /v1/quota 对 C 端可见 bonus_remaining
-ck sub-quota-cside 7 "$(curl -s $BASE/v1/quota -H "$B18" | jget "['bonus_remaining']")"
+# ② 赠送次数已退役（grant_quota 显式 400 quota_retired，2026-12-17）：落账能力删除
+C=$(curl -s -o /dev/null -w '%{http_code}' -X PATCH $BASE${ADMIN_BASE:-/admin}/api/users/$U18 -H "X-Admin-Token: $AT" -H 'Content-Type: application/json' -d '{"grant_quota":7}')
+ck sub-grant-retired-400 400 "$C"
+# ③ /v1/quota 对 C 端可见 bonus_remaining：赠送退役后恒 0
+ck sub-quota-bonus-zero 0 "$(curl -s $BASE/v1/quota -H "$B18" | jget "['bonus_remaining']")"
 # ④ 追加 31 天（月卡）：member_until 再顺延
 U1=$(curl -s -X PATCH $BASE${ADMIN_BASE:-/admin}/api/users/$U18 -H "X-Admin-Token: $AT" -H 'Content-Type: application/json' -d '{"member_days":31}' | jget "['user']['member_until']")
 ck sub-stack-31 true "$([ "$U1" \> "$U45" ] && echo true || echo false)"
 # ⑤ 撤销会员 → is_member=false
 R=$(curl -s -X PATCH $BASE${ADMIN_BASE:-/admin}/api/users/$U18 -H "X-Admin-Token: $AT" -H 'Content-Type: application/json' -d '{"member_revoke":true}')
 ck sub-revoke false "$(echo "$R" | jget "['user']['is_member']" | tr 'A-Z' 'a-z')"
-ck sub-revoke-bonus 7 "$(echo "$R" | jget "['quota']['bonus_remaining']")"
+ck sub-revoke-bonus 0 "$(echo "$R" | jget "['quota']['bonus_remaining']")"
 # ⑥ 空请求 400 / days 与 set 冲突 400 / 越界 400
 C=$(curl -s -o /dev/null -w '%{http_code}' -X PATCH $BASE${ADMIN_BASE:-/admin}/api/users/$U18 -H "X-Admin-Token: $AT" -H 'Content-Type: application/json' -d '{}')
 ck sub-empty-400 400 "$C"

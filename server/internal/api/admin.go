@@ -157,11 +157,11 @@ func (s *Server) handleAdminUsers(w http.ResponseWriter, r *http.Request) {
 	var err error
 	if q != "" {
 		// 【轮4 P2】LIKE 元字符转义：q 含 %/_/\ 时会意外全表匹配（"%" 等价无条件）。
-		// ESCAPE '\\' 字面化；CAST(id AS TEXT)=? 精确匹配用原串不转义。
+		// ESCAPE '\' 字面化；CAST(id AS TEXT)=? 精确匹配用原串不转义。
 		esc := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(q)
 		like := "%" + esc + "%"
-		rows, err = s.db.Query(base+` WHERE COALESCE(nickname,'') LIKE ? ESCAPE '\\' OR COALESCE(device_id,'') LIKE ? ESCAPE '\\'
-			OR COALESCE(openid,'') LIKE ? ESCAPE '\\' OR CAST(id AS TEXT)=?
+		rows, err = s.db.Query(base+` WHERE COALESCE(nickname,'') LIKE ? ESCAPE '\' OR COALESCE(device_id,'') LIKE ? ESCAPE '\'
+			OR COALESCE(openid,'') LIKE ? ESCAPE '\' OR CAST(id AS TEXT)=?
 			ORDER BY id DESC LIMIT ? OFFSET ?`, like, like, like, q, limit, offset)
 	} else {
 		rows, err = s.db.Query(base+` ORDER BY id DESC LIMIT ? OFFSET ?`, limit, offset)

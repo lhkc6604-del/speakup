@@ -72,7 +72,8 @@
               <view class="jy-hero-tags" wx:if="{{layerItem.tags.length}}">
                 <text class="jy-hero-tag" wx:for="{{layerItem.tags}}" wx:for-item="tagItem" wx:key="name" style="{{tagItem.style}}">{{tagItem.name || tagItem}}</text>
               </view>
-              <view class="jy-hero-meta">准备 30 秒 · 表达时长 30–90 秒</view>
+              <!-- 【轮4 e2e P2-④】按模块口径：topic 今日推荐准备 30s（topic-detail fixedId→limit=30）；scene 准备不限时（prep limit=0）；story 无准备页，走 60 秒阅读倒计时。表达 30–90s 为需求 14 各入口统一文案口径 -->
+              <view class="jy-hero-meta">{{layerItem.content.module === 'story' ? '阅读 60 秒 · 表达时长 30–90 秒' : (layerItem.content.module === 'scene' ? '准备不限时 · 表达时长 30–90 秒' : '准备 30 秒 · 表达时长 30–90 秒')}}</view>
               <!-- 需求 16（2026-12-13）：删「换一道题」按钮及图标预留列，就它了通栏；换题只靠左右滑动 -->
               <view class="jy-hero-actions" wx:if="{{layerItem.layer === 'l1'}}">
                 <view class="jy-hero-go" catchtap="goDaily">
