@@ -139,15 +139,91 @@ func TestStoryEmojiUpdateSemantics(t *testing.T) {
 		t.Fatalf("empty emoji → random %q not in pool", e)
 	}
 
-	// 通用编辑弹窗路径（PUT /admin/api/stories/{id}）：不携带保持原值
+	// 审查轮1 P2-6-2：通用 PUT 路径补齐语义回归——
+	// 空=重摇、池内改值生效、池外 400 bad_emoji、非法类型 400。
+	before := storyEmojiByID(t, env, id)
 	status, body = doAdminJSON(t, env, http.MethodPut, "/admin/api/stories/"+strconv.FormatInt(id, 10), map[string]any{
 		"enabled": 0,
 	})
 	if status != http.StatusOK {
 		t.Fatalf("partial put status=%d body=%v", status, body)
 	}
-	before := storyEmojiByID(t, env, id)
 	if e := storyEmojiByID(t, env, id); e != before {
 		t.Fatalf("partial update changed emoji: %q → %q", before, e)
+	}
+
+	// 通用 PUT 空串 = 「随机」重摇
+	status, body = doAdminJSON(t, env, http.MethodPut, "/admin/api/stories/"+strconv.FormatInt(id, 10), map[string]any{
+		"emoji": "",
+	})
+	if status != http.StatusOK {
+		t.Fatalf("generic put empty emoji status=%d body=%v", status, body)
+	}
+	if e := storyEmojiByID(t, env, id); !poolContains(e) {
+		t.Fatalf("generic put empty emoji → %q not in pool", e)
+	}
+
+	// 通用 PUT 池内改值生效
+	status, body = doAdminJSON(t, env, http.MethodPut, "/admin/api/stories/"+strconv.FormatInt(id, 10), map[string]any{
+		"emoji": "🌳",
+	})
+	if status != http.StatusOK {
+		t.Fatalf("generic put explicit emoji status=%d body=%v", status, body)
+	}
+	if e := storyEmojiByID(t, env, id); e != "🌳" {
+		t.Fatalf("generic put explicit emoji = %q, want 🌳", e)
+	}
+
+	// 通用 PUT 池外非空值 → 400 bad_emoji（原静默重摇吞掉管理员指定值）
+	status, body = doAdminJSON(t, env, http.MethodPut, "/admin/api/stories/"+strconv.FormatInt(id, 10), map[string]any{
+		"emoji": "🐱",
+	})
+	if status != http.StatusBadRequest {
+		t.Fatalf("generic put out-of-pool emoji status=%d body=%v, want 400", status, body)
+	}
+	if e := storyEmojiByID(t, env, id); e != "🌳" {
+		t.Fatalf("rejected put must keep old emoji: %q, want 🌳", e)
+	}
+
+	// 快发 PUT 池外值 → 400
+	status, body = doAdminJSON(t, env, http.MethodPut, "/admin/api/stories/publish", map[string]any{
+		"id": id, "title": "语义故事", "content": []string{"段落"}, "category_id": catID, "emoji": "🦁",
+	})
+	if status != http.StatusBadRequest {
+		t.Fatalf("quick put out-of-pool emoji status=%d body=%v, want 400", status, body)
+	}
+
+	// 批量导入：显式池值生效 + 池外值行级 failed
+	status, body = doAdminJSON(t, env, http.MethodPost, "/admin/api/stories/batch-publish", map[string]any{
+		"items": []map[string]any{
+			{"title": "批量显式图标", "content": []string{"段落"}, "category_id": catID, "emoji": "🐺"},
+			{"title": "批量非法图标", "content": []string{"段落"}, "category_id": catID, "emoji": "🐱"},
+		},
+	})
+	if status != http.StatusOK {
+		t.Fatalf("batch publish status=%d body=%v", status, body)
+	}
+	if n := int(body["created"].(float64)); n != 1 {
+		t.Fatalf("batch created = %d body=%v, want 1", n, body)
+	}
+	if f, ok := body["failed"].([]any); !ok || len(f) != 1 {
+		t.Fatalf("batch failed rows = %v, want 1 row", body["failed"])
+	}
+	var eid int64
+	if err := env.db.QueryRow(`SELECT id FROM stories WHERE title='批量显式图标'`).Scan(&eid); err != nil {
+		t.Fatalf("query explicit batch story: %v", err)
+	}
+	if e := storyEmojiByID(t, env, eid); e != "🐺" {
+		t.Fatalf("batch explicit emoji = %q, want 🐺", e)
+	}
+
+	// 复制题目继承原图标（审查轮1 P2-2：副本=原图快照口径，行为固化）
+	status, body = doAdminJSON(t, env, http.MethodPost, "/admin/api/stories/"+strconv.FormatInt(eid, 10)+"/copy", nil)
+	if status != http.StatusOK && status != http.StatusCreated {
+		t.Fatalf("copy story status=%d body=%v", status, body)
+	}
+	cid := int64(body["id"].(float64))
+	if e := storyEmojiByID(t, env, cid); e != "🐺" {
+		t.Fatalf("copied story emoji = %q, want 🐺 (snapshot semantics)", e)
 	}
 }

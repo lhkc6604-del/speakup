@@ -531,7 +531,13 @@ func (s *Server) handleAdminContent(w http.ResponseWriter, r *http.Request, tabl
 	// PUT 未携带 emoji 时保持原值不动（列表开关等局部更新不重摇图标）。
 	if table == "stories" {
 		if v, present := m["emoji"]; present || r.Method == http.MethodPost {
-			m["emoji"] = store.NormalizeStoryEmoji(v)
+			// 审查轮1 P1-1：池外非空值/非法类型 400 bad_emoji（原静默重摇吞掉管理员指定值）
+			e, eErr := store.NormalizeStoryEmoji(v)
+			if eErr != nil {
+				httpx.Error(w, http.StatusBadRequest, "bad_emoji", eErr.Error())
+				return
+			}
+			m["emoji"] = e
 		}
 	}
 	if table == "scenes" {
@@ -1479,8 +1485,12 @@ func (s *Server) handleStoryQuickPublish(w http.ResponseWriter, r *http.Request)
 	}
 	questions := storyStringArray(m["questions"], 3)
 	refAnswer, _ := mapString(m, "ref_answer")
-	// 2026-12-16 阅读页小图标：缺省/非法值随机分配
-	emoji := store.NormalizeStoryEmoji(m["emoji"])
+	// 2026-12-16 阅读页小图标：缺省随机；池外非空值 400 bad_emoji（审查轮1 P1-1）
+	emoji, eErr := store.NormalizeStoryEmoji(m["emoji"])
+	if eErr != nil {
+		httpx.Error(w, http.StatusBadRequest, "bad_emoji", eErr.Error())
+		return
+	}
 	res, err := s.db.Exec(`INSERT INTO stories
 		(title, level, read_seconds, content, questions, ref_answer, emoji, enabled, sort, category_id, created_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?, 1, 0, ?, ?)`,
@@ -1537,8 +1547,14 @@ func (s *Server) updateStoryQuick(w http.ResponseWriter, r *http.Request) {
 	setEmoji := ""
 	args := []any{title, storyLevel(m), storyReadSeconds(m), content, questions, refAnswer}
 	if v, present := m["emoji"]; present {
+		// 审查轮1 P1-1：池外非空值/非法类型 400，不再静默重摇
+		e, eErr := store.NormalizeStoryEmoji(v)
+		if eErr != nil {
+			httpx.Error(w, http.StatusBadRequest, "bad_emoji", eErr.Error())
+			return
+		}
 		setEmoji = ", emoji=?"
-		args = append(args, store.NormalizeStoryEmoji(v))
+		args = append(args, e)
 	}
 	args = append(args, catID, id)
 	res, err := s.db.Exec(`UPDATE stories SET title=?, level=?, read_seconds=?, content=?, questions=?, ref_answer=?`+setEmoji+`, category_id=? WHERE id=?`,
@@ -1641,7 +1657,12 @@ func (s *Server) handleStoryBatchPublish(w http.ResponseWriter, r *http.Request)
 		}
 		questions := storyStringArray(item["questions"], 3)
 		refAnswer, _ := asString(item["ref_answer"])
-		emoji := store.NormalizeStoryEmoji(item["emoji"]) // 2026-12-16：缺省/非法随机
+		// 2026-12-16：缺省随机；池外非空值行级拒绝（审查轮1 P1-1）
+		emoji, eErr := store.NormalizeStoryEmoji(item["emoji"])
+		if eErr != nil {
+			failed = append(failed, map[string]any{"row": idx + 1, "reason": "图标值不合法"})
+			continue
+		}
 		catID, catReason := s.batchStoryCategory(tx, item)
 		if catReason != "" {
 			failed = append(failed, map[string]any{"row": idx + 1, "reason": catReason})

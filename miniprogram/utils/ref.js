@@ -17,14 +17,30 @@ function parseJsonArray(value) {
 }
 
 // 2026-12-17（龙哥反馈：墨夜主题下自定义标签底色看不清字）：后台自定义底色是绝对色，
-// 字色不能跟主题变量走（墨夜浅字 × 浅底 = 对比度崩）。按底色 YIQ 亮度配字：
-// 亮底配深墨字、暗底配近白字，深浅主题下都自洽。返回 '' 表示用主题默认字色。
+// 字色不能跟主题变量走（墨夜浅字 × 浅底 = 对比度崩）。审查轮1 P2-5：YIQ 阈值法对
+// 中色调两侧对比度都可能 <4.5:1，改为 WCAG 相对亮度对比度直接取优——两个字色恒为
+// 固定常量，逐底色算对比度选大者，任意色板外颜色也自洽。返回 '' 表示用主题默认字色。
+var TAG_FG_DARK = '#1E3A2E'
+var TAG_FG_LIGHT = '#F2F7F4'
+function _relLum(c255) {
+  const v = c255 / 255
+  return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)
+}
+function _lumOf(rgb) {
+  return 0.2126 * _relLum((rgb >> 16) & 255) + 0.7152 * _relLum((rgb >> 8) & 255) + 0.0722 * _relLum(rgb & 255)
+}
+function _contrast(a, b) {
+  const hi = Math.max(a, b)
+  const lo = Math.min(a, b)
+  return (hi + 0.05) / (lo + 0.05)
+}
+var _LUM_DARK = _lumOf(0x1e3a2e)
+var _LUM_LIGHT = _lumOf(0xf2f7f4)
 function tagFg(color) {
   const m = /^#([0-9a-fA-F]{6})$/.exec(color || '')
   if (!m) return ''
-  const n = parseInt(m[1], 16)
-  const yiq = (((n >> 16) & 255) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000
-  return yiq >= 150 ? '#1E3A2E' : '#F2F7F4'
+  const L = _lumOf(parseInt(m[1], 16))
+  return _contrast(L, _LUM_DARK) >= _contrast(L, _LUM_LIGHT) ? TAG_FG_DARK : TAG_FG_LIGHT
 }
 
 function normalizeTags(tags) {

@@ -4022,10 +4022,18 @@
     var snap = state.dupSnapshot;
     if (!snap || !snap.dups || !snap.dups.length) { showToast('当前没有可清除的重复', true); return; }
     var key = snap.key;
-    // 每组保留 rows[0]，其余为待清除目标
+    // 每组保留第一条，其余为待清除目标。
+    // 审查轮1 P1-A（2026-12-17）：草稿合并显示在列表顶部，rows[0] 常是本地草稿——
+    // 原实现「保留列表首条」会留下草稿、清掉正式记录。改为优先保留正式在架记录
+    //（正式下架已在检测时排除，组内只有正式在架与草稿两类），组内全是草稿才保留首条草稿。
     var victims = [];
     snap.dups.forEach(function (g) {
-      g.rows.slice(1).forEach(function (r) { victims.push(r); });
+      var keep = null;
+      for (var i = 0; i < g.rows.length; i++) {
+        if (!g.rows[i]._isDraft) { keep = g.rows[i]; break; }
+      }
+      if (!keep) keep = g.rows[0];
+      g.rows.forEach(function (r) { if (r !== keep) victims.push(r); });
     });
     if (!victims.length) { showToast('当前没有可清除的重复', true); return; }
 
@@ -4034,7 +4042,7 @@
     var formalCnt = victims.length - draftCnt;
     var ok = await confirmDialog({
       title: '一键清除所有重复',
-      message: '检测到 ' + snap.dups.length + ' 组重复，将保留每组第一条（共 ' +
+      message: '检测到 ' + snap.dups.length + ' 组重复，每组优先保留正式记录（共 ' +
         snap.dups.length + ' 条），清除其余 ' + victims.length + ' 条（草稿 ' + draftCnt +
         ' 条、正式 ' + formalCnt + ' 条）。' +
         (isPool ? '正式条目将移出题池并物理删除。' : '正式条目为下架（记录保留、可重新启用），草稿物理删除不可恢复。') +
@@ -4111,9 +4119,14 @@
   }
   function toggleSelectAll(key, checked) {
     var set = selSet(key);
-    // 全选 = 本板块当前列表全部 id（含草稿）；取消 = 清空
+    // 全选 = 本板块当前「可见」行的全部 id（含草稿）；取消 = 清空。
+    // 审查轮1 P1-B（2026-12-17）：筛选/搜索用 display:none 隐藏行，原实现把隐藏行
+    // 也计入——筛「草稿」点全选实际选中整板块，一键下架会误伤全部在架题。
     var ids = [];
-    document.querySelectorAll('#resourceBody .sel-row').forEach(function (cb) { ids.push(cb.getAttribute('data-sid')); });
+    document.querySelectorAll('#resourceBody .sel-row').forEach(function (cb) {
+      if (cb.offsetParent === null) return; // display:none 的筛选隐藏行不入选
+      ids.push(cb.getAttribute('data-sid'));
+    });
     if (checked) {
       ids.forEach(function (id) { if (set.indexOf(String(id)) < 0) set.push(String(id)); });
     } else {

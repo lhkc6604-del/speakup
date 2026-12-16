@@ -13,21 +13,8 @@ func containsPoolEmoji(s string) bool {
 	return false
 }
 
-func TestNormalizeStoryEmoji(t *testing.T) {
-	// 池内值原样透传
-	for _, e := range StoryEmojiPool {
-		if got := NormalizeStoryEmoji(e); got != e {
-			t.Fatalf("pool emoji %q passthrough got %q", e, got)
-		}
-	}
-	// 空串/缺失/非法值一律随机落入池内
-	for _, raw := range []any{"", "🐱", nil, 123, true, []string{"🌸"}} {
-		got := NormalizeStoryEmoji(raw)
-		if !containsPoolEmoji(got) {
-			t.Fatalf("NormalizeStoryEmoji(%v) = %q, not in pool", raw, got)
-		}
-	}
-}
+// TestNormalizeStoryEmoji 已并入 emoji_pool_test.go 的 TestNormalizeStoryEmojiStrict
+//（审查轮1 P1-1/P2-5 语义收紧：池外非空与非法类型改报 ErrBadEmoji，不再静默重摇）。
 
 func TestStoryEmojiColumnAndBackfill(t *testing.T) {
 	dir := t.TempDir()

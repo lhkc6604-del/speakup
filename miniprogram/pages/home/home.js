@@ -54,7 +54,8 @@ const SPLASH_MS = 1200
  *  同时按索引合并后台自定义颜色（tag_colors）；只接受不透明 #RRGGBB，覆盖浅绿卡片背景。 */
 function tagsOf(daily) {
   const t = daily && daily.tags
-  const names = Array.isArray(t) ? t.map((x) => String(x)) : refUtil.normalizeTags(t)
+  // 审查轮1 P2-6：数组分支同样过 normalizeTags（去重+截4），防 wx:key="name" 重复告警
+  const names = refUtil.normalizeTags(t)
   let rawColors = daily && daily.tag_colors
   if (typeof rawColors === 'string') {
     try { rawColors = JSON.parse(rawColors) } catch (e) { rawColors = [] }
@@ -215,7 +216,10 @@ Page({
     try {
       win = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync()
     } catch (e0) {}
-    if (!win || !win.windowHeight || !win.windowWidth) return
+    if (!win || !win.windowHeight || !win.windowWidth) {
+      this.scheduleMeasureRetry() // 审查轮1 P2-4：早退也保持重试链，不再静默断掉
+      return
+    }
     const wh = win.windowHeight
     const sw = win.windowWidth
     // 需求 03：custom tabBar 后系统不再扣 tabBar 高度（windowHeight 变全屏口径，v0.2.33
@@ -251,11 +255,16 @@ Page({
     if (!force && this._layoutLocked && this._lastLayoutWH === wh && this._lastLayoutNav === navBottom) {
       return
     }
+    // 审查轮1 P2-1：测量代际号——重试/apply T2 并发时旧 exec 回调一律作废，
+    // 闭环修正（_gridOver 累积）不再被两轮交叠的测量各计一次。
+    // seq 放在短路之后：短路 = 参数没变 = 旧测量结果仍可信，不产生新代。
+    const seq = (this._measureSeq = (this._measureSeq || 0) + 1)
     try {
       const q = wx.createSelectorQuery().in(this)
       q.select('.jy-deck').boundingClientRect()
       q.select('.jy-grid-cat').boundingClientRect()
       q.exec((rects) => {
+        if (seq !== this._measureSeq) return // 过期代：丢弃
         if (rects && rects[0] && rects[0].height) {
           this._deckOcc = rects[0].height + px(26)
           deckOcc = this._deckOcc
@@ -284,25 +293,31 @@ Page({
           this._layoutLocked = true
           this._measureTries = 0
           clearTimeout(this._measureRetry)
-        } else if (!this._unloaded) {
+        } else {
           // 抖动修复④（2026-12-17）：骨架期/数据渲染未完成时宫格量不到（含 height=0
           // 空宫格），校准静默失败且之后再无触发点（onReady 一次性、锁没上、apply
           // 不再来）——返回首页时 apply 的 400ms 才第一次真量到，tileH 从预算版跳到
           // 实测版（龙哥反馈「点卡片返回后高度乱跳」根因）。量不到就 300ms 步进重试，
           // 渲染完成那一刻收敛上锁，之后热返程短路①生效，不再重测。
-          if ((this._measureTries || 0) < 5) {
-            this._measureTries = (this._measureTries || 0) + 1
-            clearTimeout(this._measureRetry)
-            this._measureRetry = setTimeout(() => {
-              if (!this._unloaded) this.measureLayout()
-            }, 300)
-          }
+          this.scheduleMeasureRetry()
         }
         this.applyLayout(wh, navBottom, deckOcc, hintH, tabTotal)
       })
     } catch (e3) {
       this.applyLayout(wh, navBottom, deckOcc, hintH, tabTotal)
+      this.scheduleMeasureRetry() // 审查轮1 P2-4：同步异常链路也补重试
     }
+  },
+
+  /** 抖动修复④配套：宫格量不到时的 300ms 步进重试（上限 5 次；量到/页面卸载即止） */
+  scheduleMeasureRetry() {
+    if (this._unloaded) return
+    if ((this._measureTries || 0) >= 5) return
+    this._measureTries = (this._measureTries || 0) + 1
+    clearTimeout(this._measureRetry)
+    this._measureRetry = setTimeout(() => {
+      if (!this._unloaded) this.measureLayout()
+    }, 300)
   },
 
   /** 量屏结果 → 档位 + tile 等高（需求 02.4 公式；02.5 收紧顺序已固化在两档参数里） */
