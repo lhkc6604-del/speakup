@@ -27,3 +27,7 @@
 | 修复批 4 | node --check / ui_gate / go test ./... / dev_smoke | 通过 | 14 文件 | F-08..F-17 + F-29/F-32/F-33/F-35/F-51；真机交互待核验（manual） |
 | 19 | 性能静态审计（主 Agent 逐项核对） | 完成 | 无新增 | 启动：app.onLaunch 异步登录、login() in-flight 去重（api.js loginPromise）、theme.apply 同值跳过 setData、lazyCodeLoading=requiredComponents。手势：home.wxs 视图层拖拽不经过 setData。列表：growth history 封顶 50、ICONS 15 枚 6.1KB 模块级一次构建、cachedGet TTL 缓存。录音：200ms ticker→1s setData、onFrame 120ms patch≈100B。包体：源码 828K（主包上限 2M）。内存：定时器/异步守卫批4-5 已覆盖。结论：无 P0-P2；上线前不做客户端微优化（回归风险>收益） |
 | 修复批 6 | go test ./...（含更新后 TestSceneSnapshotStripsRefAnswer）/ dev_smoke 163 例 / go build | 通过 | 072770a；11 文件；F-18..F-27、F-42、F-52..F-62（F-57 转 DEFERRED）；门禁 fail-closed、限流补全、快照脱敏+source、时长上限、账本口径、打卡事务、janitor 回收 |
+| 21 | B 子代理对抗性复核批1-6 修复（git show 全量 diff + 当前代码终态核对） | 完成 | 8 条 P1 全验真实修复；批6 17/19 干净；收敛 F-52 丢条件（→F-64 批7修复）；F-56 残留确认为合意设计；F-05 台账勘误 20/min |
+| 22 | B 子代理攻击者视角复查（限流键/门禁/快照/兑换/打卡/janitor/认证/通用 8 区） | 完成 | 无新可利用漏洞；新增 F-63/F-64/F-65；F-22 精确化（nginx 必须覆写 X-Real-IP，部署核验强制项）；攻击面较修复前显著收敛 |
+| 修复批 7 | go test ./...（9/9 ok）/ dev_smoke 163 例 | 通过 | aaf53b3；janitor.go+member.go；F-64 UPDATE 补状态条件+DELETE 只删 void 轮；F-63 订阅 accepted 升级 |
+| 25（最终回归） | go test ./... / dev_smoke 163 / ui_gate / node --check 全量 JS | 全绿 | go test 9 包 ok；dev_smoke PASS=163 FAIL=0；ui_gate 零外链/类名/变量/对比度全绿；全部 JS 语法 OK。审计分支最终基线 @aaf53b3 |
