@@ -66,6 +66,11 @@ Page({
     code: '',
     redeeming: false,
     redeemErr: '',
+    // 关于九言弹窗（2026-12-16）：卡片退役收进页脚小字，点链接/版本行弹主题化弹窗
+    aboutOpen: false,
+    aboutTitle: '',
+    aboutBody: '',
+    aboutExtra: '',
     totalRounds: 0,
     totalDays: 0,
     avgScore: '—',
@@ -122,7 +127,9 @@ Page({
           api.me(opt).catch(() => null),
           api.quota(opt).catch(() => null),
           api.growthSummary(fmt.monthStr(), opt).catch(() => null),
-          api.gate(opt).catch(() => null)
+          api.gate(opt).catch(() => null),
+          // 界面文案 override（含「关于九言」弹窗文案）：home 冷启动已拉过，60s 缓存去重，失败静默回落默认
+          api.getAppConfig().catch(() => null)
         ])
       )
       .then((res) => {
@@ -136,6 +143,8 @@ Page({
       const growth = res[2]
       const patch = { loading: false }
       patchGate(patch, res[3])
+      const appCfg = res[4]
+      if (appCfg && appCfg.ui_copy) copy.applyUICopy(appCfg.ui_copy)
       if (!isErr(user)) {
         patch.failed = false
         patch.user = user
@@ -350,16 +359,23 @@ Page({
     wx.navigateTo({ url: '/pages/agreement/agreement?tab=' + tab })
   },
 
+  // 关于九言弹窗（2026-12-16 卡片退役收进页脚小字）：主题化居中弹窗，每次打开现读
+  // copy.ABOUT_COPY（后台「界面文案·关于九言」override 已随 getAppConfig 灌入）；
+  // 备案信息与版本号由客户端追加，不随后台文字丢失。
   showAbout() {
-    wx.showModal({
-      title: '关于' + config.APP_NAME,
-      content:
-        config.ABOUT_TEXT +
-        (config.MODEL_FILING_NO ? '\n所用模型：' + config.MODEL_NAME + '\n算法备案号：' + config.MODEL_FILING_NO : '') +
-        '\n版本 ' + this.data.version,
-      showCancel: false,
-      confirmText: '知道了'
+    const filing = config.MODEL_FILING_NO
+      ? '所用模型：' + config.MODEL_NAME + '\n算法备案号：' + config.MODEL_FILING_NO
+      : ''
+    this.setData({
+      aboutOpen: true,
+      aboutTitle: copy.ABOUT_COPY.title,
+      aboutBody: copy.ABOUT_COPY.body,
+      aboutExtra: filing
     })
+  },
+
+  closeAbout() {
+    this.setData({ aboutOpen: false })
   },
 
   clearCache() {

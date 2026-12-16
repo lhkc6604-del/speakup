@@ -1,5 +1,7 @@
 /** utils/copy.js · 模块元信息与页面文案（纯展示层，不含业务数据） */
 
+const config = require('./config')
+
 const MODULE_META = {
   story: {
     key: 'story',
@@ -126,9 +128,18 @@ const HOME_COPY = {
   reviewChip: '回看'
 }
 
+// ABOUT_COPY：「我的」页页脚「关于九言」弹窗文案（2026-12-16 卡片退役收进页脚小字）。
+// 正文默认取 config.ABOUT_TEXT（离线兜底真相源）；后台「界面文案·关于九言」组
+// about.{title,body} 可覆盖，applyUICopy 灌入，弹窗每次打开时现读现用。
+const ABOUT_COPY = {
+  title: '关于九言',
+  body: config.ABOUT_TEXT
+}
+
 // applyUICopy 把后台 override JSON 灌进上面各常量（原地 mutate，页面持有的引用即生效）。
 // JSON 键名（snake_case，与后台表单一致）→ copy 内部键名（camelCase）映射在此收口：
 //   gate.{title,perk1..3,code_label,cta} → GATE_COPY
+//   about.{title,body} → ABOUT_COPY（「我的」页页脚「关于九言」弹窗）
 //   home.hero_chip / home.modules.<mod>.{label,home_desc,train_desc} → HOME_COPY / MODULE_META
 //   hero.<mod>.{overline,title,sub} → HERO_COPY
 //   scenes.<中文名>.{hooks,hero_title,hero_sub,guidance,speaker} → SCENE_COPY
@@ -166,6 +177,9 @@ function applyUICopy(ov) {
     if (typeof gate[k] === 'string' && gate[k]) { perks[i] = gate[k]; perkChanged = true }
   })
   if (perkChanged) GATE_COPY.perks = perks
+  const about = ov.about || {}
+  setStr(ABOUT_COPY, 'title', about.title)
+  setStr(ABOUT_COPY, 'body', about.body)
   const home = ov.home || {}
   setStr(HOME_COPY, 'heroChip', home.hero_chip)
   const mods = home.modules || {}
@@ -240,6 +254,7 @@ module.exports = {
   REMIND_TIP,
   GATE_COPY,
   HOME_COPY,
+  ABOUT_COPY,
   applyUICopy,
   onChange,
   offChange

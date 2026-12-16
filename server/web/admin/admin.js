@@ -1216,6 +1216,10 @@
       { path: 'hero.scene.overline', label: '场景模拟 · 顶栏小字', def: '场景模拟' },
       { path: 'hero.scene.title', label: '场景模拟 · 大标题', def: '对方先开口，你来接话' },
       { path: 'hero.scene.sub', label: '场景模拟 · 副标题', def: '先接住话，再说清自己的立场' }
+    ] },
+    { title: '关于九言', note: '「我的」页页脚「关于九言」弹窗的标题与正文（备案信息与版本号由客户端自动追加）；留空回落内置默认', fields: [
+      { path: 'about.title', label: '弹窗标题', def: '关于九言' },
+      { path: 'about.body', label: '弹窗正文（回车换行）', def: '九言表达训练是一款口语表达训练工具：录下你的表达，AI 根据语音转写给出点评与改进建议。\n点评内容由 AI 生成，仅供参考，可能存在不准确或错误，不构成专业测评结论。', multi: true }
     ] }
   ];
 

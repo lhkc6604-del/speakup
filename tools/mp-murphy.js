@@ -1848,7 +1848,8 @@ test('M35', '我的页删改（需求1 更新口径）：激活入口卡常驻�
   const heroTicket = await page.$('.set-icon.ticket')
   t.ok(!!heroTicket, 'me 页有票券图标激活入口卡（原额度卡位置）')
 
-  // 保留项：设置区 .set-item 文本里应能找到意见反馈 / 关于九言 / 隐私 / 清理
+  // 保留项（2026-12-16 关于九言收进页脚，批B 漏改断言对齐）：页脚 .foot-link 两行分组
+  // 含 意见反馈 / 用户协议与隐私政策 / 声纹授权协议 / 关于九言；设置区 .set-item 不再承载合规文字
   const items = await page.$$('.set-item')
   const texts = []
   for (const el of items) texts.push(await el.text())
@@ -1856,9 +1857,13 @@ test('M35', '我的页删改（需求1 更新口径）：激活入口卡常驻�
   // 需求 1 去重：帮助与设置区不得再出现「激活与兑换」（入口卡已上移）
   const helpItems = texts.slice(1) // 第一项是入口卡的激活与兑换，帮助区从第二项起
   t.ok(helpItems.every((x) => x.indexOf('激活与兑换') < 0), '帮助与设置区无重复激活入口')
-  const keep = ['意见反馈', '关于九言', '隐私', '清理']
+  const footJoined = []
+  const footEls = await page.$$('.foot-link')
+  for (const el of footEls) footJoined.push(await el.text())
+  const footAll = footJoined.join('\n')
+  const keep = ['意见反馈', '关于九言', '用户协议与隐私政策', '声纹授权协议']
   for (const word of keep) {
-    t.ok(joined.indexOf(word) >= 0, 'me 页保留项仍在：' + word)
+    t.ok(footAll.indexOf(word) >= 0, 'me 页页脚保留项仍在：' + word)
   }
   const gone = ['激活会员', '我的收藏', '历史记录', '联系我们', '次数规则']
   for (const word of gone) {
