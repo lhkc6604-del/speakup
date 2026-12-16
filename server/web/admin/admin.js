@@ -3551,6 +3551,9 @@
           ? '已入池 ' + esc(items.filter(function (x) { return !x._isDraft; }).length) + ' 条 · 草稿 ' + esc(items.filter(function (x) { return !!x._isDraft; }).length) + ' 条'
           : '共 ' + esc(items.length) + ' 条 · 启用 ' + esc(enabledCount) + ' 条') + '</h3>') +
       '<span class="spacer"></span>' +
+      // 一键清除下架题目（2026-12-16）：物理删除本板块所有 enabled=0 的正式题目，所有题库板块通用
+      '<button class="btn sm danger" type="button" data-action="purge-offline" title="永久删除本板块全部已下架题目（不可恢复）">' +
+        '🗑 一键清除下架题目</button>' +
       // 一键检测重复标题（2026-12-12）：所有题库板块通用，含上架+草稿
       '<button class="btn sm" type="button" data-action="detect-dups" title="检测本板块标题重复">' +
         '🔍 一键检测重复</button>' +
@@ -4152,6 +4155,48 @@
     await reloadView();
     showToast('已删除 ' + done + ' 条' + (failed ? '，失败 ' + failed + ' 条' : ''));
   }
+
+  // 一键清除下架题目（2026-12-16，所有题库板块通用）：
+  // 物理删除本板块所有「已下架」的正式题目（enabled=0、非草稿），走 /purge 接口（后端有 enabled=0 护栏）。
+  // 上架题、草稿都不动。今日推荐池无「下架」概念，跳过并提示。
+  var _purgingOffline = false;
+  async function purgeAllOffline() {
+    if (_purgingOffline) return;
+    var key = state.view;
+    var cfg = resourceCfg(key);
+    if (!cfg) return;
+    if (key === 'daily_pool') {
+      showToast('今日推荐题池没有「下架」状态，请到对应题库板块清除', true);
+      return;
+    }
+    var all = state.lists[key] || [];
+    // 下架 = 正式题目（非草稿）且 enabled=0
+    var victims = all.filter(function (it) { return !it._isDraft && !enabledOf(it); });
+    if (!victims.length) { showToast('本板块没有已下架的题目', true); return; }
+    var ok = await confirmDialog({
+      title: '一键清除下架题目',
+      message: '将【永久删除】本板块全部 <b>' + victims.length + '</b> 条已下架题目。' +
+        '这是物理删除：记录会从数据库永久移除、不可恢复。<br>上架题目和草稿不受影响。确定继续吗？',
+      confirmText: '确认永久删除 ' + victims.length + ' 条'
+    });
+    if (!ok) return;
+    _purgingOffline = true;
+    var done = 0, failed = 0;
+    try {
+      for (var i = 0; i < victims.length; i++) {
+        try {
+          await api(cfg.api + '/' + encodeURIComponent(victims[i].id) + '/purge', { method: 'DELETE' });
+          done++;
+        } catch (err) { failed++; }
+      }
+      clearSelection(key);
+      await reloadView();
+      showToast('已永久删除 ' + done + ' 条下架题目' + (failed ? '，失败 ' + failed + ' 条' : ''));
+    } finally {
+      _purgingOffline = false;
+    }
+  }
+
   // 批量修改标签颜色：一列一列统一改（标签1/2/3），留空的列不动。仅今日推荐/随机话题。
   var BULK_TAG_COLORS = [
     { name: '薄荷绿', value: '#BFE3D0' }, { name: '天空蓝', value: '#C3DCF2' },
@@ -5550,6 +5595,11 @@
     }
     if (action === 'reload-view') {
       reloadView();
+      return;
+    }
+    // 一键清除下架题目：物理删除本板块全部 enabled=0 的正式题目（所有题库板块通用）
+    if (action === 'purge-offline') {
+      purgeAllOffline();
       return;
     }
     // 一键检测重复标题：所有题库板块通用，只读检测不改数据
