@@ -592,11 +592,40 @@ function getResult() {
  *   去设置里也开不了，只能提示稍后再试
  * - unknown：系统异常等未知失败 → 不放行、不乱引导去设置
  */
+/**
+ * 先过平台隐私确认（onNeedPrivacyAuthorization → 页面弹层 → 带 buttonId 的 resolve），
+ * 再 authorize：同意状态未被平台认可时裸调 authorize 只会 errno 112（2026-12-16 指引更新
+ * 触发全量重新同意 → 全量用户录音挂死）。基础库没有 requirePrivacyAuthorize（<2.32.3）
+ * 就直接放行去 authorize（老版本平台不拦）。
+ * ⚠️ 兜底 2.5s：个别机型/工具上 requirePrivacyAuthorize 不回调（2026-12-16 墨菲模拟器实证），
+ * 超时照样放行去 authorize，errno 112 由 classifyAuthorizeFail 兜底归类。
+ */
+const PRIVACY_WAIT_MS = 2500
+
+function ensurePrivacy() {
+  return new Promise((resolve) => {
+    if (!wx.requirePrivacyAuthorize) {
+      resolve()
+      return
+    }
+    let settled = false
+    const done = () => {
+      if (settled) return
+      settled = true
+      resolve()
+    }
+    setTimeout(done, PRIVACY_WAIT_MS)
+    wx.requirePrivacyAuthorize({ success: done, fail: done })
+  })
+}
+
 function classifyAuthorizeFail(e) {
   const msg = String((e && (e.errMsg || e.message)) || '')
   const errno = Number((e && (e.errno || e.retcode)) || 0) || 0
-  // 审查 F-45：errno 112 或隐私协议未声明（中英文文案）都属于平台侧拦下，去设置也开不了
-  if (errno === 112 || /not declared in the privacy agreement|privacy agreement|隐私.{0,6}(声明|协议|指引|授权)/i.test(msg)) {
+  // 审查 F-45：errno 112 或隐私协议未声明（中英文文案）都属于平台侧拦下，去设置也开不了；
+  // errMsg 措辞随基础库版本变化（privacy permission / privacy api / not declared…），
+  // 按「privacy」大词兜底匹配，别写死一句（2026-12-16 死锁实证）
+  if (errno === 112 || /not declared in the privacy agreement|privacy agreement|privacy|隐私.{0,6}(声明|协议|指引|授权)/i.test(msg)) {
     return 'unavailable'
   }
   if (errno === 104 || /auth deny|authorize:fail|permission denied|deny/i.test(msg)) {
@@ -608,10 +637,15 @@ function classifyAuthorizeFail(e) {
 function checkPermission() {
   return new Promise((resolve) => {
     const askAuthorize = () => {
-      wx.authorize({
-        scope: 'scope.record',
-        success: () => resolve('granted'),
-        fail: (e) => resolve(classifyAuthorizeFail(e))
+      // authorize 之前先过平台隐私确认（2026-12-16 死锁修复）：requirePrivacyAuthorize
+      // 触发 onNeedPrivacyAuthorization → 录音页弹层，用户在带 buttonId 的按钮上点
+      // 「同意并继续」后才放行；同意状态正常时它瞬时 success 直通。
+      ensurePrivacy().then(() => {
+        wx.authorize({
+          scope: 'scope.record',
+          success: () => resolve('granted'),
+          fail: (e) => resolve(classifyAuthorizeFail(e))
+        })
       })
     }
     wx.getSetting({

@@ -1650,13 +1650,14 @@ test('M28', '隐私授权弹层：同意走官方 agreePrivacyAuthorization，�
   // 结构契约：同意按钮必须是官方的 agreePrivacyAuthorization 开放类型（隐私弹层里唯一被认可的同意方式）
   const fs = require('fs')
   const wxml = fs.readFileSync('miniprogram/pages/record/record.wxml', 'utf8')
-  t.ok(/open-type="agreePrivacyAuthorization"[^>]*bindagreeprivacyauthorization="onPrivacyAgree"/.test(wxml), '同意按钮是 open-type="agreePrivacyAuthorization" 且绑定 onPrivacyAgree')
+  t.ok(/id="privacy-agree-btn"[^>]*open-type="agreePrivacyAuthorization"[^>]*bindagreeprivacyauthorization="onPrivacyAgree"/.test(wxml), '同意按钮有 id 且是 open-type="agreePrivacyAuthorization" 绑定 onPrivacyAgree（resolve 须带 buttonId 指回它）')
   t.ok(wxml.indexOf('bindtap="openPrivacyContract"') >= 0, '弹层里有「查看《用户隐私保护指引》」入口')
   await btn.tap()
   await sleep(900)
   r = await mini.evaluate(() => ({ ask: getCurrentPages().slice(-1)[0].data.privacyAsk, spy: wx.__spy.slice() }))
   t.note('spy=' + JSON.stringify(r.spy) + ' ask=' + r.ask)
   if (r.spy.length === 2 && r.spy[1].event === 'agree') {
+    t.eq(r.spy[1].buttonId, 'privacy-agree-btn', 'resolve({event:"agree"}) 必须携带 buttonId（平台认同意的关键，2026-12-16 死锁根因）')
     t.ok(r.ask === false, '点「同意并继续」→ resolve({event:"agree"})，弹层关闭')
   } else {
     // 这个模拟器早已同意过隐私指引：平台不会再派发 agree 事件（需要「未授权」的初始状态，只能真机验证）

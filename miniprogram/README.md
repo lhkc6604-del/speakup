@@ -89,7 +89,7 @@ dev_smoke 加端口预检 fail-fast（残留进程占 8177 时静默打脏库假
 10. **提交是唯一扣次数的操作**：`finish`（multipart 多段 `audio` + `transcript` + `client_duration_sec`）→ `review`（扣 1 次）→ 轮询 `GET /v1/practice/rounds/:id`（2 秒间隔，90 秒超时）→ 报告页。失败时先探测轮次真实状态再决定：`reviewing / reviewed` 去轮询、`failed / recorded` 直接重评、`void / 404` 换新轮次重放一次。
 11. **离开语义**：录音页 / 试听页在有东西可丢时开启 `wx.enableAlertBeforeUnload`。用户离开后不再重放、不再重评、不再跳页；只有 review 已经发出去并确认扣了次数时，留一个「进行中的点评」指针（`su_pending_round`），下次练新题撞上「上一轮还在点评中」时有路可回。
 
-隐私授权：`app.js` 把 `wx.onNeedPrivacyAuthorization` 转给当前页面的 `handlePrivacyNeed(resolve)`。录音页的弹层里「同意并继续」必须是 `open-type="agreePrivacyAuthorization"` 的 button，在 `bindagreeprivacyauthorization` 回调里 `resolve({ event: 'agree' })`；「不同意」`resolve({ event: 'disagree' })`。
+隐私授权：`app.js` 把 `wx.onNeedPrivacyAuthorization` 转给当前页面的 `handlePrivacyNeed(resolve)`。录音页的弹层里「同意并继续」必须是 `open-type="agreePrivacyAuthorization"` 且带 `id="privacy-agree-btn"` 的 button，在 `bindagreeprivacyauthorization` 回调里 `resolve({ event: 'agree', buttonId: 'privacy-agree-btn' })`——**buttonId 必须传**（新版基础库不传平台不认这次同意，2026-12-16 全量用户录音挂死的根因）；「不同意」`resolve({ event: 'disagree' })`。⚠ 后台《用户隐私保护指引》每次更新/重新提交都会**重置全量用户同意状态**，改指引要挑版本发布节点，改完真机验一遍重新同意链路。
 
 ## 4. 需要人工在微信后台 / 配置里办理的事
 

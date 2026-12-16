@@ -1311,7 +1311,10 @@ Page({
     const resolve = this._privacyResolve
     this._privacyResolve = null
     this.setData({ privacyAsk: false })
-    if (resolve) resolve({ event: 'agree' })
+    // buttonId 必须传：指回弹层里 open-type="agreePrivacyAuthorization" 的按钮，平台据此
+    // 把用户点击与授权关联。不传平台不认这次同意 → authorize 持续 errno 112（2026-12-16
+    // 指引更新触发全量重新同意后录音全挂的根因）。
+    if (resolve) resolve({ event: 'agree', buttonId: 'privacy-agree-btn' })
   },
 
   onPrivacyDecline() {

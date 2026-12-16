@@ -122,7 +122,9 @@
       <view class="privacy-title">隐私保护指引</view>
       <view class="privacy-text">为了录制你的口头表达并生成 AI 点评，需要使用你的麦克风。继续之前，请先阅读并同意《用户隐私保护指引》。</view>
       <view class="privacy-link" bindtap="openPrivacyContract">查看《用户隐私保护指引》</view>
-      <button class="btn btn-primary btn-block" open-type="agreePrivacyAuthorization" bindagreeprivacyauthorization="onPrivacyAgree">同意并继续</button>
+      <!-- id 必须有：onPrivacyAgree 的 resolve 要带 buttonId 指回这个按钮，
+           新版基础库不传 buttonId 平台不认这次同意（2026-12-16 录音死锁根因） -->
+      <button id="privacy-agree-btn" class="btn btn-primary btn-block" open-type="agreePrivacyAuthorization" bindagreeprivacyauthorization="onPrivacyAgree">同意并继续</button>
       <button class="btn btn-ghost btn-block mt16" bindtap="onPrivacyDecline">不同意</button>
     </view>
   </view>
