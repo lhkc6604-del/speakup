@@ -229,10 +229,11 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request, u *store.Use
 	banner := ""
 	switch {
 	case q.IsMember:
-		banner = "会员每天 10 次 AI 点评，今天还剩 " + strconv.Itoa(q.MemberTodayLeft) + " 次"
+		banner = "会员有效期内 AI 点评不限次数"
 	case q.FreeRemaining > 0:
 		banner = "免费体验 " + strconv.Itoa(q.FreeRemaining) + " 次 AI 点评，录音和重录都不扣次数"
 	default:
+		// #23 免费试用取消 + #20 会员不限次：未激活引导兑换码（有效期内不限次）
 		banner = "输入会员兑换码，解锁 AI 点评（有效期内不限次）"
 	}
 

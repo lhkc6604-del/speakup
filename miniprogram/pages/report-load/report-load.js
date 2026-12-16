@@ -292,7 +292,7 @@ Page({
             retryable: false,
             failedMessage: code === 'quota_exhausted' ? 'AI 点评次数已用完' : '这一轮不能再重新点评',
             failedNote: code === 'quota_exhausted'
-              ? '免费次数已用完。输入激活码后，每天可提交 10 次 AI 点评。'
+              ? '免费次数已用完。输入激活码后，会员有效期内 AI 点评不限次数。'
               : '可以换个环境重新录一轮。',
             needCode: code === 'quota_exhausted'
           })

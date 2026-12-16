@@ -764,7 +764,9 @@ Page({
         if (that._unloaded) return
         const src = (q && q.quota) || q || {}
         const isMember = !!src.is_member
-        const left = isMember ? Number(src.member_today_left || 0) : Number(src.free_remaining || 0)
+        // 会员有效期内不限次（2026-12-16）：-1 哨兵统一当作「充足」，不进免费闸门
+        const rawLeft = Number(src.member_today_left)
+        const left = isMember ? (rawLeft < 0 ? 999999 : rawLeft) : Number(src.free_remaining || 0)
         that.quota = { isMember: isMember, left: left }
         wx.hideLoading()
         that.gateThenSubmit()
@@ -813,8 +815,8 @@ Page({
     this.setData({ statusText: '可以提交' })
     wx.showModal({
       title: 'AI 点评次数已用完',
-      content: '免费次数已用完。输入激活码后，每天可提交 10 次 AI 点评。',
-      confirmText: '去激活',
+      content: '免费次数已用完。输入激活码后，会员有效期内 AI 点评不限次数。',
+      confirmText: '输入激活码',
       cancelText: '稍后再说',
       success: (res) => {
         if (that._unloaded) return

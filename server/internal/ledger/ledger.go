@@ -10,7 +10,11 @@ import (
 	"github.com/speakup/server/internal/store"
 )
 
-// MemberDailyLimit is the number of AI reviews a member gets per local day.
+// MemberDailyLimit is a legacy display/statistics sentinel. Members are no
+// longer capped per day: within the membership validity window they get
+// unlimited AI reviews. The constant is kept only so existing ledger rows and
+// the admin "member_used_today" statistic keep a stable reference; it must NOT
+// be used as a charge/refuse condition. (2026-12-16: daily cap removed.)
 const MemberDailyLimit = 10
 
 // DefaultFreeTotal is the fallback one-off free review quota used when the
@@ -92,7 +96,11 @@ func memberUsedOnFromLedger(q queryRower, userID int64, today string) (int, erro
 	if err != nil {
 		return 0, err
 	}
-	return clamp(used, 0, MemberDailyLimit), nil
+	// 会员不限次后当天用量可超过旧上限，统计不再 clamp 到 10（但仍防负数）。
+	if used < 0 {
+		used = 0
+	}
+	return used, nil
 }
 
 func userMemberUntil(tx *sql.Tx, userID int64) (string, error) {
@@ -161,13 +169,9 @@ func Charge(tx *sql.Tx, userID, roundID int64, today string, freeTotal int) (*Ch
 		if ferr != nil {
 			return nil, false, ferr
 		}
-		memberUsed, merr := memberUsedOnFromLedger(tx, userID, today)
-		if merr != nil {
-			return nil, false, merr
-		}
 		res := &ChargeResult{Bucket: existingBucket, FreeLeft: freeTotal - freeUsed}
 		if isMemberOn(memberUntil, today) {
-			res.MemberLeftToday = MemberDailyLimit - memberUsed
+			res.MemberLeftToday = -1 // unlimited
 		}
 		if res.BonusLeft, err = bonusLeftFromLedger(tx, userID); err != nil {
 			return nil, false, err
@@ -189,23 +193,12 @@ func Charge(tx *sql.Tx, userID, roundID int64, today string, freeTotal int) (*Ch
 	memberLeft := 0
 	bonusLeft := 0
 	if member {
-		// 会员当日额度用完不消耗一次性试用（留给会员过期后），直接用管理员赠送。
-		if memberUsed < MemberDailyLimit {
-			memberUsed++
-			bucket = "member"
-			memberLeft = MemberDailyLimit - memberUsed
-		} else {
-			var err2 error
-			bonusLeft, err2 = bonusLeftFromLedger(tx, userID)
-			if err2 != nil {
-				return nil, false, err2
-			}
-			if bonusLeft <= 0 {
-				return nil, false, nil
-			}
-			bonusLeft--
-			bucket = "bonus"
-		}
+		// 会员有效期内不限次：每次都走 member 桶，不再因当日额度封顶而拒绝
+		// 或转扣赠送次数（2026-12-16 移除每日 10 次上限）。
+		// memberUsed 仍累加，仅作为后台「今日已用」统计展示，不参与准入判断。
+		memberUsed++
+		bucket = "member"
+		memberLeft = -1 // -1 = unlimited 哨兵，展示层据此显示「不限次」
 	} else {
 		// 强制兑换码模式（2026-12-16）：非会员只能用一次性试用次数，
 		// 用完即拒绝，不再转扣管理员赠送（bonus 赠送功能已取消）。
@@ -286,7 +279,11 @@ func Refund(tx *sql.Tx, userID, roundID int64, today string, freeTotal int) (boo
 		freeUsed = clamp(freeUsed-1, 0, freeTotal)
 	case "member":
 		if chargedDate == today {
-			memberUsed = clamp(memberUsed-1, 0, MemberDailyLimit)
+			// 会员不限次：退款仅回退当日统计计数，不再按旧上限 clamp（2026-12-16）。
+			memberUsed = memberUsed - 1
+			if memberUsed < 0 {
+				memberUsed = 0
+			}
 		}
 	case "bonus":
 		// 原路退回：bonus 无当日限制，退款直接 +1 恢复余额；users 缓存列不涉及 bonus。
@@ -297,7 +294,7 @@ func Refund(tx *sql.Tx, userID, roundID int64, today string, freeTotal int) (boo
 	member := isMemberOn(memberUntil, today)
 	memberLeft := 0
 	if member {
-		memberLeft = MemberDailyLimit - memberUsed
+		memberLeft = -1 // unlimited
 		if _, err := tx.Exec(`UPDATE users SET free_used=?, member_day=?, member_used_today=? WHERE id=?`,
 			freeUsed, today, memberUsed, userID); err != nil {
 			return false, err
@@ -350,11 +347,8 @@ func Quota(db *sql.DB, userID int64, today string, freeTotal int) (QuotaInfo, er
 		return q, err
 	}
 	if q.IsMember {
-		used, err := memberUsedOnFromLedger(db, userID, today)
-		if err != nil {
-			return q, err
-		}
-		q.MemberTodayLeft = clamp(MemberDailyLimit-used, 0, MemberDailyLimit)
+		// 会员有效期内不限次：-1 = unlimited 哨兵（2026-12-16）。
+		q.MemberTodayLeft = -1
 	}
 	return q, nil
 }
