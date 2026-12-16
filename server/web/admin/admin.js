@@ -4394,7 +4394,6 @@
       '<span>累计打卡 <b>' + esc(st.checkins_total || 0) + '</b> 天</span>' +
       '<span>免费已用 <b>' + esc(u.free_used || 0) + '</b></span>' +
       '<span>今日会员已用 <b>' + esc(u.member_used_today || 0) + '</b>（' + esc(u.member_day || '—') + '）</span>' +
-      '<span>赠送余量 <b>' + esc(u.bonus_remaining || 0) + '</b> 次</span>' +
       '</div></div>' +
       // 订阅与次数管理（2026-12-10）：月卡/年卡快捷、自定义天数、自定义次数、撤销会员
       '<div><h4>订阅与次数管理</h4>' +
@@ -4404,11 +4403,6 @@
       '<button class="btn sm" data-action="u-add-days" data-uid="' + uid + '" data-days="365">年卡 +365 天</button>' +
       '<input class="input" type="number" min="1" max="3650" placeholder="自定义天数" id="u-days-' + uid + '" style="width:120px">' +
       '<button class="btn sm" data-action="u-add-days-custom" data-uid="' + uid + '">追加会员</button>' +
-      '</div>' +
-      '<div class="sub-row">' +
-      '<input class="input" type="number" min="1" max="9999" placeholder="自定义次数" id="u-quota-' + uid + '" style="width:120px">' +
-      '<button class="btn sm" data-action="u-grant-quota" data-uid="' + uid + '">赠送次数</button>' +
-      '<span class="muted" style="font-size:12px">赠送次数永久不过期，扣完试用后自动抵扣</span>' +
       '</div>' +
       (u.is_member ? '<div class="sub-row"><button class="btn sm danger" data-action="u-revoke-member" data-uid="' + uid + '">撤销会员</button></div>' : '') +
       '</div></div>' +
@@ -5689,8 +5683,8 @@
       if (!uOpen) fetchUserDetail(el.getAttribute('data-id'));
       return;
     }
-    // 订阅与次数管理（2026-12-10）：追加会员天数 / 赠送次数 / 撤销会员
-    if (action === 'u-add-days' || action === 'u-add-days-custom' || action === 'u-grant-quota' || action === 'u-revoke-member') {
+    // 订阅与次数管理：追加会员天数 / 撤销会员（赠送次数功能已取消）
+    if (action === 'u-add-days' || action === 'u-add-days-custom' || action === 'u-revoke-member') {
       var mUid = el.getAttribute('data-uid');
       var body = {};
       if (action === 'u-add-days') body.member_days = parseInt(el.getAttribute('data-days'), 10) || 0;
@@ -5699,21 +5693,14 @@
         body.member_days = daysInput ? parseInt(daysInput.value, 10) || 0 : 0;
         if (!body.member_days) { showToast('请先填写自定义天数（1–3650）', true); return; }
       }
-      if (action === 'u-grant-quota') {
-        var quotaInput = document.getElementById('u-quota-' + mUid);
-        body.grant_quota = quotaInput ? parseInt(quotaInput.value, 10) || 0 : 0;
-        if (!body.grant_quota) { showToast('请先填写赠送次数（1–9999）', true); return; }
-      }
       if (action === 'u-revoke-member') {
         if (!window.confirm('确认撤销该用户的会员？（member_until 将清空，操作不可自动恢复）')) return;
         body.member_revoke = true;
       }
       el.disabled = true;
       api('/admin/api/users/' + encodeURIComponent(mUid), 'PATCH', body).then(function (res) {
-        var q = (res && res.quota) || {};
         var u = (res && res.user) || {};
         var msg = u.is_member ? '会员已更新（至 ' + (u.member_until || '—') + '）' : '会员已撤销';
-        if (body.grant_quota) msg += '；已赠送 ' + body.grant_quota + ' 次（余量 ' + (q.bonus_remaining || 0) + '）';
         showToast(msg);
         fetchUserDetail(mUid);
       }).catch(function (err) {
