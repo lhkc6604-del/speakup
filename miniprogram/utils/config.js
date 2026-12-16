@@ -32,13 +32,13 @@ module.exports = {
       id: 'year',
       name: '年卡',
       days: 365,
-      desc: '365 天会员权益，每天 10 次 AI 点评'
+      desc: '365 天会员权益，有效期内 AI 点评不限次数'
     },
     {
       id: 'two-year',
       name: '双年卡',
       days: 730,
-      desc: '730 天会员权益，每天 10 次 AI 点评'
+      desc: '730 天会员权益，有效期内 AI 点评不限次数'
     }
   ],
 

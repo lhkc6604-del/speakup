@@ -165,24 +165,31 @@ Page({
         const isMember = !!quota.is_member
         // bonus = 后台赠送次数（2026-12-10）：永久不过期，叠加进余量展示
         const bonus = Math.max(0, Number(quota.bonus_remaining || 0))
+        const rawMemberLeft = Number(quota.member_today_left)
+        // 会员有效期内不限次（2026-12-16）：服务端用 -1 哨兵表示 unlimited
+        const memberUnlimited = isMember && rawMemberLeft < 0
         const baseTotal = isMember ? config.MEMBER_DAILY : config.FREE_TOTAL
-        const baseLeft = isMember ? Number(quota.member_today_left || 0) : Number(quota.free_remaining || 0)
+        const baseLeft = isMember ? (memberUnlimited ? 0 : Math.max(0, rawMemberLeft)) : Number(quota.free_remaining || 0)
         const total = baseTotal + bonus
         const left = baseLeft + bonus
         patch.isMember = isMember
         // 需求 3：永久码哨兵 9999-12-31（服务端 redeem days=0 写入）
         patch.memberPermanent = isMember && String(quota.member_until || '') >= '9999'
         patch.memberUntil = patch.memberPermanent ? '' : fmt.fmtDateCn(quota.member_until)
+        patch.memberUnlimited = memberUnlimited
         patch.quotaLeft = left
         patch.quotaTotal = total
-        patch.quotaPercent = total ? Math.round((left / total) * 100) : 0
+        patch.quotaPercent = memberUnlimited ? 100 : (total ? Math.round((left / total) * 100) : 0)
         // 审核联动（任务A）：隐藏会员入口时头像下方 pill 用中性口径，不露会员/免费身份
         const uiHidden = !!(patch.gate && patch.gate.memberUiHidden)
         // 2026-12-16 五章 D1：免费额度清零——未激活不显示任何额度 pill（「未激活会员」口径退役）
+        patch.quotaLabel = isMember ? '会员权益' : '免费体验剩余'
         patch.quotaPill = uiHidden
-          ? '剩余 ' + left + '/' + total + ' 次'
+          ? (memberUnlimited ? '会员 · 不限次' : '剩余 ' + left + '/' + total + ' 次')
           : isMember
-          ? '会员 · 今日剩余 ' + baseLeft + ' 次' + (bonus ? '，另赠 ' + bonus + ' 次' : '')
+          ? (memberUnlimited
+              ? '会员 · 有效期内不限次' + (bonus ? '，另赠 ' + bonus + ' 次' : '')
+              : '会员 · 今日剩余 ' + baseLeft + ' 次' + (bonus ? '，另赠 ' + bonus + ' 次' : ''))
           : ''
       }
       // 审查 F-12：err 形状 {code,message,status} 没有 error 字段，status 数字即失败

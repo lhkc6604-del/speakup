@@ -165,7 +165,7 @@ func TestRefundIsIdempotent(t *testing.T) {
 	}
 }
 
-func TestMemberDailyLimitAndRollover(t *testing.T) {
+func TestMemberUnlimitedWithinValidity(t *testing.T) {
 	db, userID := setupDB(t)
 	today := store.Today()
 	tomorrow := store.AddDays(today, 1)
@@ -173,22 +173,20 @@ func TestMemberDailyLimitAndRollover(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for i := 0; i < MemberDailyLimit; i++ {
+	// 2026-12-16: members are no longer capped at 10/day. Well past the old cap.
+	for i := 0; i < MemberDailyLimit+15; i++ {
 		if !charge(t, db, userID, int64(100+i), today) {
-			t.Fatalf("charge %d should succeed", i+1)
+			t.Fatalf("member charge %d should succeed (unlimited)", i+1)
 		}
-	}
-	if charge(t, db, userID, 999, today) {
-		t.Fatal("11th charge in one day should be rejected")
 	}
 	q, err := Quota(db, userID, today, DefaultFreeTotal)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !q.IsMember || q.MemberTodayLeft != 0 {
-		t.Fatalf("quota = %+v, want member with 0 left", q)
+	if !q.IsMember || q.MemberTodayLeft != -1 {
+		t.Fatalf("quota = %+v, want member with unlimited (-1) left", q)
 	}
-	// Lazy day rollover: the next local day starts at 10 again.
+	// Still unlimited on the next day.
 	if !charge(t, db, userID, 1000, tomorrow) {
 		t.Fatal("next-day charge should succeed")
 	}
@@ -196,8 +194,8 @@ func TestMemberDailyLimitAndRollover(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if q2.MemberTodayLeft != MemberDailyLimit-1 {
-		t.Fatalf("next-day member left = %d, want %d", q2.MemberTodayLeft, MemberDailyLimit-1)
+	if q2.MemberTodayLeft != -1 {
+		t.Fatalf("next-day member left = %d, want -1 (unlimited)", q2.MemberTodayLeft)
 	}
 }
 
@@ -223,8 +221,8 @@ func TestCrossDayRefundDoesNotRestoreToday(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if q.MemberTodayLeft != MemberDailyLimit-1 {
-		t.Fatalf("member left after cross-day refund + charge = %d, want %d", q.MemberTodayLeft, MemberDailyLimit-1)
+	if q.MemberTodayLeft != -1 {
+		t.Fatalf("member left after cross-day refund + charge = %d, want -1 (unlimited)", q.MemberTodayLeft)
 	}
 	var refunds int
 	if err := db.QueryRow(`SELECT COUNT(1) FROM quota_ledger WHERE round_id=? AND reason='refund'`, 201).Scan(&refunds); err != nil {
@@ -327,8 +325,8 @@ func TestMemberRetryAfterRefundCountsOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if q.MemberTodayLeft != MemberDailyLimit-1 {
-		t.Fatalf("member today left = %d, want %d", q.MemberTodayLeft, MemberDailyLimit-1)
+	if q.MemberTodayLeft != -1 {
+		t.Fatalf("member today left = %d, want -1 (unlimited)", q.MemberTodayLeft)
 	}
 }
 
@@ -342,72 +340,54 @@ func grantBonus(t *testing.T, db *sql.DB, userID int64, n int, today string) {
 	}
 }
 
-// TestBonusCreditCoversExhaustedTrial verifies the admin-grant waterfall:
-// trial exhausted → bonus covers the charge; refund restores the bonus balance.
-func TestBonusCreditCoversExhaustedTrial(t *testing.T) {
+// TestBonusNoLongerCoversExhaustedTrial verifies the paywall mode (2026-12-16):
+// bonus credits may still exist in the ledger (historical grants), but Charge
+// never spends them. A non-member whose free trial is exhausted is rejected.
+func TestBonusNoLongerCoversExhaustedTrial(t *testing.T) {
 	db, uid := setupDB(t)
 	today := store.Today()
-	grantBonus(t, db, uid, 5, today) // 运营赠送 5 次
+	grantBonus(t, db, uid, 5, today) // 历史赠送的 bonus 仍在账上
 
-	// 试用 1 次用掉（DefaultFreeTotal=1），第 2 次应落到 bonus。
+	// 试用 1 次用掉（DefaultFreeTotal=1），第 2 次应被拒绝（不再落 bonus）。
 	if !charge(t, db, uid, 101, today) {
 		t.Fatal("trial charge should succeed")
 	}
-	if !charge(t, db, uid, 102, today) {
-		t.Fatal("bonus charge should cover exhausted trial")
+	if charge(t, db, uid, 102, today) {
+		t.Fatal("charge after trial exhausted must be rejected (bonus disabled)")
 	}
 	q, err := Quota(db, uid, today, DefaultFreeTotal)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if q.BonusRemaining != 4 {
-		t.Fatalf("bonus remaining = %d, want 4", q.BonusRemaining)
+	if q.BonusRemaining != 5 {
+		t.Fatalf("bonus remaining = %d, want 5 (bonus must not be consumed)", q.BonusRemaining)
 	}
 	if q.FreeRemaining != 0 {
 		t.Fatalf("free remaining = %d, want 0", q.FreeRemaining)
 	}
-
-	// 退款按原路恢复 bonus。
-	if !refund(t, db, uid, 102, today) {
-		t.Fatal("bonus refund should succeed")
-	}
-	q, _ = Quota(db, uid, today, DefaultFreeTotal)
-	if q.BonusRemaining != 5 {
-		t.Fatalf("bonus remaining after refund = %d, want 5", q.BonusRemaining)
-	}
-
-	// 用光 bonus 后回到 exhausted。
-	for i := 0; i < 5; i++ {
-		if !charge(t, db, uid, int64(200+i), today) {
-			t.Fatalf("bonus charge %d should succeed", i)
-		}
-	}
-	if charge(t, db, uid, 999, today) {
-		t.Fatal("charge after bonus exhausted should fail")
-	}
 }
 
-// TestBonusCoversMemberDailyLimit verifies a member whose daily 10 reviews are
-// used up can keep going on admin-granted credits.
-func TestBonusCoversMemberDailyLimit(t *testing.T) {
+// TestMemberUnlimitedDoesNotTouchBonus verifies that a member within validity
+// charges the member bucket (unlimited) and never dips into admin-granted bonus.
+// 2026-12-16: the daily 10-cap was removed.
+func TestMemberUnlimitedDoesNotTouchBonus(t *testing.T) {
 	db, uid := setupDB(t)
 	today := store.Today()
 	grantBonus(t, db, uid, 3, today)
 	if _, err := db.Exec(`UPDATE users SET member_until=? WHERE id=?`, today, uid); err != nil {
 		t.Fatal(err)
 	}
-	for i := 0; i < MemberDailyLimit; i++ {
+	for i := 0; i < MemberDailyLimit+5; i++ {
 		if !charge(t, db, uid, int64(300+i), today) {
 			t.Fatalf("member charge %d should succeed", i)
 		}
 	}
-	// 会员当日 10 次用完 → bonus 顶上。
-	if !charge(t, db, uid, 400, today) {
-		t.Fatal("bonus should cover member beyond daily limit")
-	}
 	q, _ := Quota(db, uid, today, DefaultFreeTotal)
-	if q.BonusRemaining != 2 {
-		t.Fatalf("bonus remaining = %d, want 2", q.BonusRemaining)
+	if q.BonusRemaining != 3 {
+		t.Fatalf("bonus remaining = %d, want 3 (member must not consume bonus)", q.BonusRemaining)
+	}
+	if q.MemberTodayLeft != -1 {
+		t.Fatalf("member today left = %d, want -1 (unlimited)", q.MemberTodayLeft)
 	}
 }
 
