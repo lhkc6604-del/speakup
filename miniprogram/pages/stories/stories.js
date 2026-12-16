@@ -265,7 +265,8 @@ Page({
 
   // 搜索实时过滤（输入即过滤）；不保存搜索历史
   onSearch(e) {
-    this.setData({ keyword: e.detail.value || '' }, () => this.applyFilter())
+    this.setData({ keyword: e.detail.value || '' }) // 【轮2时序 P1】去回调依赖
+    this.applyFilter()
   },
 
   onSearchTap() {
@@ -274,25 +275,29 @@ Page({
 
   // 清空搜索框 → 回原列表（筛选状态保留，两者可组合）
   onReset() {
-    this.setData({ keyword: '' }, () => this.applyFilter())
+    this.setData({ keyword: '' }) // 【轮2时序 P1】去回调依赖
+    this.applyFilter()
   },
 
   tapStatus(e) {
     const status = e.currentTarget.dataset.status || 'all'
     if (status === this.data.status) return
-    this.setData({ status: status }, () => this.applyFilter())
+    this.setData({ status: status }) // 【轮2时序 P1】去回调依赖
+    this.applyFilter()
   },
 
   // 小类目胶囊切换（审查 S2：wxml 绑定 tapCat 但 js 无处理器，点胶囊无反应）
   tapCat(e) {
     const cat = String(e.currentTarget.dataset.cat || '')
     if (cat === String(this.data.catId || '')) return
-    this.setData({ catId: cat }, () => this.applyFilter())
+    this.setData({ catId: cat }) // 【轮2时序 P1】去回调依赖
+    this.applyFilter()
   },
 
   // 无结果页的「清除筛选」：关键词、状态、小类目一起清（审查 F-33）
   onClearFilter() {
-    this.setData({ keyword: '', status: 'all', catId: '' }, () => this.applyFilter())
+    this.setData({ keyword: '', status: 'all', catId: '' }) // 【轮2时序 P1】去回调依赖
+    this.applyFilter()
   },
 
   goDetail(e) {

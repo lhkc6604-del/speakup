@@ -251,10 +251,16 @@ Page({
   shiftMonth(delta) {
     const month = fmt.shiftMonth(this.data.month, delta)
     if (month === this.data.month) return
-    this.setData(
-      { month: month, monthLabel: fmt.monthLabel(month), canNext: month < fmt.monthStr(), monthLoading: true, failed: false },
-      () => this.load()
-    )
+    // 【轮2时序 P1】setData 回调部分环境不触发（v0.2.33 踩坑实录）：this.data
+    // 随 setData 同步更新，load() 改为同步直调，monthLoading 不再有永挂路径
+    this.setData({
+      month: month,
+      monthLabel: fmt.monthLabel(month),
+      canNext: month < fmt.monthStr(),
+      monthLoading: true,
+      failed: false
+    })
+    this.load()
   },
 
   prevMonth() {

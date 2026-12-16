@@ -166,8 +166,13 @@ Page({
     icons: icons.ICONS // 首次渲染用默认（竹青）表，onShow 里按主题重建
   },
 
-  /** 主题变了要重建图标（描边色写在 SVG 里，CSS 管不到） */
+  /** 主题变了要重建图标（描边色写在 SVG 里，CSS 管不到）
+   *  【轮2性能 P1-2】同主题重复 onShow 直接跳过：modules/sceneCats 由 enrichModules/
+   *  apply 重建时已按当前主题带 iconSvg，无需整表重发（约 15KB 跨线程传输） */
   refreshThemeIcons() {
+    const key = theme.current()
+    if (this._iconsTheme === key) return
+    this._iconsTheme = key
     const map = themedIcons()
     this.setData({ icons: map })
     // 列表里的模块/场景图标也是同一张表，一并换掉
@@ -852,6 +857,8 @@ Page({
         const cards = (that.data.deckCards || []).slice()
         const tags = (that.data.deckTags || []).slice()
         const bottom = order[2]
+        // 【轮2性能 P2-5】补位与解锁（deckBusy:'idle'）合并同包：change:prop
+        // 与内容轮转一次送达，少一次跨线程 setData
         if (!cards[bottom] && that._queueRest.length) {
           const more = that._queueRest.shift()
           cards[bottom] = more
@@ -859,11 +866,13 @@ Page({
           that.setData({
             deckCards: cards,
             deckTags: tags,
-            deckLayers: that.buildLayers(cards, tags, order)
+            deckLayers: that.buildLayers(cards, tags, order),
+            deckBusy: 'idle'
           })
+        } else {
+          // 队列补上了 → 后续滑动继续走「飞出 + 本地换题」
+          that.setData({ deckBusy: 'idle' })
         }
-        // 队列补上了 → 后续滑动继续走「飞出 + 本地换题」
-        that.setData({ deckBusy: 'idle' })
       })
       .catch(() => {
         // 落库失败：不影响已显示的新题；下次滑动或刷新时服务端会纠正
@@ -1030,13 +1039,14 @@ Page({
     // 对抗审查 M1（2026-12-15）：setDeck 语义是「cur 写死索引 0」，但 deckOrder 可能已被
     // promoteDeckPatch 轮转成 [1,2,0] 等——沿用旧 order 会让 L1 显示队列题而非当前题。
     // 整表重写即槽位归零，与索引 0 = 当前题的写法重新对齐。
+    // buildLayers 必须拿到刚算好的标签与归零后的 order（setData 是异步的，直接传实参）
+    // 【轮2性能 P2-2】内容与层映射合并单包送达，少一次跨线程 setData
     this.setData({
       deckCards: arr,
       deckTags: tagArr,
-      deckOrder: [0, 1, 2]
+      deckOrder: [0, 1, 2],
+      deckLayers: this.buildLayers(arr, tagArr, [0, 1, 2])
     })
-    // buildLayers 必须拿到刚算好的标签与归零后的 order（setData 是异步的，直接传实参）
-    this.setData({ deckLayers: this.buildLayers(arr, tagArr, [0, 1, 2]) })
   },
 
   // 由「层→槽」映射生成 WXML 可遍历的三层描述

@@ -162,6 +162,7 @@ Page({
     this._unloaded = true
     this._visible = false
     this._playSeq = (this._playSeq || 0) + 1
+    clearTimeout(this._radarT) // 【轮2时序 P1】雷达图节点重试定时器一并清
     // 回听播放器是页级资源：离开报告页就停掉销毁，别让声音跨页漂着
     audio.stop()
     audio.destroy()
@@ -225,10 +226,10 @@ Page({
           // 转写文本（只读展示）：空说明服务端还没转出来（ASR 关闭/失败），不硬凑内容
           transcript: String(round.transcript || ''),
           transcriptOpen: false
-        }, () => {
-          // 雷达图的 canvas 是这次 setData 才渲染出来的：等视图更新完再查节点
-          if (!that._unloaded) that.drawRadar(that.data.dims)
         })
+        // 【轮2时序 P1】不依赖 setData 回调（部分环境不触发，v0.2.33 踩坑实录）：
+        // 同步直调，节点未就绪由 drawRadar 内部 120ms 重试兜底
+        if (!that._unloaded) that.drawRadar(that.data.dims)
       })
       .catch(() => {
         if (!that._unloaded) that.setData({ loading: false, failed: true })
@@ -356,7 +357,17 @@ Page({
       .select('#radar')
       .fields({ node: true, size: true })
       .exec((res) => {
-        if (!res || !res[0] || !res[0].node) return
+        if (this._unloaded) return
+        if (!res || !res[0] || !res[0].node) {
+          // 【轮2时序 P1】canvas 未就绪（调用点已不依赖 setData 回调，节点可能晚
+          // 一拍渲染）：短延时重试直到出现即画；_radarT 在 onUnload 清理
+          clearTimeout(this._radarT)
+          this._radarT = setTimeout(() => {
+            if (!this._unloaded) this.drawRadar(dims)
+          }, 120)
+          return
+        }
+        clearTimeout(this._radarT)
         const node = res[0].node
         const width = res[0].width
         const height = res[0].height

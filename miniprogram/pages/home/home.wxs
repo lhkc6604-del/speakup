@@ -31,7 +31,9 @@ var OFF_L3 = 12 // L3 露出厚度（px）
 var REST_L2 = 'translate3d(0, ' + OFF_L2 + 'px, 0) scale(0.955)'
 var REST_L3 = 'translate3d(0, ' + OFF_L3 + 'px, 0) scale(0.91)'
 
-var st = { x: 0, y: 0, axis: '', moved: false, busy: false, busyAt: 0, hasNext: false }
+// d：手势内缓存的 deck 三层引用（start 取一次，move/end/cancel 复用——
+// selectComponent 同节点返回同实例，一次手势内不变；轮2性能 P1-1）
+var st = { x: 0, y: 0, axis: '', moved: false, busy: false, busyAt: 0, hasNext: false, d: null }
 
 function clamp(v, lo, hi) {
   return Math.max(lo, Math.min(hi, v))
@@ -89,6 +91,7 @@ function start(e, owner) {
   st.axis = ''
   st.moved = false
   st.live = true // 本手势有效（墨菲雷①：busy 期间 touchstart 被吞时，end 不得拿上一手势残留状态算 dx）
+  st.d = deck(owner) // 【轮2性能 P1-1】手势内缓存三层引用：move 每帧不再 selectComponent
   // 新手势开始：解除上次滑动提交留下的吞点击标记（滑动手势不一定派发 click，
   // 不解除会误吞用户下一次点卡换题）
   owner.callMethod('onDeckTouch')
@@ -109,7 +112,7 @@ function move(e, owner) {
   var damp = dx / (1 + Math.abs(dx) / DAMP)
   var p = clamp(Math.abs(damp) / (TH * 1.7), 0, 1) // 换题进度（下层卡跟随预期的生长量）
   var rot = clamp(dx * 0.045, -9, 9)
-  var d = deck(owner)
+  var d = st.d || deck(owner)
   if (d.l1) d.l1.setStyle({ transition: 'none', transform: 'translateX(' + damp + 'px) rotate(' + rot + 'deg)' })
   follow(d, p)
   owner.callMethod('onDeckDrag', { dir: damp > 0 ? 1 : -1 })
@@ -141,7 +144,7 @@ function end(e, owner) {
   st.live = false
   var t = e.changedTouches && e.changedTouches[0]
   var dx = t ? t.clientX - st.x : 0
-  var d0 = deck(owner)
+  var d0 = st.d || deck(owner)
   // canReview=还有划走的题可回看；reviewing=正在回看。
   // 两个标记由 JS 写在 deck 节点 dataset（data-canreview / data-reviewing），随 setData 同步。
   var ds = (e && e.currentTarget && e.currentTarget.dataset) || {}
@@ -187,7 +190,7 @@ function end(e, owner) {
 function cancel(e, owner) {
   if (st.busy) return
   st.live = false // 手势结束，防孤儿事件拿残留状态
-  rest(deck(owner))
+  rest(st.d || deck(owner))
   owner.callMethod('onDeckCancel', {})
 }
 

@@ -841,15 +841,16 @@ Page({
     for (let i = 0; i < segs.length; i++) {
       const path = segs[i] && segs[i].tempFilePath
       if (!path) continue
-      let buf = null
+      // 【轮2性能 P2-4】只要字节量：statSync 替代 readFileSync，不再把整段音频拉进内存
+      let size = 0
       try {
-        buf = fs.readFileSync(path)
+        size = fs.statSync(path).size || 0
       } catch (e) {
-        buf = null
+        size = 0
       }
-      if (!buf || !buf.byteLength) continue
+      if (!size) continue
       readable += 1
-      bytes += /\.wav$/i.test(path) ? Math.max(0, buf.byteLength - 44) : buf.byteLength
+      bytes += /\.wav$/i.test(path) ? Math.max(0, size - 44) : size
     }
     if (!readable || bytes <= 0) return null
     return Math.round(bytes / 32) // 32000 B/s → ms

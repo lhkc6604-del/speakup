@@ -84,6 +84,8 @@ Page({
 
   load() {
     const that = this
+    // 【轮2时序 P2】代际守卫：重试/换题交错时，晚回的旧请求不得回写旧题
+    const seq = (this._loadSeq = (this._loadSeq || 0) + 1)
     this.setData({ loading: true, failed: false })
     api
       // 先确保有登录态再发请求：冷启动无 token 时省掉一轮「401 → 重登 → 重放」
@@ -91,6 +93,7 @@ Page({
       .catch(() => {})
       .then(() => (this.fixedId ? api.topic(this.fixedId) : api.randomTopic(0)))
       .then((data) => {
+      if (seq !== that._loadSeq) return
       if (!data || data.error) {
         that.setData({ loading: false, failed: true })
         return
@@ -105,6 +108,7 @@ Page({
         level: snap.level || '初级'
       })
     }).catch(() => {
+      if (seq !== that._loadSeq) return
       that.setData({ loading: false, failed: true })
     })
   },
@@ -157,6 +161,8 @@ Page({
     api
       .randomTopic(exclude)
       .then((data) => {
+        // 【轮2时序 P2】直写换题不经过 load()：递增代际使在途 load 回调失配
+        that._loadSeq = (that._loadSeq || 0) + 1
         that.fixedId = 0
         // wxml 的标题/加载文案分支按 data.fixedId 判断：换题后要一起归零；换题后回到 60 秒准备
         that.setData({ fixedId: 0, fixedTitle: '今天的随机话题', prepSeconds: PREP_SECONDS })

@@ -220,17 +220,19 @@ Page({
     if (id === this.data.rootId) return
     const hit = (this.data.rootCats || []).find((c) => c.id === id)
     const rootName = id ? (hit && hit.name) || '' : ''
-    this.setData({ rootId: id, rootName: rootName, subCats: [], subId: 0 }, () => {
-      this.loadJobCats()
-      this.apply()
-    })
+    // 【轮2时序 P1】去掉 setData 回调依赖（部分环境不触发）：同步直调，
+    // this.data 已随 setData 同步更新，apply 读到的是新筛选值
+    this.setData({ rootId: id, rootName: rootName, subCats: [], subId: 0 })
+    this.loadJobCats()
+    this.apply()
   },
 
   /** 点子类目盟片：切换小类目过滤 */
   tapSubCat(e) {
     const id = Number(e.currentTarget.dataset.id) || 0
     if (id === this.data.subId) return
-    this.setData({ subId: id }, () => this.apply())
+    this.setData({ subId: id }) // 【轮2时序 P1】去回调依赖
+    this.apply()
   },
 
   /** 状态 × 小类目组合过滤（内存过滤：场景/题池本来就是全量下发）。
@@ -282,12 +284,14 @@ Page({
   tapStatus(e) {
     const status = e.currentTarget.dataset.status || 'all'
     if (status === this.data.status) return
-    this.setData({ status: status }, () => this.apply())
+    this.setData({ status: status }) // 【轮2时序 P1】去回调依赖
+    this.apply()
   },
 
   // 无结果页的「清除筛选」：状态、小类目、大类一起清（审查 F-33/F-51）
   onClearFilter() {
-    this.setData({ status: 'all', subId: 0, rootId: 0, rootName: '' }, () => this.apply())
+    this.setData({ status: 'all', subId: 0, rootId: 0, rootName: '' }) // 【轮2时序 P1】去回调依赖
+    this.apply()
   },
 
   goScene(id) {
