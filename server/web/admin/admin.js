@@ -1445,7 +1445,7 @@
   }
 
   // ============ 今日推荐 · 批量上传 Excel ============
-  var BATCH_COLORS = ['#BFE3D0', '#C3DCF2', '#F5E3A9', '#F4CCC2', '#D9CDEC', '#F4CBA4'];
+  var BATCH_COLORS = ['#EAF7EF', '#F8F3E3', '#E5EFF5', '#F8EBDF', '#EEEAF5', '#F7E6E7'];
   var batchRows = []; // 当前解析出的待上架行
 
   // ===== 批量预览：标签「按列配色」=====
@@ -2313,9 +2313,9 @@
 
   // 彩色标签色板（今日推荐 / 随机话题共用）
   var TAG_COLOR_PALETTE = [
-    { name: '薄荷绿', value: '#BFE3D0' }, { name: '天空蓝', value: '#C3DCF2' },
-    { name: '奶油黄', value: '#F5E3A9' }, { name: '蜜桃粉', value: '#F4CCC2' },
-    { name: '薰衣草紫', value: '#D9CDEC' }, { name: '珊瑚橙', value: '#F4CBA4' }
+    { name: '薄荷白', value: '#EAF7EF' }, { name: '燕麦奶', value: '#F8F3E3' },
+    { name: '雾霾蓝', value: '#E5EFF5' }, { name: '杏仁桃', value: '#F8EBDF' },
+    { name: '丁香灰', value: '#EEEAF5' }, { name: '淡蔷薇', value: '#F7E6E7' }
   ];
   // 3 行「标签名 + 颜色下拉 + 圆点」，今日推荐与随机话题表单共用
   function tagRowsHTML(savedTags) {
@@ -3174,7 +3174,7 @@
 
   // 今日推荐题目下方彩色标签徽章：tags 为逗号分隔文本，note 为颜色 JSON（[{color:'#xxx'}...]）
   // 老数据无颜色时按默认色板顺序兜底，保证每个题目标签都有颜色。
-  var POOL_BADGE_COLORS = ['#BFE3D0', '#C3DCF2', '#F5E3A9', '#F6D2C4', '#E2D4F0', '#F2D9C0'];
+  var POOL_BADGE_COLORS = ['#EAF7EF', '#F8F3E3', '#E5EFF5', '#F8EBDF', '#EEEAF5', '#F7E6E7'];
   function poolBadgesHTML(tags, note) {
     var names = String(tags || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean);
     if (!names.length) return '';
@@ -3717,9 +3717,9 @@
   // 今日推荐「编辑」弹窗：用图2样式（题目标题 + 最多3个带颜色标签）替换通用表单
   function openPoolEditForm(item) {
     var TAG_COLORS = [
-      { name: '薄荷绿', value: '#BFE3D0' }, { name: '天空蓝', value: '#C3DCF2' },
-      { name: '奶油黄', value: '#F5E3A9' }, { name: '蜜桃粉', value: '#F4CCC2' },
-      { name: '薰衣草紫', value: '#D9CDEC' }, { name: '珊瑚橙', value: '#F4CBA4' }
+      { name: '薄荷白', value: '#EAF7EF' }, { name: '燕麦奶', value: '#F8F3E3' },
+      { name: '雾霾蓝', value: '#E5EFF5' }, { name: '杏仁桃', value: '#F8EBDF' },
+      { name: '丁香灰', value: '#EEEAF5' }, { name: '淡蔷薇', value: '#F7E6E7' }
     ];
     var title = item.title || '';
     // 标签从 topics 列表按 ref_id 取（item.tags 已由后端 daily-pool GET 补齐）
@@ -4199,9 +4199,9 @@
 
   // 批量修改标签颜色：一列一列统一改（标签1/2/3），留空的列不动。仅今日推荐/随机话题。
   var BULK_TAG_COLORS = [
-    { name: '薄荷绿', value: '#BFE3D0' }, { name: '天空蓝', value: '#C3DCF2' },
-    { name: '奶油黄', value: '#F5E3A9' }, { name: '蜜桃粉', value: '#F4CCC2' },
-    { name: '薰衣草紫', value: '#D9CDEC' }, { name: '珊瑚橙', value: '#F4CBA4' }
+    { name: '薄荷白', value: '#EAF7EF' }, { name: '燕麦奶', value: '#F8F3E3' },
+    { name: '雾霾蓝', value: '#E5EFF5' }, { name: '杏仁桃', value: '#F8EBDF' },
+    { name: '丁香灰', value: '#EEEAF5' }, { name: '淡蔷薇', value: '#F7E6E7' }
   ];
   function openBulkColorModal() {
     var key = state.view;
