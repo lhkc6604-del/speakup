@@ -3534,7 +3534,7 @@
           (isStory || isTopic ? '已上架' : '已入池') + ' <b>' + esc(pubCount) + '</b></button>' +
         '<button class="fbtn" type="button" data-action="list-filter" data-kind="status" data-value="draft">草稿 <b>' + esc(draftCount) + '</b></button>';
       listFilterBar = '<div class="filter-bar">' +
-        '<label class="sel-all-wrap" title="全选本板块全部题目"><input type="checkbox" class="sel-all" data-action="sel-all" data-key="' + esc(key) + '"><span>全选</span></label>' +
+        '<span class="sel-all-wrap"><input type="checkbox" class="sel-all" data-action="sel-all" data-key="' + esc(key) + '" title="全选本板块全部题目"><span data-action="sel-all-text" data-key="' + esc(key) + '">全选</span></span>' +
         '<button class="fbtn on" type="button" data-action="list-filter" data-kind="status" data-value="all">' +
           (hasCat || isTopic ? '全部题目' : '全部') + ' <b>' + esc(items.length) + '</b></button>' +
         // 小类目紧随「全部题目」，已上架/草稿排在最后；今日推荐只有三个按钮
@@ -3570,11 +3570,11 @@
           : '点击右上角「新建' + esc(cfg.name) + '」添加第一条。') +
         '</div>';
     } else {
-      // 2026-12-16 批量操作条：勾选后显示，一键删除（所有板块）+ 改标签颜色（仅今日推荐/随机话题）
+      // 2026-12-16 批量操作条：勾选后显示，一键下架（所有板块）+ 改标签颜色（仅今日推荐/随机话题）
       var canColor = (key === 'daily_pool' || key === 'topics');
       html += '<div class="bulk-bar" id="bulkBar" hidden>' +
         '<span class="bulk-count">已选 <b id="bulkSelCount">0</b> 条</span>' +
-        '<button class="btn sm danger" type="button" data-action="bulk-delete">🗑 一键删除</button>' +
+        '<button class="btn sm danger" type="button" data-action="bulk-delete">🗑 一键下架</button>' +
         (canColor ? '<button class="btn sm" type="button" data-action="bulk-color">🎨 修改标签颜色</button>' : '') +
         '<button class="btn sm ghost" type="button" data-action="bulk-clear">取消选择</button>' +
         '</div>';
@@ -4051,7 +4051,7 @@
     if (state.dupSnapshot && state.dupSnapshot.dups && state.dupSnapshot.dups.length) showDuplicateModal();
   }
 
-  // ===== 批量勾选 / 一键删除 / 批量改标签颜色（2026-12-16，所有题库板块通用） =====
+  // ===== 批量勾选 / 一键下架 / 批量改标签颜色（2026-12-16，所有题库板块通用） =====
   function selSet(key) {
     if (!state.selected[key]) state.selected[key] = [];
     return state.selected[key];
@@ -4113,11 +4113,11 @@
     state.selected[key] = [];
     syncSelectionUI(key);
   }
-  // 批量一键删除：草稿物理删、正式下架、今日推荐移出池——与单条删除完全同口径
+  // 批量一键下架：草稿物理删、正式下架、今日推荐移出池——与单条删除完全同口径
   async function bulkDelete() {
     var key = state.view;
     var ids = selSet(key).slice();
-    if (!ids.length) { showToast('请先勾选要删除的题目', true); return; }
+    if (!ids.length) { showToast('请先勾选要下架的题目', true); return; }
     var isPool = key === 'daily_pool';
     var all = state.lists[key] || [];
     var draftIds = ids.filter(function (sid) {
@@ -4125,13 +4125,13 @@
     });
     var formalCnt = ids.length - draftIds.length;
     var ok = await confirmDialog({
-      title: '一键删除（批量）',
-      message: '将删除勾选的 ' + ids.length + ' 条题目（草稿 ' + draftIds.length + ' 条、正式 ' + formalCnt + ' 条）。' +
+      title: '一键下架（批量）',
+      message: '将下架勾选的 ' + ids.length + ' 条题目（草稿 ' + draftIds.length + ' 条、正式 ' + formalCnt + ' 条）。' +
         (isPool
           ? '今日推荐池条目将物理移出题池，不可恢复。'
           : '正式题目为下架（记录保留、可重新启用），草稿物理删除不可恢复。') +
         '确定继续吗？',
-      confirmText: '确认删除 ' + ids.length + ' 条'
+      confirmText: '确认下架 ' + ids.length + ' 条'
     });
     if (!ok) return;
     var done = 0, failed = 0;
@@ -4153,7 +4153,7 @@
     }
     clearSelection(key);
     await reloadView();
-    showToast('已删除 ' + done + ' 条' + (failed ? '，失败 ' + failed + ' 条' : ''));
+    showToast('已下架 ' + done + ' 条' + (failed ? '，失败 ' + failed + ' 条' : ''));
   }
 
   // 一键清除下架题目（2026-12-16，所有题库板块通用）：
@@ -5621,13 +5621,20 @@
       dupClearAll();
       return;
     }
-    // 批量勾选 / 全选 / 一键删除 / 批量改色（2026-12-16，所有题库板块通用）
+    // 批量勾选 / 全选 / 一键下架 / 批量改色（2026-12-16，所有题库板块通用）
     if (action === 'sel-row') {
       toggleRowSelect(el.getAttribute('data-key'), el.getAttribute('data-sid'), el.checked);
       return;
     }
     if (action === 'sel-all') {
       toggleSelectAll(el.getAttribute('data-key'), el.checked);
+      return;
+    }
+    // 点「全选」文字：切换筛选栏对应 checkbox 的勾选态（避免 label 转发导致点文字无反应）
+    if (action === 'sel-all-text') {
+      var k = el.getAttribute('data-key');
+      var cb = document.querySelector('.filter-bar .sel-all[data-key="' + (k + '').replace(/"/g, '') + '"]');
+      if (cb) { cb.checked = !cb.checked; toggleSelectAll(k, cb.checked); }
       return;
     }
     if (action === 'bulk-delete') {
