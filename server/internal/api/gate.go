@@ -37,18 +37,19 @@ func isActivated(memberUntil, today string) bool {
 }
 
 // freeTrialUsed sums the user's free-bucket deltas straight from the ledger
-// (the users.free_used column is only a rebuildable cache). Errors resolve to
-// 0 so a transient read hiccup degrades to "locked" instead of leaking content.
-func (s *Server) freeTrialUsed(userID int64) int {
+// (the users.free_used column is only a rebuildable cache). 审查 F-59：错误必须
+// 上抛，由调用方 fail-closed（内容接口按锁定、/v1/gate 返回 500），而不是把
+// 0 当作「没用过」放行——安全控制不能 fail-open。
+func (s *Server) freeTrialUsed(userID int64) (int, error) {
 	var used int
 	if err := s.db.QueryRow(`SELECT COALESCE(SUM(delta),0) FROM quota_ledger
 		WHERE user_id=? AND bucket='free'`, userID).Scan(&used); err != nil {
-		return 0
+		return 0, err
 	}
 	if used < 0 {
 		used = 0
 	}
-	return used
+	return used, nil
 }
 
 // gateLocked reports whether this user's content access must be blocked.
@@ -64,7 +65,12 @@ func (s *Server) gateLocked(u *store.User) bool {
 		return false
 	}
 	freeTotal := settings.FreeTrialTotal()
-	return s.freeTrialUsed(u.ID) >= freeTotal
+	// 审查 F-59：查询失败按锁定处理（fail-closed），宁可暂时拦住也不放内容
+	used, err := s.freeTrialUsed(u.ID)
+	if err != nil {
+		return true
+	}
+	return used >= freeTotal
 }
 
 func clampTrialLeft(used, total int) int {
@@ -92,7 +98,12 @@ func (s *Server) withGate(h userHandler) userHandler {
 // switches live in the settings table and are admin-managed).
 func (s *Server) handleGate(w http.ResponseWriter, r *http.Request, u *store.User) {
 	freeTotal := settings.FreeTrialTotal()
-	used := s.freeTrialUsed(u.ID)
+	// 审查 F-59：查询失败如实报错，不伪造剩余额度
+	used, err := s.freeTrialUsed(u.ID)
+	if err != nil {
+		httpx.Error(w, http.StatusInternalServerError, "gate_unavailable", "状态查询失败，请稍后重试")
+		return
+	}
 	today := store.Today()
 	httpx.WriteJSON(w, http.StatusOK, gateView{
 		GateEnabled:     settings.GateEnabled(),

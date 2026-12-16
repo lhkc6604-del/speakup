@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"net/url"
 	"strings"
@@ -248,6 +249,10 @@ func (m *Manager) WxLogin(ctx context.Context, code string) (string, *store.User
 	if code == "" {
 		return "", nil, newError(http.StatusBadRequest, "invalid_code", "code 必填")
 	}
+	// 审查 F-21：code 长度上限（微信 code 固定长度，超长必非法），超长直接拒绝
+	if len(code) > 128 {
+		return "", nil, newError(http.StatusBadRequest, "invalid_code", "code 无效")
+	}
 	q := url.Values{}
 	q.Set("appid", m.wxAppID)
 	q.Set("secret", m.wxSecret)
@@ -272,11 +277,9 @@ func (m *Manager) WxLogin(ctx context.Context, code string) (string, *store.User
 		return "", nil, newError(http.StatusBadGateway, "wx_bad_response", "微信返回数据无法解析")
 	}
 	if ws.ErrCode != 0 || ws.OpenID == "" {
-		msg := ws.ErrMsg
-		if msg == "" {
-			msg = "code 无效或已过期"
-		}
-		return "", nil, newError(http.StatusUnauthorized, "wx_code_invalid", msg)
+		// 审查 F-21/F-42：微信 ErrMsg 不透传客户端（原文可能暴露内部信息），只落服务端日志
+		log.Printf("auth: wx-login upstream error code=%d msg_len=%d", ws.ErrCode, len(ws.ErrMsg))
+		return "", nil, newError(http.StatusUnauthorized, "wx_code_invalid", "微信登录失败，请重试")
 	}
 	if _, err := m.db.Exec(`INSERT INTO users (openid, created_at) VALUES (?, ?)
 		ON CONFLICT(openid) DO NOTHING`, ws.OpenID, store.NowUTC()); err != nil {

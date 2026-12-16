@@ -48,6 +48,13 @@ type Server struct {
 	queueLimiter  *httpx.Limiter
 	commitLimiter *httpx.Limiter
 
+	// 审查 F-20/F-19/F-21/F-26：写入口限流补全
+	wxLoginLimiter *httpx.Limiter // wx-login 按 IP（F-21）
+	redeemLimiter  *httpx.Limiter // 兑换码防枚举（F-26）
+	subLimiter     *httpx.Limiter // 订阅上报防刷表（F-19）
+	meLimiter      *httpx.Limiter // PUT /v1/me（F-20）
+	pwLimiter      *httpx.Limiter // 后台改密旧密码校验（F-23）
+
 	encMu   sync.Mutex
 	encSeen map[int64]int
 }
@@ -70,12 +77,17 @@ func New(db *sql.DB, cfg config.Config, authMgr *auth.Manager, llm *review.Clien
 		finishLimiter: httpx.NewLimiter(12, time.Minute),
 		// 审查 A1/A2/B2：三个新接口原本只挂 withUser 无限速——visit 可刷表膨胀、
 		// materials/check 纯 CPU 可被打满、swap 全池 RANDOM 扫描独占写槽
-		visitLimiter:  httpx.NewLimiter(10, time.Minute),
-		checkLimiter:  httpx.NewLimiter(10, time.Minute),
-		swapLimiter:   httpx.NewLimiter(10, time.Minute),
-		queueLimiter:  httpx.NewLimiter(20, time.Minute),
-		commitLimiter: httpx.NewLimiter(20, time.Minute),
-		encSeen:       make(map[int64]int),
+		visitLimiter:   httpx.NewLimiter(10, time.Minute),
+		checkLimiter:   httpx.NewLimiter(10, time.Minute),
+		swapLimiter:    httpx.NewLimiter(10, time.Minute),
+		queueLimiter:   httpx.NewLimiter(20, time.Minute),
+		commitLimiter:  httpx.NewLimiter(20, time.Minute),
+		wxLoginLimiter: httpx.NewLimiter(10, time.Minute),
+		redeemLimiter:  httpx.NewLimiter(5, time.Minute),
+		subLimiter:     httpx.NewLimiter(3, time.Minute),
+		meLimiter:      httpx.NewLimiter(10, time.Minute),
+		pwLimiter:      httpx.NewLimiter(5, 15*time.Minute),
+		encSeen:        make(map[int64]int),
 	}
 }
 
@@ -110,7 +122,7 @@ func (s *Server) Router(demoFS, adminFS fs.FS) http.Handler {
 	mux.HandleFunc("GET /v1/stories", s.withUser(s.withGate(s.handleStories)))
 	mux.HandleFunc("GET /v1/stories/{id}", s.withUser(s.withGate(s.handleStoryByID)))
 	mux.HandleFunc("GET /v1/scenes", s.withUser(s.withGate(s.handleScenes)))
-	mux.HandleFunc("GET /v1/templates/current", s.withUser(s.handleTemplateCurrent))
+	mux.HandleFunc("GET /v1/templates/current", s.withUser(s.withGate(s.handleTemplateCurrent))) // 审查 F-27：内容接口补门禁
 	// 门禁状态查询：客户端启动拉取，按 gate_enabled/activated/free_trial_left 渲染未激活卡。
 	mux.HandleFunc("GET /v1/gate", s.withUser(s.handleGate))
 
@@ -387,6 +399,11 @@ type wxLoginReq struct {
 }
 
 func (s *Server) handleWXLogin(w http.ResponseWriter, r *http.Request) {
+	// 审查 F-21：wx-login 按 IP 限流（打满微信 jscode2session 配额/刷用户表的入口）
+	if !s.wxLoginLimiter.Allow(httpx.ClientIP(r)) {
+		httpx.Error(w, http.StatusTooManyRequests, "rate_limited", "登录过于频繁，请稍后再试")
+		return
+	}
 	var req wxLoginReq
 	if !decodeBody(w, r, &req) {
 		return
@@ -449,6 +466,11 @@ type mePutReq struct {
 }
 
 func (s *Server) handleMePut(w http.ResponseWriter, r *http.Request, u *store.User) {
+	// 审查 F-20：写接口限流补全
+	if !s.meLimiter.Allow(strconv.FormatInt(u.ID, 10)) {
+		httpx.Error(w, http.StatusTooManyRequests, "rate_limited", "操作过于频繁，请稍后再试")
+		return
+	}
 	var req mePutReq
 	if !decodeBody(w, r, &req) {
 		return
@@ -512,11 +534,16 @@ func (s *Server) handleAdminPassword(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, http.StatusBadRequest, "same_password", "新密码不能与旧密码相同")
 		return
 	}
-	if utf8.RuneCountInString(next) < 10 || utf8.RuneCountInString(next) > 64 {
-		httpx.Error(w, http.StatusBadRequest, "weak_password", "新密码长度需为 10–64 位")
+	// 审查 F-23：bcrypt 只取前 72 字节，rune 口径外补字节上限，避免超长密码落库口径漂移
+	if utf8.RuneCountInString(next) < 10 || utf8.RuneCountInString(next) > 64 || len(next) > 72 {
+		httpx.Error(w, http.StatusBadRequest, "weak_password", "新密码长度需为 10–64 位（不超过 72 字节）")
 		return
 	}
-	// 验旧密码：直接走 compareAdminPassword（不消耗登录限流窗口）
+	// 审查 F-23：旧密码校验走独立限流（5 次/15 分钟/IP），撞库不再无成本重试
+	if !s.pwLimiter.Allow(httpx.ClientIP(r)) {
+		httpx.Error(w, http.StatusTooManyRequests, "rate_limited", "尝试过于频繁，请 15 分钟后再试")
+		return
+	}
 	if err := s.auth.CompareAdminPassword(old); err != nil {
 		httpx.Error(w, http.StatusUnauthorized, "bad_password", "旧密码错误")
 		return

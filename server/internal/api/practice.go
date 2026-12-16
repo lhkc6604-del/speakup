@@ -159,10 +159,24 @@ func (s *Server) roundView(rd *round) map[string]any {
 		"audio_segments": len(audioNames(rd.AudioFiles)),
 		"topic_title":    snap.Title,
 		"topic_snapshot": json.RawMessage(rd.TopicSnapshot),
-		"refunded":       rd.RefundedAt != "",
-		"retryable":      rd.Status == "failed" && rd.AttemptCount < 3,
-		"created_at":     rd.CreatedAt,
-		"updated_at":     rd.UpdatedAt,
+		// 审查 F-62：rounds.source 落库后从未下发，客户端「今日推荐」标签与
+		// 再练一遍的 daily 链路（src=daily）全靠它判定，缺字段直接丢功能。
+		"source":     rd.Source,
+		"refunded":   rd.RefundedAt != "",
+		"retryable":  rd.Status == "failed" && rd.AttemptCount < 3,
+		"created_at": rd.CreatedAt,
+		"updated_at": rd.UpdatedAt,
+	}
+	// 审查 F-18：轮次接口不走内容门禁，快照原样直出会把 ref_answer/ref_note
+	// 泄给未激活用户、且绕过 report_show_ref_answer 开关。参考答案只保留在
+	// 门禁保护的内容接口与评审链里，这里剥掉再下发（客户端仅自选题用快照）。
+	var snapRaw map[string]any
+	if json.Unmarshal([]byte(rd.TopicSnapshot), &snapRaw) == nil && snapRaw != nil {
+		delete(snapRaw, "ref_answer")
+		delete(snapRaw, "ref_note")
+		if b, merr := json.Marshal(snapRaw); merr == nil {
+			view["topic_snapshot"] = json.RawMessage(b)
+		}
 	}
 	if rd.ErrorCode != "" {
 		view["error_code"] = rd.ErrorCode
@@ -570,6 +584,14 @@ func (s *Server) kickStaleRecorded(userID int64, rd *round) *round {
 	} else if !ok {
 		// 额度耗尽：保持 recorded，用户有额度后再访问时补评
 		kickQuotaSkip.Store(rd.ID, time.Now())
+		// 审查 F-58：节流表顺带清理过期项（1min 窗口），不再只写不删长期累积
+		now := time.Now()
+		kickQuotaSkip.Range(func(k, v any) bool {
+			if now.Sub(v.(time.Time)) >= time.Minute {
+				kickQuotaSkip.Delete(k)
+			}
+			return true
+		})
 		log.Printf("review: round %d auto-kick skipped: quota exhausted", rd.ID)
 		return nil
 	}
@@ -811,9 +833,11 @@ func (s *Server) handleRoundFinish(w http.ResponseWriter, r *http.Request, u *st
 		totalSeconds += sec
 		bufs = append(bufs, buf)
 	}
-	if estimated && totalSeconds > maxEstimatedSeconds {
+	// 审查 F-60：上限不再只限估算分支——可解析音频同样受总时长约束
+	// （客户端总上限 180s，200s 留分段抖动余量；20MB WAV 最长约 10 分钟直接拒绝）。
+	if totalSeconds > maxEstimatedSeconds {
 		httpx.Errorf(w, http.StatusUnprocessableEntity, "too_long",
-			"录音总时长过长（估算 %.0f 秒），请缩短录音后重试", totalSeconds)
+			"录音总时长过长（%.0f 秒），请缩短录音后重试", totalSeconds)
 		return
 	}
 
@@ -828,7 +852,9 @@ func (s *Server) handleRoundFinish(w http.ResponseWriter, r *http.Request, u *st
 
 	clientDur := 0.0
 	if raw := strings.TrimSpace(r.FormValue("client_duration_sec")); raw != "" {
-		if v, err := strconv.ParseFloat(raw, 64); err == nil && v > 0 {
+		// 审查 F-61：只收有限且不超过总时长上限的客户端时长（Inf/超大值视为未上报），
+		// 估算分支依赖它兜底时长判定，不能被伪值绕过一致性检查。
+		if v, err := strconv.ParseFloat(raw, 64); err == nil && v > 0 && !math.IsInf(v, 1) && v <= maxEstimatedSeconds {
 			clientDur = v
 		}
 	}

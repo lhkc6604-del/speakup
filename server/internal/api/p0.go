@@ -392,12 +392,14 @@ func (s *Server) handleAdminUserUpdate(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// 会员天数：追加续期（叠加到现有到期日；已过期/未开过则从今天起算）。
-	if req.MemberDays > 0 {
+	// 审查 F-55：口径与兑换码统一——含起算日共 N 天（到期日 = base + N - 1）；
+	// 永久会员（9999 哨兵）不再叠加，防止 AddDays 越过 9999 破坏哨兵语义。
+	if req.MemberDays > 0 && current < "9999" {
 		base := current
 		if base == "" || base < today {
 			base = today
 		}
-		newUntil := store.AddDays(base, int(req.MemberDays))
+		newUntil := store.AddDays(base, int(req.MemberDays)-1)
 		if _, err := tx.Exec(`UPDATE users SET member_until=?, plan_start_date=CASE WHEN plan_start_date='' THEN ? ELSE plan_start_date END WHERE id=?`,
 			newUntil, today, id); err != nil {
 			s.writeErr(w, err)

@@ -11,6 +11,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/speakup/server/internal/review"
@@ -180,18 +181,45 @@ func SweepAudio(db *sql.DB, audioDir string, grace time.Duration) (int, error) {
 // and the report row is deleted so the growth口径 stays consistent.
 func SweepPending(db *sql.DB, grace time.Duration) (int, error) {
 	threshold := store.FormatUTC(time.Now().Add(-grace))
-	res, err := db.Exec(`UPDATE rounds SET status='void', audio_files='', updated_at=?
-		WHERE status IN ('recorded','reviewed') AND committed=0 AND updated_at < ?`,
-		store.NowUTC(), threshold)
+	// 审查 F-52：先收集本轮要作废的 id，UPDATE 保留 audio_files——磁盘文件靠
+	// SweepAudio 按 audio_files<>'' 才能找到并回收，清空列会让文件永不回收；
+	// 报告按这些 id 精确删除（旧写法先刷 updated_at 再按 < threshold 查，本轮永远漏删）。
+	rows, err := db.Query(`SELECT id FROM rounds
+		WHERE status IN ('recorded','reviewed') AND committed=0 AND updated_at < ?`, threshold)
+	if err != nil {
+		return 0, err
+	}
+	ids := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return 0, err
+		}
+		ids = append(ids, id)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return 0, err
+	}
+	if len(ids) == 0 {
+		return 0, nil
+	}
+	ph := strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",")
+	args := make([]any, 0, len(ids)+1)
+	args = append(args, store.NowUTC())
+	for _, id := range ids {
+		args = append(args, id)
+	}
+	res, err := db.Exec(`UPDATE rounds SET status='void', updated_at=? WHERE id IN (`+ph+`)`, args...)
 	if err != nil {
 		return 0, err
 	}
 	n, _ := res.RowsAffected()
 	if n > 0 {
-		// 报告与录音一并回收：audio_files 已清空（文件本体留给 SweepAudio 的失败/作废清理），
+		// 报告与录音一并回收：audio_files 留给 SweepAudio 的失败/作废清理，
 		// 报告行直接删除，历史/统计接口本来就只认 committed=1。
-		if _, derr := db.Exec(`DELETE FROM reports WHERE round_id IN
-			(SELECT id FROM rounds WHERE status='void' AND committed=0 AND updated_at < ?)`, threshold); derr != nil {
+		if _, derr := db.Exec(`DELETE FROM reports WHERE round_id IN (`+ph+")", args[1:]...); derr != nil {
 			return int(n), derr
 		}
 	}

@@ -223,8 +223,10 @@ func TestCreateVoidsOtherTopicLeftoverRound(t *testing.T) {
 	}
 }
 
-// 场景快照要带上后台录入的示范回答：review 用它做参考依据，报告页展示。
-func TestSceneSnapshotCarriesRefAnswer(t *testing.T) {
+// 审查 F-18：轮次接口不走内容门禁，快照直出曾把示范回答泄给未激活用户、
+// 并绕过 report_show_ref_answer 开关。现在 roundView 的 topic_snapshot 必须剥掉
+// ref_answer/ref_note；示范回答只保留在门禁保护的内容接口与评审链里。
+func TestSceneSnapshotStripsRefAnswer(t *testing.T) {
 	e := newTestEnv(t)
 	res, err := e.db.Exec(`INSERT INTO scenes (title, description, opener, tips, ref_answer, category, sort, created_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -239,8 +241,18 @@ func TestSceneSnapshotCarriesRefAnswer(t *testing.T) {
 		t.Fatalf("create scene round: status = %d body = %v", status, body)
 	}
 	raw, _ := roundField(t, body)["topic_snapshot"].(map[string]any)
-	if got, _ := raw["ref_answer"].(string); got == "" {
-		t.Fatalf("scene snapshot missing ref_answer: %v", raw)
+	for _, key := range []string{"ref_answer", "ref_note"} {
+		if v, ok := raw[key]; ok && v != "" {
+			t.Fatalf("round snapshot must not leak %s (F-18): %v", key, v)
+		}
+	}
+	// 结构完整性：正文/标题仍随快照下发（客户端自选题恢复依赖）
+	if raw["title"] == "" || raw["body"] == "" {
+		t.Fatalf("scene snapshot lost title/body: %v", raw)
+	}
+	// 审查 F-62：rounds.source 必须随 roundView 下发（客户端今日推荐标签/再练链路依赖）
+	if _, ok := roundField(t, body)["source"]; !ok {
+		t.Fatalf("roundView missing source field (F-62): %v", roundField(t, body))
 	}
 }
 
