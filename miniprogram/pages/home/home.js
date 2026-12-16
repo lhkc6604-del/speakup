@@ -193,7 +193,7 @@ Page({
 
   /** 尺寸变化（旋转/分屏）重算（需求 02.2「屏幕尺寸或可用区域变化时重新计算」） */
   onResize() {
-    this.measureLayout()
+    this.measureLayout(true)
   },
 
   /**
@@ -204,8 +204,10 @@ Page({
    * · 叠卡/提示条首帧用预算值，数据渲染后（apply 的 setData 回调）实测重算一次
    * · 滑动/换题不重排：只在 onReady、apply 回调、onResize 三处触发；题干两行+标签单行
    *   已锁定（需求 02.3）→ deck 高度恒定 → tileH 稳定
+   * · 2026-12-16 抖动根修三层：①同参热返程短路不重测 ②闭环修正累积+死区（废除
+   *   每测清零，根治「拉长↔正常」两态横跳）③安卓胶囊矩形瞬态护栏（异常值不采信）
    */
-  measureLayout() {
+  measureLayout(force) {
     let win = null
     try {
       win = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync()
@@ -223,10 +225,15 @@ Page({
         tabTotal += win.screenHeight - sa.bottom
       }
     } catch (e1) {}
-    let navBottom = 64
+    // 抖动修复③：安卓返回首页过渡期胶囊矩形可能瞬态（0/异常小值），采信会把 avail
+    // 虚大 → tileH 拉长。只在合理区间（40px~屏高1/4）采信，否则沿用上次缓存
+    let navBottom = this._navBottom || 64
     try {
       const menu = wx.getMenuButtonBoundingClientRect()
-      if (menu && menu.bottom) navBottom = menu.bottom + 6
+      if (menu && menu.bottom > 40 && menu.bottom < wh * 0.25) {
+        navBottom = menu.bottom + 6
+        this._navBottom = navBottom
+      }
     } catch (e2) {}
     const px = (r) => (r * sw) / 750
     // 叠卡占用（deck 实高 + margin-bottom 厚度 13px）。
@@ -235,6 +242,12 @@ Page({
     // 一旦实测写入 _deckOcc 就以实测为准（deck 结构锁定后高度恒定，预算与实测差 <10px）。
     let deckOcc = this._deckOcc || 203
     let hintH = this._hintH || 0
+    // 抖动修复①：同参热返程短路。窗口高/导航沿都没变且已量过一次时，重测只会被
+    // 安卓返回过渡期的瞬态矩形污染（还会翻 tileH 状态）——直接跳过。
+    // 牌堆重建（跨天换题）会清 _layoutLocked 强制重测；onResize 传 force 绕过。
+    if (!force && this._layoutLocked && this._lastLayoutWH === wh && this._lastLayoutNav === navBottom) {
+      return
+    }
     try {
       const q = wx.createSelectorQuery().in(this)
       q.select('.jy-deck').boundingClientRect()
@@ -244,14 +257,24 @@ Page({
           this._deckOcc = rects[0].height + px(26)
           deckOcc = this._deckOcc
         }
-        // 闭环校准（需求 01 验收：末排完整可见）：实测末排底边 vs 目标线（tab 上沿−末排下间距
-        // 20px），超出部分从四排均扣——hero 渲染高度与预算的几像素差在这里自动收敛。
-        // （批1 v2：trial-tip 已删，hintH 恒 0，rects[1] 即宫格）
-        this._gridOver = 0
+        // 抖动修复③（根修）：闭环校准改「累积 + 死区」，废除每测清零。
+        // 旧逻辑每次清零重算 tileH=rowH——只要布局公式与真实 CSS 有 ε≥2px 误差，
+        // 就在 rowH（拉长）↔ rowH−修正（正常）两态永久横跳，返回首页必翻一次。
+        // 累积制：over>1 才下压一步；过压回收只在 over<−6（死区）时走；
+        // 下压后 over ∈ (−4,0] 落进死区，从此 adj=0 定点稳定，不再横跳。
+        // （批1 v2：trial-tip 已删，hintH 恒 0，rects[1] 即宫格；需求 01 验收
+        // 末排完整可见的意图不变——目标线仍是 tab 上沿−末排下间距 20px）
         if (rects && rects[1] && rects[1].bottom) {
           const over = rects[1].bottom - (wh - tabTotal - px(40))
-          if (over > 1) this._gridOver = Math.ceil(over / 4)
+          const prev = this._gridOver || 0
+          let adj = 0
+          if (over > 1) adj = Math.ceil(over / 4)
+          else if (over < -6 && prev > 0) adj = Math.floor(over / 4) // 负值：回收过压
+          this._gridOver = Math.max(0, Math.min(40, prev + adj))
         }
+        this._lastLayoutWH = wh
+        this._lastLayoutNav = navBottom
+        this._layoutLocked = true
         this.applyLayout(wh, navBottom, deckOcc, hintH, tabTotal)
       })
     } catch (e3) {
@@ -905,6 +928,9 @@ Page({
     if (rebuildDeck) {
       // 回看态随重建一并清掉：L1 槽内容即将被覆盖，_reviewFrom 快照作废
       this._reviewFrom = null
+      // 抖动修复①配套：牌堆重建（冷启动/跨天换题）后 deck 实高可能变化，
+      // 解除热返程短路锁，让 400ms 重测放行
+      this._layoutLocked = false
       patch.dailyTopic = incoming
       patch.dailyTags = tagsOf(incoming)
       if (this.data.reviewing || this.data.canReview) {
