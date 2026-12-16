@@ -218,9 +218,7 @@ button.set-btn {
   color: var(--text-secondary);
 }
 
-.foot-sub { margin-top: 8rpx; font-size: var(--fs-caption); color: var(--text-secondary); }
-
-/* 页脚合规入口（2026-12-11 UI 美化 v4；2026-12-16 两行分组：行1 协议/行2 反馈+关于）。
+/* 页脚合规入口（2026-12-11 UI 美化 v4；2026-12-16 两行分组：行1 协议/行2 反馈+关于·版本）。
    降为页脚小字，但触控区仍 ≥88rpx 高（可点区域用 padding 撑开，不靠小字本身点）。
    两行各自内容短，单行放得下，不再出现 flex-wrap 换行导致的一高一低。 */
 .foot-links {
@@ -244,6 +242,7 @@ button.set-btn {
 
 button.foot-link {
   margin: 0;
+  width: auto;
   background: transparent;
   border-radius: 0;
   font-weight: normal;
@@ -253,9 +252,17 @@ button.foot-link::after {
   border: none;
 }
 
+/* 分隔点与链接同一盒模型（inline-flex + 88rpx 触控高 + line-height 1），
+   否则裸 text 的行盒比链接矮，真机上点会浮高（2026-12-16 龙哥截图问题根因） */
 .foot-sep {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 88rpx;
+  padding: 0 2rpx;
   font-size: var(--fs-caption);
   color: var(--text-secondary);
+  line-height: 1;
 }
 
 /* ---------- 关于九言弹窗（2026-12-16 · 页脚小字入口 → 主题化居中弹窗） ----------

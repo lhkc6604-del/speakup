@@ -80,7 +80,6 @@ Page({
     remindTip: copy.REMIND_TIP,
     accountId: '',
     version: realVersion(),
-    appName: config.APP_NAME,
     // 批1 v2：审核联动派生（memberUiHidden 控 act-card/member-badge；页面级门禁已退役，拦截收敛到首页动作门）
     gate: null,
     // audit_ui（2026-12-11）：我的页诊断区（账号 ID / 关于 / 清理缓存）显示开关

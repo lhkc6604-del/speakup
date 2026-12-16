@@ -125,8 +125,10 @@
 
   <!-- 页脚：合规入口永久可达（不归 audit_ui 管，审核员随时能点）。
        2026-12-16 龙哥拍板：两行分组——行1 协议两链接（对标竞品一行式），
-       行2 意见反馈 · 关于九言（弹主题化弹窗，文案后台「界面文案·关于九言」可编辑）；
-       版本行可点，同弹关于弹窗（文案仍是 应用名 · 版本号）。
+       行2 意见反馈 · 关于九言·版本号（合并落款，点弹主题化弹窗；
+       弹窗文案后台「界面文案·关于九言」可编辑）。目的：版本更新后页脚
+       一眼可见是否生效。feedback 按钮加 size="mini" 杀 UA 幽灵宽度 184px
+       （同 v0.2.42 兑换 CTA 的坑）。
        F-01 曾把「关于九言」提为常驻卡，现按拍板退役收进页脚——「入口常驻可达」
        的合规意图由页脚小字承接（不归 audit_ui 管，审核态同样可点）。 -->
   <view class="foot">
@@ -136,11 +138,10 @@
       <view class="foot-link" bindtap="goAgreement" data-tab="voice">声纹授权协议</view>
     </view>
     <view class="foot-links">
-      <button class="foot-link" open-type="feedback" hover-class="none">意见反馈</button>
+      <button class="foot-link" size="mini" open-type="feedback" hover-class="none">意见反馈</button>
       <text class="foot-sep">·</text>
-      <view class="foot-link" bindtap="showAbout">关于九言</view>
+      <view class="foot-link" bindtap="showAbout">关于九言 · {{version}}</view>
     </view>
-    <view class="foot-sub" bindtap="showAbout">{{appName}} · {{version}}</view>
   </view>
 
   <!-- 激活与兑换弹窗（需求 2）：居中精简弹窗，替代原独立激活页 -->
@@ -171,7 +172,7 @@
     </view>
   </view>
 
-  <!-- 关于九言弹窗（2026-12-16）：页脚小字/版本行触发，全主题 token，竹青/墨夜自动换肤 -->
+  <!-- 关于九言弹窗（2026-12-16）：页脚「关于九言 · 版本号」触发，全主题 token，竹青/墨夜自动换肤 -->
   <view class="about-mask" wx:if="{{aboutOpen}}" bindtap="closeAbout">
     <view class="about-pop" catchtap="noop">
       <view class="about-x" bindtap="closeAbout">×</view>
