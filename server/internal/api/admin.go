@@ -98,10 +98,13 @@ func (s *Server) handleAdminReconcile(w http.ResponseWriter, r *http.Request) {
 			COALESCE((
 				SELECT SUM(CASE
 					WHEN l.reason='charge' THEN 1
-					WHEN l.reason='refund' AND c.local_date=? THEN -1
+					WHEN l.reason='refund' AND EXISTS (
+						SELECT 1 FROM quota_ledger c
+						WHERE c.round_id=l.round_id AND c.bucket=l.bucket
+						  AND c.reason='charge' AND c.local_date=?
+					) THEN -1
 					ELSE 0 END)
 				FROM quota_ledger l
-				LEFT JOIN quota_ledger c ON c.round_id=l.round_id AND c.bucket=l.bucket AND c.reason='charge'
 				WHERE l.user_id=u.id AND l.bucket='member' AND l.local_date=?
 			),0)
 		FROM users u ORDER BY u.id`, today, today)
@@ -2863,4 +2866,3 @@ func (s *Server) handleCategoryReorder(w http.ResponseWriter, r *http.Request) {
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "updated": len(ids), "module": module, "parent": parent})
 }
-

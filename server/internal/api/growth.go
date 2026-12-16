@@ -93,7 +93,15 @@ func (s *Server) handleCheckin(w http.ResponseWriter, r *http.Request, u *store.
 		return
 	}
 	today := store.Today()
-	res, err := s.db.Exec(`INSERT OR IGNORE INTO checkins (user_id, date, round_id, created_at) VALUES (?, ?, ?, ?)`,
+	// 审查 F-56：打卡与置位同一事务，且 UPDATE 按状态条件转移（reviewed 且未保存），
+	// 不再与 janitor 作废/并发打卡竞态把 void 轮误置 committed。
+	tx, err := s.db.Begin()
+	if err != nil {
+		s.writeErr(w, err)
+		return
+	}
+	defer tx.Rollback()
+	res, err := tx.Exec(`INSERT OR IGNORE INTO checkins (user_id, date, round_id, created_at) VALUES (?, ?, ?, ?)`,
 		u.ID, today, rd.ID, store.NowUTC())
 	if err != nil {
 		s.writeErr(w, err)
@@ -102,9 +110,30 @@ func (s *Server) handleCheckin(w http.ResponseWriter, r *http.Request, u *store.
 	n, _ := res.RowsAffected()
 	// PRD v2 §6/§7：打卡成功 = 本轮正式保存（报告/录音/练习记录/已练状态从此刻起进入成长口径）。
 	// 幂等：重复打卡不重复置位也不报错（checkins UNIQUE(user_id,date) 已挡当日重复）。
-	if _, cerr := s.db.Exec(`UPDATE rounds SET committed=1 WHERE id=? AND user_id=? AND committed=0`,
-		rd.ID, u.ID); cerr != nil {
+	cres, cerr := tx.Exec(`UPDATE rounds SET committed=1
+		WHERE id=? AND user_id=? AND status='reviewed' AND committed=0`,
+		rd.ID, u.ID)
+	if cerr != nil {
 		s.writeErr(w, cerr)
+		return
+	}
+	if cn, _ := cres.RowsAffected(); cn != 1 {
+		// 轮次已不在「可保存」态：要么早已保存（同日重复打卡，幂等放行），
+		// 要么已被作废/状态变化（明确拒绝，不再误提交）
+		var status string
+		var committed int
+		if err := tx.QueryRow(`SELECT status, COALESCE(committed,0) FROM rounds WHERE id=? AND user_id=?`,
+			rd.ID, u.ID).Scan(&status, &committed); err != nil {
+			s.writeErr(w, err)
+			return
+		}
+		if status != "reviewed" || committed == 0 {
+			httpx.Error(w, http.StatusConflict, "not_reviewed", "点评完成后才能打卡")
+			return
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		s.writeErr(w, err)
 		return
 	}
 	streak, totalDays, err := s.checkinStats(u.ID, today)
@@ -301,7 +330,9 @@ func (s *Server) handleCheckins(w http.ResponseWriter, r *http.Request, u *store
 // 产生可打开条目；③ 普通题库题目被管理员下架后，旧历史报告不再从历史入口可查（EXISTS 过滤）。
 func (s *Server) handleGrowthHistory(w http.ResponseWriter, r *http.Request, u *store.User) {
 	module := strings.TrimSpace(r.URL.Query().Get("module"))
-	q := `SELECT rd.id, rd.module, rd.ref_id, rd.topic_snapshot, rd.created_at, COALESCE(rp.total,0)
+	q := `SELECT rd.id, rd.module, rd.ref_id, rd.topic_snapshot, rd.created_at, COALESCE(rp.total,0),
+		COALESCE(rd.source,''),
+		COALESCE((SELECT sc.category FROM scenes sc WHERE rd.module='scene' AND sc.id=rd.ref_id), '')
 		FROM rounds rd
 		JOIN reports rp ON rp.round_id = rd.id
 		WHERE rd.user_id=? AND rd.status='reviewed' AND rd.committed=1 AND rd.ref_id > 0
@@ -328,9 +359,9 @@ func (s *Server) handleGrowthHistory(w http.ResponseWriter, r *http.Request, u *
 	}
 	for rows.Next() {
 		var id, refID int64
-		var roundModule, snapJSON, createdAt string
+		var roundModule, snapJSON, createdAt, source, category string
 		var total int
-		if err := rows.Scan(&id, &roundModule, &refID, &snapJSON, &createdAt, &total); err != nil {
+		if err := rows.Scan(&id, &roundModule, &refID, &snapJSON, &createdAt, &total, &source, &category); err != nil {
 			s.writeErr(w, err)
 			return
 		}
@@ -345,6 +376,7 @@ func (s *Server) handleGrowthHistory(w http.ResponseWriter, r *http.Request, u *
 		out = append(out, map[string]any{
 			"id": id, "module": roundModule, "ref_id": refID, "title": title,
 			"total": total, "created_at": createdAt, "date": date,
+			"source": source, "category": category,
 		})
 	}
 	if err := rows.Err(); err != nil {

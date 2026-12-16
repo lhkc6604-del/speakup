@@ -11,6 +11,11 @@ const copy = require('../../utils/copy')
 const nav = require('../../utils/nav')
 const theme = require('../../utils/theme')
 
+/** 审查 F-12：makeError 返回 {code,message,status}（无 error 字段），status 是数字即失败 */
+function isErr(x) {
+  return !x || !!x.error || typeof x.status === 'number'
+}
+
 // 练习记录筛选 chips：固定全套（2026-12-10 对齐审计，demo 0 条也显示；逐字与 demo 一致）
 const HIST_CHIPS = [
   { name: '全部' },
@@ -50,8 +55,13 @@ Page({
   },
 
   onLoad() {
+    this._unloaded = false
     this._loadedMonth = fmt.monthStr() // 日历上实际渲染着的月份（切月失败时退回它）
     this.setData({ month: fmt.monthStr(), monthLabel: fmt.monthLabel(fmt.monthStr()) })
+  },
+
+  onUnload() {
+    this._unloaded = true
   },
 
   onShow() {
@@ -81,15 +91,15 @@ Page({
         api.growthSummary(this.data.month, opt).catch((err) => err)
       )
       .then((res) => {
-        if (seq !== that._seq) {
+        if (that._unloaded || seq !== that._seq) {
           that.finishPull(fromPull) // 被更新的一次加载取代：下拉动画也要收起
           return
         }
         that.finishPull(fromPull)
         // 批1 v2：成长接口无门禁，gate_locked 特判与 gate 拉取一并移除
-        // reject 后被 .catch((err) => err) 接住的 err 是 {code,message,status:0} 形状，
-        // 没有 error 字段——只判 res.error 会把断网当成功滑进 apply 渲染假空日历
-        if (!res || res.error || res.status === 0) {
+        // reject 后被 .catch((err) => err) 接住的 err 是 {code,message,status} 形状，
+        // 没有 error 字段——审查 F-12：统一按 isErr + calendar 数组判定，避免假空日历
+        if (isErr(res) || !Array.isArray(res.calendar)) {
           that.failLoad()
           return
         }
@@ -97,7 +107,7 @@ Page({
         that.loadHistory(opt)
       })
       .catch(() => {
-        if (seq !== that._seq) {
+        if (that._unloaded || seq !== that._seq) {
           that.finishPull(fromPull)
           return
         }
@@ -131,12 +141,17 @@ Page({
     api
       .growthHistory(null, opt)
       .then((res) => {
-        const rows = (res && res.history) || []
+        if (that._unloaded) return
+        // 审查 F-12 收尾：错误对象（{code,message,status}）不能当空历史静默吞掉
+        if (isErr(res) || !Array.isArray(res.history)) {
+          that.setData({ historyFailed: true })
+          return
+        }
         that.setData({ historyFailed: false })
-        that.applyHistory(rows)
+        that.applyHistory(res.history)
       })
       .catch(() => {
-        that.setData({ historyFailed: true })
+        if (!that._unloaded) that.setData({ historyFailed: true })
       })
   },
 
@@ -151,8 +166,13 @@ Page({
       return {
         id: r.id,
         title: r.title || meta.label || '练习',
+        // 审查 F-13：场景按服务端返回的 category（大类）归入筛选芯片
         moduleLabel:
-          r.source === 'daily' ? '今日推荐' : meta.label || r.module || '练习',
+          r.source === 'daily'
+            ? '今日推荐'
+            : r.module === 'scene'
+            ? r.category || meta.label || '场景模拟'
+            : meta.label || r.module || '练习',
         date: r.date || '',
         score: Number(r.total) || 0
       }

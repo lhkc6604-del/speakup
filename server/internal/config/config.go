@@ -55,12 +55,13 @@ func Load() Config {
 func normalizeAdminPath(p string) string {
 	p = strings.TrimSpace(p)
 	if !strings.HasPrefix(p, "/") || strings.HasSuffix(p, "/") || len(p) < 1 || len(p) > 64 {
-		log.Printf("[config] ADMIN_PATH=%q 非法（需 / 开头、结尾不带 /、1-64 字符），回退 /admin —— 隐藏路径失效，请尽快修正", p)
+		// 审查 F-25：隐藏路径本身是秘密，日志只记长度不回显原文
+		log.Printf("[config] ADMIN_PATH 非法（需 / 开头、结尾不带 /、1-64 字符，实际长度=%d），回退 /admin —— 隐藏路径失效，请尽快修正", len(p))
 		return "/admin"
 	}
 	for _, r := range p[1:] {
 		if (r < 'a' || r > 'z') && (r < '0' || r > '9') && r != '-' {
-			log.Printf("[config] ADMIN_PATH=%q 含非法字符（限小写字母/数字/短横线），回退 /admin —— 隐藏路径失效，请尽快修正", p)
+			log.Printf("[config] ADMIN_PATH 含非法字符（限小写字母/数字/短横线，实际长度=%d），回退 /admin —— 隐藏路径失效，请尽快修正", len(p))
 			return "/admin"
 		}
 	}

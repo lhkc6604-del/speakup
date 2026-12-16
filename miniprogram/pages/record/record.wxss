@@ -390,3 +390,17 @@
   color: var(--brand-strong);
   text-decoration: underline;
 }
+
+.voice-check {
+  display: flex;
+  align-items: flex-start;
+  margin-bottom: 28rpx;
+  font-size: var(--fs-caption);
+  line-height: 1.6;
+  color: var(--text-primary);
+}
+
+.voice-check checkbox {
+  transform: scale(0.8);
+  margin-right: 8rpx;
+}

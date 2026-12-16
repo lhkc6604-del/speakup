@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"errors"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/speakup/server/internal/httpx"
@@ -26,6 +27,11 @@ type redeemReq struct {
 }
 
 func (s *Server) handleRedeem(w http.ResponseWriter, r *http.Request, u *store.User) {
+	// 审查 F-26：兑换入口限流（5 次/分钟/用户），404/409/410 状态差异不再能低成本枚举码池
+	if !s.redeemLimiter.Allow(strconv.FormatInt(u.ID, 10)) {
+		httpx.Error(w, http.StatusTooManyRequests, "rate_limited", "操作过于频繁，请稍后再试")
+		return
+	}
 	var req redeemReq
 	if !decodeBody(w, r, &req) {
 		return
@@ -124,8 +130,22 @@ func (s *Server) handleSubscription(w http.ResponseWriter, r *http.Request, u *s
 	if req.Accepted {
 		accepted = 1
 	}
-	if _, err := s.db.Exec(`INSERT INTO subscriptions (user_id, template_id, accepted, created_at) VALUES (?, ?, ?, ?)`,
-		u.ID, templateID, accepted, store.NowUTC()); err != nil {
+	// 审查 F-19：按 user+template 去重（重复点击/重试幂等）+ 每用户限流，不再无限刷表
+	if !s.subLimiter.Allow(strconv.FormatInt(u.ID, 10)) {
+		httpx.Error(w, http.StatusTooManyRequests, "rate_limited", "操作过于频繁，请稍后再试")
+		return
+	}
+	if _, err := s.db.Exec(`INSERT INTO subscriptions (user_id, template_id, accepted, created_at)
+		SELECT ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM subscriptions WHERE user_id=? AND template_id=?)`,
+		u.ID, templateID, accepted, store.NowUTC(), u.ID, templateID); err != nil {
+		s.writeErr(w, err)
+		return
+	}
+	// 审查 F-63（22 轮发现）：首次 decline 后再 accept 需允许 0→1 升级，
+	// 否则用户同意后订阅消息配额被低估；已有行时更新 accepted（单连接串行，无并发歧义）。
+	if _, err := s.db.Exec(`UPDATE subscriptions SET accepted=?, created_at=?
+		WHERE user_id=? AND template_id=? AND accepted<>?`,
+		accepted, store.NowUTC(), u.ID, templateID, accepted); err != nil {
 		s.writeErr(w, err)
 		return
 	}

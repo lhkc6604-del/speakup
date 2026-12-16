@@ -11,7 +11,6 @@ const api = require('../../utils/api')
 const session = require('../../utils/session')
 const refUtil = require('../../utils/ref')
 const nav = require('../../utils/nav')
-const recorder = require('../../utils/recorder')
 const theme = require('../../utils/theme')
 
 const READ_COUNTDOWN = 60 // 拍板：阅读倒计时 60 秒，归零自动进录音页
@@ -114,7 +113,7 @@ Page({
           return
         }
         const snap = refUtil.normalize('story', data)
-        if (this._dailySrc) snap.source = 'daily'
+        // 审查 F-09：缓存只存基础快照，不把 daily 来源写进共享缓存对象
         session.cacheRef('story:' + id, snap)
         that.apply(snap)
       })
@@ -125,7 +124,11 @@ Page({
 
   apply(snap) {
     // src=daily 链路无论走缓存还是新鲜数据都强制标注（审查 A1：缓存可能早于 daily 进入）
-    if (this._dailySrc) snap.source = 'daily'
+    // 审查 F-09：先浅拷贝再改 source，绝不污染缓存里的共享快照对象
+    const view = Object.assign({}, snap)
+    if (this._dailySrc) view.source = 'daily'
+    else delete view.source
+    snap = view
     this.snap = snap
     const custom = !!snap.custom
     this.setData({
@@ -141,8 +144,7 @@ Page({
       countdown: READ_COUNTDOWN
     })
     this.startCountdown()
-    // 拍板：阅读期间提前要麦克风权限，读完直接开录不被授权弹窗打断（静默预检，被拒不打扰）
-    recorder.checkPermission().catch(() => {})
+    // 审查 F-17：麦克风/隐私授权只在录音页由用户点击 + 官方同意按钮触发，阅读页不做预检
   },
 
   startCountdown() {

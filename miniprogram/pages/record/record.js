@@ -4,9 +4,9 @@
  * 录音一律走 utils/recorder.js（原生 RecorderManager 单例，60s 自动分段，最多 3 段），
  * 识别在服务端完成。2026-12-07 拍板：独立试听页退役——停止后本页直接走提交链路
  * finish → review → redirectTo report-load（提交链路自愈逻辑自 listen 页迁入）。
- * 状态机（拍板补齐）：即将开始录音 → 正在连接麦克风 → 录音中 → 正在处理录音 → 报告。
- * 自动开录：2026-12-08 PRD v2——进页约 0.5 秒自动开录（旧 1.5s 口径作废）；权限/隐私预检失败停手动态，
- * 由用户点麦克风走手动授权流程。
+ * 状态机（拍板补齐）：点击开始 → 正在连接麦克风 → 录音中 → 正在处理录音 → 报告。
+ * 合规（审查 F-46）：声纹属敏感个人信息，必须由用户主动点击开始，并在录音前单独勾选同意
+ * 《声纹授权协议》（同意版本持久化到 storage）；进页不再自动开录，未同意前不请求麦克风。
  * 提交门槛（PRD v2）：10s 为可提交硬门槛（建议表达 30–90s 只是文案口径，需求 14 统一）；未满 10s 点「结束并提交」
  * 不停止录音，只提示「录制时间太短，建议十秒以上」；满 10s 停录即上传进报告；3 分钟自动停止但
  * 不自动提交，等用户手动点「结束并提交」。
@@ -36,7 +36,7 @@ const MAX_SEC = 180
 // 可提交的最短时长：前后端统一 10,000ms（需求 06 · 2026-12-14：删旧 +200ms 额外门槛，
 // 10,001ms 起一律放行；9,999ms 由本值拦截，服务端 too_short 同口径兜底）
 const MIN_MS = config.MIN_DURATION_SEC * 1000
-const AUTO_START_MS = 500 // 2026-12-08 PRD v2：进录音页约 0.5 秒自动开录（旧 1.5s 口径作废）
+const VOICE_CONSENT_KEY = 'su_voice_consent_v1' // 声纹单独同意记录 { agreed, version, at }
 const SUGGEST_TEXT = '建议表达 30–90 秒' // 需求 14（2026-12-13）：各入口统一 30–90；90s 后可继续，180s 自动停录不变
 
 // 题目卡上那句「卡住了怎么办」：按模块给，话题向的提示对故事 / 场景并不准确
@@ -55,7 +55,8 @@ function buildDots() {
 /** 原生录音错误 → 用户能看懂的一句话 */
 function friendlyRecordError(err) {
   const msg = String((err && err.message) || '')
-  if (/privacy|not declared/i.test(msg)) return '录音功能暂不可用，请稍后再试'
+  const code = Number((err && (err.errno || err.retcode)) || 0) || 0
+  if (code === 112 || /privacy|not declared|隐私.{0,6}(声明|协议|指引|授权)/i.test(msg)) return '录音功能暂不可用，请稍后再试'
   if (/auth|deny|permission/i.test(msg)) return '没有麦克风权限，录音没能开始'
   if (/interrupt/i.test(msg)) return '录音被打断（来电或其他应用占用了麦克风）'
   if (/storage|space/i.test(msg)) return '手机存储空间不足，无法保存录音'
@@ -68,6 +69,28 @@ function draftFiles() {
   return ((draft && draft.segments) || []).map((s) => s.tempFilePath).filter((p) => !!p)
 }
 
+/** 是否已就当前版本《声纹授权协议》单独同意 */
+function readVoiceConsent() {
+  try {
+    const v = wx.getStorageSync(VOICE_CONSENT_KEY) || null
+    return !!(v && v.agreed && v.version === config.VOICE_CONSENT_VERSION)
+  } catch (e) {
+    return false
+  }
+}
+
+function saveVoiceConsent() {
+  try {
+    wx.setStorageSync(VOICE_CONSENT_KEY, {
+      agreed: true,
+      version: config.VOICE_CONSENT_VERSION,
+      at: Date.now()
+    })
+  } catch (e) {
+    /* storage 异常不阻断（本次流程内已同意），下次进入再要求确认 */
+  }
+}
+
 Page({
   data: {
     themeCls: '', // 主题类（竹青/墨夜/日光白）· 首帧快照，避免闪白闪黑
@@ -76,7 +99,7 @@ Page({
     hero: copy.HERO_COPY.topic,
     snapshot: null,
     roundNo: 1,
-    statusText: '即将开始录音',
+    statusText: '点击开始',
     recording: false,
     started: false,
     elapsed: 0,
@@ -101,6 +124,9 @@ Page({
     stuckHint: STUCK_HINTS.topic,
     // 平台隐私授权弹层（见 handlePrivacyNeed）
     privacyAsk: false,
+    // 声纹授权单独同意弹层（敏感个人信息，见 onVoiceAgree）
+    voiceAsk: false,
+    voiceAgreed: false,
     // 左上角返回确认弹窗（PRD v2：录音中/待提交时返回弹「退出录音？」；系统返回手势不弹窗直接丢弃）
     exitAsk: false,
     // 自定义导航（navigationStyle: custom）需状态栏高度让出顶部
@@ -274,7 +300,9 @@ Page({
   handleRecordError(err) {
     this._errToastAt = Date.now()
     const msg = String((err && err.message) || '')
-    if (/auth|deny|permission/i.test(msg) && !/privacy|not declared/i.test(msg)) {
+    const code = Number((err && (err.errno || err.retcode)) || 0) || 0
+    const privacyBlocked = code === 112 || /privacy|not declared|隐私.{0,6}(声明|协议|指引|授权)/i.test(msg)
+    if (/auth|deny|permission/i.test(msg) && !privacyBlocked) {
       wx.showModal({
         title: '需要麦克风权限',
         content: '录音需要用到麦克风，请在设置里打开「麦克风」后重试。',
@@ -310,7 +338,6 @@ Page({
     if (cached && cached.module === this.data.module && Number(cached.refId) === this.refId) {
       this.setData({ snapshot: cached, loading: false, failed: false })
       this.ensureRound()
-      this.scheduleAutoStart()
       return
     }
     this.setData({ loading: true, failed: false })
@@ -328,47 +355,11 @@ Page({
         session.setPractice(snap)
         that.setData({ snapshot: snap, loading: false, failed: false })
         that.ensureRound()
-        that.scheduleAutoStart()
       })
       .catch(() => {
         if (that._unloaded) return
         that.setData({ loading: false, failed: true })
       })
-  },
-
-  /* ---------------- 自动开录 ---------------- */
-
-  /** 2026-12-07 拍板：进录音页约 1.5 秒自动开录。权限静默预检（不弹「去设置」），失败停手动态 */
-  scheduleAutoStart() {
-    const that = this
-    if (this._autoTimer) clearTimeout(this._autoTimer)
-    this._autoTimer = setTimeout(() => {
-      this._autoTimer = null
-      that.tryAutoStart()
-    }, AUTO_START_MS)
-  },
-
-  tryAutoStart() {
-    if (this._unloaded || this.data.failed || this.data.loading) return
-    if (this.data.recording || this.data.hasRecord || this.data.submitting || this._submitted) return
-    if (this._permAsking) return
-    const that = this
-    this._permAsking = true
-    recorder.checkPermission().then((state) => {
-      that._permAsking = false
-      if (that._unloaded) return
-      if (state !== 'granted') {
-        // 前置失败（权限拒绝 / 隐私未声明）：停在手动态，用户点麦克风走手动授权流程
-        that.setData({ statusText: '点击开始' })
-        return
-      }
-      that.withRound().then(
-        () => {
-          if (!that._unloaded && !that.data.recording && !that.data.hasRecord) that.startRecord()
-        },
-        (err) => that.handleRoundError(err)
-      )
-    })
   },
 
   /* ---------------- 轮次 ---------------- */
@@ -399,18 +390,22 @@ Page({
     return this.requestRound().catch((err) => this.handleRoundError(err))
   },
 
+  /** 自选材料（refId<=0）建轮次要带的标题/正文；公共题库返回 null（审查 F-44：两处建轮复用） */
+  customPayload() {
+    const snap = this.data.snapshot
+    return snap && Number(this.refId) <= 0 ? { title: snap.title, article: snap.article } : null
+  },
+
   /** 建轮次请求本体：成功 resolve 轮次 id；被更新的请求取代 / 页面已离开 → reject {code:'stale'} */
   requestRound() {
     const seq = ++this._roundSeq
     this._roundPending = true
     // 自选材料（refId<=0）：材料全文随建轮次带上（服务端存 topic_snapshot，不入公共题库）
-    const snap = this.data.snapshot
-    const custom = snap && Number(this.refId) <= 0 ? { title: snap.title, article: snap.article } : null
     return api
       // 先确保有登录态再建轮次：冷启动无 token 时省掉一轮「401 → 重登 → 重放」
       .ensureLogin()
       .catch(() => {})
-      .then(() => api.createRound(this.data.module, this.refId, custom, this._src))
+      .then(() => api.createRound(this.data.module, this.refId, this.customPayload(), this._src))
       .then((round) => this.acceptRound(round, seq, false))
   },
 
@@ -434,7 +429,7 @@ Page({
       return api
         .abandonRound(round.id)
         .catch(() => {})
-        .then(() => api.createRound(this.data.module, this.refId, null, this._src))
+        .then(() => api.createRound(this.data.module, this.refId, this.customPayload(), this._src))
         .then((r2) => that.acceptRound(r2, seq, true))
     }
     if (this._unloaded) return Promise.reject(stale) // 页面已离开：孤儿轮次不在这里作废（避免误伤重进后复用的同一轮）
@@ -521,9 +516,18 @@ Page({
         confirmText: '重录',
         cancelText: '取消',
         success: (res) => {
-          if (res.confirm) this.beginWithPermission()
+          if (res.confirm) this.requestStart()
         }
       })
+      return
+    }
+    this.requestStart()
+  },
+
+  /** 录音统一入口：未单独同意《声纹授权协议》先弹授权卡，同意后才走权限/建轮次/开录 */
+  requestStart() {
+    if (!readVoiceConsent()) {
+      this.setData({ voiceAsk: true, voiceAgreed: false })
       return
     }
     this.beginWithPermission()
@@ -538,22 +542,26 @@ Page({
     recorder.checkPermission().then((state) => {
       that._permAsking = false
       if (that._unloaded) return
-      if (state === 'unavailable') {
-        // 平台侧拦下了授权（多半是后台隐私指引没声明麦克风）：去设置里也开不了，别误导用户
+      // 审查 F-45：只有明确 granted 才开录；未知失败不放行（原逻辑非 denied/unavailable 即开录）
+      if (state !== 'granted') {
         that.setData({ statusText: '点击开始' })
-        wx.showToast({ title: '录音功能暂不可用，请稍后再试', icon: 'none', duration: 2400 })
-        return
-      }
-      if (state === 'denied') {
-        that.setData({ statusText: '点击开始' })
-        wx.showModal({
-          title: '需要麦克风权限',
-          content: '录音需要用到麦克风，请在设置里打开「麦克风」后重试。',
-          confirmText: '去设置',
-          success: (res) => {
-            if (res.confirm) wx.openSetting({})
-          }
-        })
+        if (state === 'unavailable') {
+          // 平台侧拦下了授权（多半是后台隐私指引没声明麦克风）：去设置里也开不了，别误导用户
+          wx.showToast({ title: '录音功能暂不可用，请稍后再试', icon: 'none', duration: 2400 })
+          return
+        }
+        if (state === 'denied') {
+          wx.showModal({
+            title: '需要麦克风权限',
+            content: '录音需要用到麦克风，请在设置里打开「麦克风」后重试。',
+            confirmText: '去设置',
+            success: (res) => {
+              if (res.confirm) wx.openSetting({})
+            }
+          })
+          return
+        }
+        wx.showToast({ title: '麦克风授权异常，请稍后重试', icon: 'none', duration: 2400 })
         return
       }
       // 先拿到本题的轮次再开录：没有轮次的录音交不了，白录一场
@@ -571,6 +579,11 @@ Page({
 
   startRecord() {
     if (!this._roundId) return
+    // 声纹单独同意兜底：任何路径想开录都必须已同意当前版本协议（审查 F-46）
+    if (!readVoiceConsent()) {
+      this.setData({ voiceAsk: true, voiceAgreed: false })
+      return
+    }
     // 上一段没提交的录音不再需要：连同本地文件一起清掉
     recorder.removeFiles(draftFiles())
     session.clearDraft()
@@ -803,13 +816,13 @@ Page({
     return Math.round(bytes / 32) // 32000 B/s → ms
   },
 
-  submitNow() {
+  submitNow(force) {
     if (this.data.submitting || this._submitted) return
     const that = this
     const draft = session.getDraft() || {}
     // 需求 13/T3.2：全程静音（帧数据明确说没声音）提交前拦截——不进点评、不扣次数、
     // 不计已练。hasVoice=null（平台没给帧/fake manager）放行；轮次保留，用户可重录覆盖。
-    if (draft.hasVoice === false) {
+    if (draft.hasVoice === false && !force) {
       wx.showModal({
         title: '没有录到声音',
         content: '这一场没有检测到说话声，可能是麦克风被挡住或音量太低。提交后 AI 无法点评，建议重录一次。',
@@ -817,7 +830,7 @@ Page({
         cancelText: '仍要提交',
         success: (res) => {
           if (res.confirm) that.resetForRetry()
-          else that.submitNow() // 仍要提交：走正常链（P2-5，服务端还有 empty_transcript 兜底）
+          else that.submitNow(true) // 仍要提交：带 force 跳过静音拦截，避免重入死循环（审查 F-08）
         }
       })
       return
@@ -883,10 +896,18 @@ Page({
   onSubmitted(round) {
     wx.hideLoading()
     this._submitted = true
+    // 审查 F-43：先收集本地录音文件（内存草稿 + 尚未恢复的暂存段），再清草稿/暂存，最后删文件；
+    // 原顺序先 clearDraft 再 draftFiles() 恒得空数组，临时文件永远删不掉
+    const draft = session.getDraft()
+    const resume = session.getResumeDraft()
+    const files = []
+      .concat(((draft && draft.segments) || []).map((sg) => (sg && sg.tempFilePath) || sg))
+      .concat((resume && resume.segments) || [])
+      .filter((p) => typeof p === 'string' && !!p)
     session.clearDraft()
     session.clearResumeDraft() // T3.1：提交成功即清未完成暂存（临时副本随之清理）
     // 音频已上传，本地文件不再需要
-    recorder.removeFiles(draftFiles())
+    recorder.removeFiles(files)
     // 用户已经离开：次数已扣，点评在后台照常进行——留个指针，不把人拽回来
     if (this._unloaded) {
       session.setPendingRound(round.id)
@@ -1267,10 +1288,39 @@ Page({
     wx.openPrivacyContract({})
   },
 
+  /* ---------------- 声纹授权单独同意（敏感个人信息） ---------------- */
+
+  onVoiceCheck(e) {
+    const vals = (e && e.detail && e.detail.value) || []
+    this.setData({ voiceAgreed: vals.length > 0 })
+  },
+
+  openVoiceAgreement() {
+    nav.push('/pages/agreement/agreement?tab=voice')
+  },
+
+  onVoiceDecline() {
+    this.setData({ voiceAsk: false })
+  },
+
+  onVoiceAgree() {
+    if (!this.data.voiceAgreed) {
+      wx.showToast({ title: '请先阅读并勾选同意《声纹授权协议》', icon: 'none' })
+      return
+    }
+    saveVoiceConsent()
+    this.setData({ voiceAsk: false })
+    this.beginWithPermission()
+  },
+
   /* ---------------- 换一题（仅随机话题） ---------------- */
 
   onChangeTopic() {
     if (!this.data.canSwitchTopic) return
+    if (this.data.submitting) {
+      wx.showToast({ title: '正在提交录音，请稍候', icon: 'none' })
+      return
+    }
     const that = this
     if (this.data.recording) {
       wx.showToast({ title: '先结束录音再换题', icon: 'none' })
@@ -1288,6 +1338,8 @@ Page({
   },
 
   switchTopic() {
+    // 审查 F-35：提交中禁止换题，避免轮次/回调串数据
+    if (this.data.submitting) return
     const that = this
     const seq = ++this._roundSeq // 让在途的旧建轮次回调作废
     this._roundPending = false

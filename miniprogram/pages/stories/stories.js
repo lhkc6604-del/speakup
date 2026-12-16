@@ -123,7 +123,10 @@ Page({
     const that = this
     api
       .growthPracticed('story', { fresh: true })
-      .then((res) => that.applyDone((res && res.ref_ids) || []))
+      .then((res) => {
+        if (that._unloaded) return
+        that.applyDone((res && res.ref_ids) || [])
+      })
       .catch(() => {})
   },
 
@@ -152,12 +155,13 @@ Page({
       .catch(() => {})
       .then(() =>
         Promise.all([
-          api.stories().catch(() => null),
+          api.stories(), // 审查 F-15：主列表错误必须冒泡到 failed 态，不能吞成空书库
           api.growthPracticed('story').catch(() => null),
           api.categories('story').catch(() => null)
         ])
       )
       .then((res) => {
+        if (that._unloaded) return
         const list = (res && res[0]) || []
         const refIds = (res && res[1] && res[1].ref_ids) || []
         // 龙哥 2026-12-11（筛选修复）：类目 id 统一字符串化——服务端返回数字 id，
@@ -199,7 +203,9 @@ Page({
         that.list = rows // onShow 回页刷新守卫用（审查 S1：原恒 undefined）
         that.applyFilter()
       })
-      .catch(() => that.setData({ loading: false, failed: true }))
+      .catch(() => {
+        if (!that._unloaded) that.setData({ loading: false, failed: true })
+      })
   },
 
   /** 关键词 × 练习状态组合过滤（内存过滤：题库列表全量下发，无需再请求） */
@@ -227,8 +233,10 @@ Page({
   applyFilter() {
     // 需求 8（审查 S3）：列表卡带「已练」状态——practicedSet 同步到行数据
     const rows = (this.data.list || []).map((row) => {
-      if (row.done === (this.practicedSet && this.practicedSet.has(String(row.id)))) return row
-      return Object.assign({}, row, { done: !!(this.practicedSet && this.practicedSet.has(String(row.id))) })
+      // 审查 F-14：改用模块级 practicedSet（原 this.practicedSet 恒 undefined → 已练角标永不显示）
+      const done = practicedSet.has(String(row.id))
+      if (row.done === done) return row
+      return Object.assign({}, row, { done: done })
     })
     // 需求 11：全量匹配存 _matched（供触底分批渲染），列表只渲染分批窗口
     this._matched = this.filterRows(rows)
@@ -282,9 +290,9 @@ Page({
     this.setData({ catId: cat }, () => this.applyFilter())
   },
 
-  // 无结果页的「清除筛选」：关键词与状态一起清
+  // 无结果页的「清除筛选」：关键词、状态、小类目一起清（审查 F-33）
   onClearFilter() {
-    this.setData({ keyword: '', status: 'all' }, () => this.applyFilter())
+    this.setData({ keyword: '', status: 'all', catId: '' }, () => this.applyFilter())
   },
 
   goDetail(e) {
@@ -341,6 +349,7 @@ Page({
     api
       .materialCheck(title, article)
       .catch((err) => {
+        if (that._unloaded) return null
         if (err && err.code === 'material_violation') {
           // 422：details 是 {category, excerpt, suggestion}，把类别/建议拼进提示，用户知道往哪改
           const d = err.details || {}
@@ -357,7 +366,7 @@ Page({
         return true
       })
       .then((pass) => {
-        if (pass !== true) return // 违规已提示 / Promise 链已结束
+        if (pass !== true || that._unloaded) return // 违规已提示 / Promise 链已结束 / 页面已离开
         // 组快照 → cacheRef（阅读页 load 优先走缓存）→ setPractice → 阅读页（读 60s → 录音 → 报告）
         const snap = buildCustomSnapshot(title, article)
         session.cacheRef('story:0', snap)

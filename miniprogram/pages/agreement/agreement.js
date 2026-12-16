@@ -51,21 +51,27 @@ Page({
   },
 
   onLoad(options) {
+    this._unloaded = false
     const key = (options && options.tab) || 'privacy'
     this.setData({ tab: TABS.some((t) => t.key === key) ? key : 'privacy' })
     this.fetch()
+  },
+
+  onUnload() {
+    this._unloaded = true
   },
 
   fetch() {
     this.setData({ loading: true, failed: false })
     api.getAgreements()
       .then((docs) => {
+        if (this._unloaded) return
         this._docs = docs || {}
         this.applyTab()
         this.setData({ loading: false })
       })
       .catch(() => {
-        this.setData({ loading: false, failed: true })
+        if (!this._unloaded) this.setData({ loading: false, failed: true })
       })
   },
 

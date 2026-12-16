@@ -42,7 +42,7 @@ const ERROR_TEXT = {
   not_reviewable: '这一轮不能再点评，请重新录一轮',
   not_finishable: '这次练习已失效，请重录一次',
   rate_limited: '操作太频繁了，请稍后再试',
-  too_short: '录音不足 30 秒，请重新录制',
+  too_short: '录音不足 10 秒，请重新录制',
   empty_transcript: '没有识别到有效内容，请重新录制',
   duration_mismatch: '这段录音无法确认时长，请重新录制',
   audio_required: '没有读到录音文件，请重新录制',
@@ -258,7 +258,13 @@ function login() {
         // 仅当服务端未配置微信登录（503 wx_disabled）才降级 dev-login；其它失败
         // （code 无效 / 微信侧超时 / 网络不通）直接抛出，别用 dev-login 掩盖真实错误
         // （配了 WX_APPID 时 dev-login 必然 403）。
-        if (!err || err.code !== 'wx_disabled') {
+        // 审查 F-07：dev-login 兜底只允许开发版（体验版/正式版/审核版一律不降级，
+        // 防止服务端误配或返回 wx_disabled 时线上用户拿到 dev token）。
+        let envVersion = ''
+        try {
+          envVersion = ((wx.getAccountInfoSync() || {}).miniProgram || {}).envVersion || ''
+        } catch (e) { /* 取不到按非开发版处理 */ }
+        if (!err || err.code !== 'wx_disabled' || envVersion !== 'develop') {
           reject(err)
           return
         }
@@ -644,35 +650,51 @@ const api = {
    * @returns {Promise<string>} 本地临时文件路径
    */
   downloadRoundAudio(roundId, n) {
-    return new Promise((resolve, reject) => {
-      const header = {}
-      const token = getToken()
-      if (token) header.Authorization = 'Bearer ' + token
-      wx.downloadFile({
-        url: BASE_URL + '/v1/practice/rounds/' + roundId + '/audio/' + n,
-        header: header,
-        timeout: 20000,
-        success: (res) => {
-          if (res.statusCode >= 200 && res.statusCode < 300 && res.tempFilePath) {
-            resolve(res.tempFilePath)
-            return
+    const dl = (retried) =>
+      new Promise((resolve, reject) => {
+        const header = {}
+        const token = getToken()
+        if (token) header.Authorization = 'Bearer ' + token
+        wx.downloadFile({
+          url: BASE_URL + '/v1/practice/rounds/' + roundId + '/audio/' + n,
+          header: header,
+          timeout: 20000,
+          success: (res) => {
+            if (res.statusCode >= 200 && res.statusCode < 300 && res.tempFilePath) {
+              resolve(res.tempFilePath)
+              return
+            }
+            // 审查 F-41：原生 downloadFile 绕开 request() 封装，401 时同样清 token 重登后重试一次
+            if (res.statusCode === 401 && !retried) {
+              clearToken()
+              login().then(
+                () => dl(true).then(resolve, reject),
+                () =>
+                  reject({
+                    code: 'login_failed',
+                    message: ERROR_TEXT.login_failed,
+                    status: 0
+                  })
+              )
+              return
+            }
+            reject({
+              code: 'audio_not_found',
+              message: '音频不存在',
+              status: res.statusCode
+            })
+          },
+          fail: (e) => {
+            const isTimeout = e && /timeout/i.test(e.errMsg || '')
+            reject({
+              code: isTimeout ? 'timeout' : 'network',
+              message: isTimeout ? ERROR_TEXT.timeout : ERROR_TEXT.network,
+              status: 0
+            })
           }
-          reject({
-            code: 'audio_not_found',
-            message: '音频不存在',
-            status: res.statusCode
-          })
-        },
-        fail: (e) => {
-          const isTimeout = e && /timeout/i.test(e.errMsg || '')
-          reject({
-            code: isTimeout ? 'timeout' : 'network',
-            message: isTimeout ? ERROR_TEXT.timeout : ERROR_TEXT.network,
-            status: 0
-          })
-        }
+        })
       })
-    })
+    return dl(false)
   },
   checkinRound(roundId) {
     return post('/v1/practice/rounds/' + roundId + '/checkin', {}, { silent: true }).then(after('/v1/'))

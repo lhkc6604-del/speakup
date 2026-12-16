@@ -62,6 +62,7 @@ Page({
   },
 
   onLoad(options) {
+    this._unloaded = false
     let cat = ''
     try {
       cat = decodeURIComponent((options && options.cat) || '')
@@ -92,8 +93,15 @@ Page({
     const that = this
     api
       .growthPracticed('scene', { fresh: true })
-      .then((res) => that.applyDone((res && res.ref_ids) || []))
+      .then((res) => {
+        if (that._unloaded) return
+        that.applyDone((res && res.ref_ids) || [])
+      })
       .catch(() => {})
+  },
+
+  onUnload() {
+    this._unloaded = true
   },
 
   /** refIds = 打卡过的场景 id 集合（「已练」= 完成打卡）：据此标出练过的场景 */
@@ -124,6 +132,7 @@ Page({
         ])
       )
       .then((res) => {
+      if (that._unloaded) return
       const raw = res[0]
       if (!raw) {
         that.setData({ loading: false, failed: true })
@@ -184,18 +193,24 @@ Page({
       })
       that.loadJobCats()
       that.applyDone(records)
-    }).catch(() => that.setData({ loading: false, failed: true }))
+    }).catch(() => {
+      if (!that._unloaded) that.setData({ loading: false, failed: true })
+    })
   },
 
   /** 六场景共用 scene_job 小类目库：与后台「小类目」下拉同源，按 scenes.category_id 过滤 */
   loadJobCats() {
     const that = this
+    if (this._unloaded) return
     api
       .categories('scene_job')
       .then((res) => {
+        if (that._unloaded) return
         that.setData({ subCats: (res && res.categories) || [], subId: 0 })
       })
-      .catch(() => that.setData({ subCats: [], subId: 0 }))
+      .catch(() => {
+        if (!that._unloaded) that.setData({ subCats: [], subId: 0 })
+      })
   },
 
   /** 点大类盟片：全量入口切换大类；带参入口（catLabel 已定）忽略 */
@@ -270,9 +285,9 @@ Page({
     this.setData({ status: status }, () => this.apply())
   },
 
-  // 无结果页的「清除筛选」：状态与小类目一起清（搜索已删，需求 01）
+  // 无结果页的「清除筛选」：状态、小类目、大类一起清（审查 F-33/F-51）
   onClearFilter() {
-    this.setData({ status: 'all', subId: 0 }, () => this.apply())
+    this.setData({ status: 'all', subId: 0, rootId: 0, rootName: '' }, () => this.apply())
   },
 
   goScene(id) {
