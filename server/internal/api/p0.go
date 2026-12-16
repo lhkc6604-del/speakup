@@ -475,6 +475,99 @@ func (s *Server) handleAdminUserUpdate(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// handleAdminUserDelete 物理删除用户及其全部关联数据（不可逆）。
+// 顺序遵循外键依赖：先删子表（reports/quota_ledger/checkins/module_visits/
+// user_daily/subscriptions/sessions/rounds），再清 codes.used_by 引用，最后删 users。
+// 音频文件在事务提交后清理，避免删库失败时误删文件。
+func (s *Server) handleAdminUserDelete(w http.ResponseWriter, r *http.Request) {
+	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if id <= 0 {
+		s.err(w, http.StatusBadRequest, "invalid_id", "bad id")
+		return
+	}
+
+	tx, err := s.db.Begin()
+	if err != nil {
+		s.writeErr(w, err)
+		return
+	}
+	defer tx.Rollback()
+
+	// 确认用户存在，并取昵称用于回执（不阻塞删除决策）。
+	var nickname string
+	err = tx.QueryRow(`SELECT COALESCE(nickname,'') FROM users WHERE id=?`, id).Scan(&nickname)
+	if errors.Is(err, sql.ErrNoRows) {
+		s.err(w, http.StatusNotFound, "not_found", "用户不存在或已被删除")
+		return
+	}
+	if err != nil {
+		s.writeErr(w, err)
+		return
+	}
+
+	// 收集该用户所有轮次的音频文件名，提交成功后统一从磁盘清理。
+	audioRows, err := tx.Query(`SELECT COALESCE(audio_files,'') FROM rounds WHERE user_id=?`, id)
+	if err != nil {
+		s.writeErr(w, err)
+		return
+	}
+	audioFiles := make([]string, 0)
+	for audioRows.Next() {
+		var raw string
+		if err := audioRows.Scan(&raw); err != nil {
+			audioRows.Close()
+			s.writeErr(w, err)
+			return
+		}
+		if raw != "" {
+			audioFiles = append(audioFiles, raw)
+		}
+	}
+	audioRows.Close()
+	if err := audioRows.Err(); err != nil {
+		s.writeErr(w, err)
+		return
+	}
+
+	// 按外键依赖顺序删除子表。
+	stmts := []struct {
+		sql  string
+		args []any
+	}{
+		{`DELETE FROM reports WHERE round_id IN (SELECT id FROM rounds WHERE user_id=?)`, []any{id}},
+		{`DELETE FROM quota_ledger WHERE user_id=?`, []any{id}},
+		{`DELETE FROM checkins WHERE user_id=?`, []any{id}},
+		{`DELETE FROM module_visits WHERE user_id=?`, []any{id}},
+		{`DELETE FROM user_daily WHERE user_id=?`, []any{id}},
+		{`DELETE FROM subscriptions WHERE user_id=?`, []any{id}},
+		{`DELETE FROM sessions WHERE user_id=?`, []any{id}},
+		{`DELETE FROM rounds WHERE user_id=?`, []any{id}},
+		// codes.used_by 无外键，但语义上清空，避免指向已删用户；兑换码本身保留其核销状态。
+		{`UPDATE codes SET used_by=NULL WHERE used_by=?`, []any{id}},
+		{`DELETE FROM users WHERE id=?`, []any{id}},
+	}
+	for _, st := range stmts {
+		if _, err := tx.Exec(st.sql, st.args...); err != nil {
+			s.writeErr(w, err)
+			return
+		}
+	}
+
+	if err := tx.Commit(); err != nil {
+		s.writeErr(w, err)
+		return
+	}
+
+	// 提交成功后再删磁盘音频，避免事务失败误删。
+	for _, raw := range audioFiles {
+		s.removeAudio(raw)
+	}
+
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"ok": true, "id": id, "nickname": nickname,
+	})
+}
+
 // ---------------- ② AI 点评抽检台 ----------------
 
 // handleAdminAuditRounds 返回已完成点评的轮次 + 报告全文（五维/好评/改进），
