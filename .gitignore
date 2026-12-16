@@ -44,3 +44,7 @@ tests/e2e-wxa/artifacts/
 
 # 本地三主题截图产物（不进 git）
 .shots/
+
+# codeg 会话产物与本地测试日志不进公开库
+.codeg/uploads/
+tests/e2e-wxa/runner.log

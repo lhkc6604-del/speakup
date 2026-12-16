@@ -519,7 +519,9 @@ Page({
           session.clearPractice()
           session.clearCachedRef('story:0')
         }
-        wx.showToast({ title: (res && res.already) ? '今天已打过卡' : '打卡成功', icon: 'success' })
+        // 2026-12-16 龙哥需求①：九板块统一显示「打卡成功」——含当天重复打卡
+        //（同板块不同题/跨板块/再练一遍），样式、时长与统计口径（一天只计一个打卡日）不变
+        wx.showToast({ title: '打卡成功', icon: 'success' })
         // PRD v2：打卡后返回来源（今日推荐→首页；各库→来源题库；自选→来源入口）；首页/题库都在页面栈里
         setTimeout(() => {
           if (that._unloaded) return
