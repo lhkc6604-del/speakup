@@ -9,8 +9,12 @@ package api
 
 import (
 	"database/sql"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strconv"
 	"time"
 
@@ -529,6 +533,25 @@ func (s *Server) handleAdminUserDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// 加固（2026-12-16 复核）：物理删除前把用户全部关联行快照落盘到
+	// <dataDir>/deleted-users/<id>-<UTC时间戳>.json；快照写失败即中止删除，
+	// 保证误删可追溯、可人工恢复。
+	snap, err := snapshotUserTx(tx, id)
+	if err != nil {
+		s.writeErr(w, err)
+		return
+	}
+	snapDir := filepath.Join(filepath.Dir(s.audioDir), "deleted-users")
+	if err := os.MkdirAll(snapDir, 0o700); err != nil {
+		s.writeErr(w, err)
+		return
+	}
+	snapPath := filepath.Join(snapDir, fmt.Sprintf("%d-%s.json", id, time.Now().UTC().Format("20060102T150405Z")))
+	if err := os.WriteFile(snapPath, snap, 0o600); err != nil {
+		s.writeErr(w, err)
+		return
+	}
+
 	// 按外键依赖顺序删除子表。
 	stmts := []struct {
 		sql  string
@@ -566,6 +589,61 @@ func (s *Server) handleAdminUserDelete(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{
 		"ok": true, "id": id, "nickname": nickname,
 	})
+}
+
+// snapshotUserTx 在删除事务内导出用户全部关联行为 JSON 快照（与即将删除的
+// 数据同视角，含 codes 核销引用）。reports 无 user_id 列，经 rounds 关联导出。
+func snapshotUserTx(tx *sql.Tx, id int64) ([]byte, error) {
+	queries := map[string]string{
+		"users":         `SELECT * FROM users WHERE id=?`,
+		"rounds":        `SELECT * FROM rounds WHERE user_id=?`,
+		"reports":       `SELECT * FROM reports WHERE round_id IN (SELECT id FROM rounds WHERE user_id=?)`,
+		"quota_ledger":  `SELECT * FROM quota_ledger WHERE user_id=?`,
+		"checkins":      `SELECT * FROM checkins WHERE user_id=?`,
+		"module_visits": `SELECT * FROM module_visits WHERE user_id=?`,
+		"user_daily":    `SELECT * FROM user_daily WHERE user_id=?`,
+		"subscriptions": `SELECT * FROM subscriptions WHERE user_id=?`,
+		"sessions":      `SELECT * FROM sessions WHERE user_id=?`,
+		"codes_used_by": `SELECT * FROM codes WHERE used_by=?`,
+	}
+	snap := make(map[string]any, len(queries))
+	for name, query := range queries {
+		rows, err := tx.Query(query, id)
+		if err != nil {
+			return nil, fmt.Errorf("snapshot %s: %w", name, err)
+		}
+		list, err := rowsToMaps(rows)
+		if err != nil {
+			return nil, fmt.Errorf("snapshot %s: %w", name, err)
+		}
+		snap[name] = list
+	}
+	return json.Marshal(snap)
+}
+
+func rowsToMaps(rows *sql.Rows) ([]map[string]any, error) {
+	defer rows.Close()
+	cols, err := rows.Columns()
+	if err != nil {
+		return nil, err
+	}
+	var out []map[string]any
+	for rows.Next() {
+		vals := make([]any, len(cols))
+		ptrs := make([]any, len(cols))
+		for i := range vals {
+			ptrs[i] = &vals[i]
+		}
+		if err := rows.Scan(ptrs...); err != nil {
+			return nil, err
+		}
+		m := make(map[string]any, len(cols))
+		for i, c := range cols {
+			m[c] = vals[i]
+		}
+		out = append(out, m)
+	}
+	return out, rows.Err()
 }
 
 // ---------------- ② AI 点评抽检台 ----------------
