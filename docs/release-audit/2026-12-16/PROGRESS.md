@@ -57,7 +57,16 @@
 - 状态分布：FIXED=51，OPEN=11（全部 P3 记录/文档/待授权项），DEFERRED=4（F-22 待生产核实 / F-24 / F-54 / F-57 发布窗口外），WONTFIX=1（F-28）
 - 已复核源码：全部 67 条由主 Agent 逐条核对；子代理发现均已源码确认；F-63/F-64 为 21/22 轮两轮独立收敛同点
 - 修复进度：批1-7 已提交（51 条 FIXED；P1×8 全部修复）；OPEN 余 11 条均为 P3 记录项（F-30/F-31/F-36/F-37/F-38 文档文案、F-39 诊断文件清理待授权、F-40 CI 钉版本发布后、F-47 删除功能待产品确认、F-65 WAV 虚报时长、F-66 失败报告直连出路、F-67 暂存超长预检）
-- 阶段：25 轮全部完成；批1-7 提交至 aaf53b3；收口三报告终稿已回填，待主人决策合并 master 与发布
+- 阶段：审计+修复+收口+发布执行全部完成（2026-12-16）：master 合并 5e46f9f、生产 20261216b 上线、F-22/F-47 闭环、v0.2.44 已推 Actions 上传体验版
+
+## 发布执行记录（2026-12-16）
+
+- 合并：master ← audit/release-2026-12-16（5e46f9f，--no-ff，43 文件 +1247/-270）；合并后 go test 9 包 ok + dev_smoke 163/0；脱敏闸过；已推 origin/master
+- F-39：`.tmp-diag/plan-20261210-night.md` 已删；`plan-20261210-admin-v2.md` 核验无敏感信息保留
+- F-47 决策：修订协议文本为客服删除口径（ff09340）；生产 settings 三句 REPLACE 已刷（库内「长按」命中=0，客服口径 3 处；agreement_user 无长按句未动）
+- 生产部署：dell CGO_ENABLED=0 构建 → yun 镜像 20261216b 上线；备份 speakup.bak-1216-pre-audit7 + speakup.db.bak-20261216-pre-audit7；ALLOW_DEV_LOGIN "0"、ADMIN_NO_PASSWORD 未设
+- 生产核验：healthz mock_ai=false ✅；dev-login 实测 403 dev_login_disabled ✅；TRUST_PROXY=1 + nginx X-Real-IP 覆写在位（F-22 闭环）✅；/v1/agreements 无「长按」文案 ✅
+- 体验版：tag v0.2.44 已推，Actions e2e-wxa smoke→miniprogram-ci upload（robot 1）
 
 ## 中断恢复入口
 

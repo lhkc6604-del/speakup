@@ -32,3 +32,4 @@
 | 修复批 7 | go test ./...（9/9 ok）/ dev_smoke 163 例 | 通过 | aaf53b3；janitor.go+member.go；F-64 UPDATE 补状态条件+DELETE 只删 void 轮；F-63 订阅 accepted 升级 |
 | 25（最终回归） | go test ./... / dev_smoke 163 / ui_gate / node --check 全量 JS | 全绿 | go test 9 包 ok；dev_smoke PASS=163 FAIL=0；ui_gate 零外链/类名/变量/对比度全绿；全部 JS 语法 OK。审计分支最终基线 @aaf53b3 |
 | 23 | A 子代理核心失败场景复查（登录/内容/录音/提交/轮询/报告/打卡/兑换/中断 9 链路 + 3 组新分支组合） | 完成 | 全链路兜底完整（401 重登重放、finish 失败自愈链、轮询超时三出路、报告 _visible/_alive 守卫、打卡幂等）；新增 F-66/F-67 两个 P3 边缘 GAP 记录不修；结论：可上架 |
+| 发布执行（2026-12-16） | 生产部署核验 + 体验版流水线 | 完成 | 后端 20261216b：healthz mock_ai=false、dev-login 403、F-22 生产闭环、协议文案已刷（长按=0）；tag v0.2.44 触发 Actions smoke→upload |

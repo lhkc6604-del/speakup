@@ -7,7 +7,7 @@
 **READY_WITH_WARNINGS（代码层面可上架）**——条件：
 
 1. 🔴 上架阻断级人工项：微信真机录音全流程（隐私弹层→麦克风授权→分段→提交）需人工确认（dell 无微信环境，AI 无法替代）。
-2. 🟠 部署核验强制项（F-22）：生产 `TRUST_PROXY=1` 时 nginx 必须覆写 `proxy_set_header X-Real-IP $remote_addr`，否则伪造头可绕过全部 IP 键限流（含后台爆破防护）。
+2. ~~🟠 部署核验强制项（F-22）~~ ✅ 已核验闭环（2026-12-16）：生产 TRUST_PROXY=1 且 nginx 已覆写 `proxy_set_header X-Real-IP $remote_addr`，伪造头绕过限流风险消除。
 3. 🟠 生产配置只读核验：`/healthz` `mock_ai=false`、`ADMIN_NO_PASSWORD` 关闭、`ALLOW_DEV_LOGIN=0`、HTTPS/域名、生产协议文案与 seed 一致。
 
 无 P0/P1 残留；P2 全部修复或有意豁免（F-28 WONTFIX 设计确认）；残余 11 条 OPEN 均为 P3 记录项、4 条 DEFERRED 均有明确责任窗口。
@@ -22,7 +22,7 @@
 ## 3. Bug 统计
 
 - 发现 67 条：P0=0，P1=8，P2=35，P3=24
-- 状态：FIXED=51，OPEN=11（全 P3 记录项），DEFERRED=4（F-22 待生产核实/F-24/F-54/F-57 发布窗口外），WONTFIX=1（F-28 设计确认）
+- 状态：FIXED=51，OPEN=11（全 P3 记录项），DEFERRED=3（F-24/F-54/F-57 发布窗口外），VERIFIED=1（F-22 生产核验闭环），WONTFIX=1（F-28 设计确认）
 - 修复 7 批本地 commit：fd415ce → 95fcc7e → 059aacb → bd12238 → 0e501fb → 072770a → aaf53b3
 - P1×8 全部修复且经 21 轮子代理逐条对抗复核确认真实有效
 
@@ -46,5 +46,5 @@
 ## 7. 遗留与发布后建议
 
 - OPEN 11 条 P3：文档系统性修订（F-37）、文案口径统一（F-38）、兑换叫法（F-38）、死封装清理（F-31）、后端下线评估（F-36）、FREE_TOTAL 服务端下发（F-30）、.tmp-diag 清理（F-39，需主人授权）、CI 钉版本（F-40）、删除功能产品决策（F-47）、WAV byte_rate 校验（F-65）、失败报告直连出路（F-66）、暂存超长预检（F-67）
-- DEFERRED 4 条：F-22 生产核验（上线前必做）、F-24 token 明文/轮换、F-54/F-57 并发重构
+- DEFERRED 3 条：F-24 token 明文/轮换、F-54/F-57 并发重构（F-22 已生产核验闭环，移出延期）
 - 建议发布节奏：上架 → 收集真实数据 → 发布后第一批处理 F-37/F-38/F-40/F-65/F-66/F-67
