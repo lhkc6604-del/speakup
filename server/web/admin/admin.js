@@ -4309,6 +4309,7 @@
     var data = await api('/admin/api/users?limit=' + limit + '&offset=' + offset +
       (q ? '&q=' + encodeURIComponent(q) : ''));
     var users = data && Array.isArray(data.users) ? data.users : [];
+    if (state.users) state.users.list = users; // 供 deleteUser 弹框取昵称
     var today = new Date();
     var todayStr = today.getFullYear() + '-' + pad2(today.getMonth() + 1) + '-' + pad2(today.getDate());
 
@@ -4349,7 +4350,8 @@
             '<td class="mono">' + esc(u.member_used_today || 0) + '<div class="cell-sub">' + esc(u.member_day || '—') + '</div></td>' +
             '<td class="nowrap muted">' + esc(u.plan_start_date || '—') + '</td>' +
             '<td class="nowrap muted">' + esc(fmtTime(u.created_at)) + '</td>' +
-            '<td class="actions"><button class="btn sm" data-action="toggle-user-detail" data-id="' + esc(u.id) + '">详情</button></td>' +
+            '<td class="actions"><button class="btn sm" data-action="toggle-user-detail" data-id="' + esc(u.id) + '">详情</button>' +
+            '<button class="btn sm danger" data-action="delete-user" data-id="' + esc(u.id) + '" title="删除用户及全部数据，不可恢复">删除</button></td>' +
             '</tr>' +
             '<tr class="round-detail-row" id="user-detail-' + esc(u.id) + '" style="display:none"><td colspan="9">' +
             '<div class="round-detail"><b class="muted" style="font-size:12px">正在加载用户 ' + esc(u.id) + ' 详情…</b></div></td></tr>';
@@ -4364,6 +4366,30 @@
       '</div>';
     html += '</div></div>';
     return { html: html };
+  }
+
+  // 删除用户（2026-12-16）：无论是否会员，一律二次确认；提醒删除全部注册信息、不可恢复、再次打开需重新注册。
+  var _deletingUser = false;
+  async function deleteUser(id) {
+    if (_deletingUser) return;
+    var u = (state.users.list || []).filter(function (x) { return String(x.id) === String(id); })[0] || {};
+    var name = u.nickname || ('用户 #' + id);
+    var ok = await confirmDialog({
+      title: '确认删除用户 · 不可恢复',
+      message: '即将删除「' + esc(name) + '」及其全部注册信息（昵称、设备/OpenID、会员与兑换记录、练习轮次与报告、签到与额度流水等），此操作不可恢复。该用户再次打开小程序需要重新注册。确认删除吗？',
+      confirmText: '确认删除'
+    });
+    if (!ok) return;
+    _deletingUser = true;
+    try {
+      await api('/admin/api/users/' + encodeURIComponent(id), { method: 'DELETE' });
+      showToast('已删除用户：' + name);
+      reloadView();
+    } catch (err) {
+      showToast(err.message || '删除失败', true);
+    } finally {
+      _deletingUser = false;
+    }
   }
 
   async function fetchUserDetail(id) {
@@ -5687,6 +5713,10 @@
       uDetail.style.display = uOpen ? 'none' : '';
       el.textContent = uOpen ? '详情' : '收起';
       if (!uOpen) fetchUserDetail(el.getAttribute('data-id'));
+      return;
+    }
+    if (action === 'delete-user') {
+      deleteUser(el.getAttribute('data-id'));
       return;
     }
     // 订阅与次数管理（2026-12-10）：追加会员天数 / 赠送次数 / 撤销会员

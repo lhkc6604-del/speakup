@@ -241,6 +241,8 @@ func (s *Server) Router(demoFS, adminFS fs.FS) http.Handler {
 	adminMux.HandleFunc("GET /api/users/{id}", s.withAdmin(s.handleAdminUserByID))
 	// 订阅与次数管理（2026-12-10）：月卡/年卡/自定义天数/自定义次数/撤销会员
 	adminMux.HandleFunc("PATCH /api/users/{id}", s.withAdmin(s.handleAdminUserUpdate))
+	// 删除用户（2026-12-16）：物理删除用户及全部关联数据，需二次确认
+	adminMux.HandleFunc("DELETE /api/users/{id}", s.withAdmin(s.handleAdminUserDelete))
 	adminMux.HandleFunc("GET /api/audit/rounds", s.withAdmin(s.handleAdminAuditRounds))
 	adminMux.HandleFunc("PUT /api/rounds/{id}/flag", s.withAdmin(s.handleAdminRoundFlag))
 	adminMux.HandleFunc("GET /api/quota-stats", s.withAdmin(s.handleAdminQuotaStats))
