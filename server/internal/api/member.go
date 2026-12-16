@@ -141,5 +141,13 @@ func (s *Server) handleSubscription(w http.ResponseWriter, r *http.Request, u *s
 		s.writeErr(w, err)
 		return
 	}
+	// 审查 F-63（22 轮发现）：首次 decline 后再 accept 需允许 0→1 升级，
+	// 否则用户同意后订阅消息配额被低估；已有行时更新 accepted（单连接串行，无并发歧义）。
+	if _, err := s.db.Exec(`UPDATE subscriptions SET accepted=?, created_at=?
+		WHERE user_id=? AND template_id=? AND accepted<>?`,
+		accepted, store.NowUTC(), u.ID, templateID, accepted); err != nil {
+		s.writeErr(w, err)
+		return
+	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"ok": true})
 }

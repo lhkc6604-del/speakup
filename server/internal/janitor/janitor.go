@@ -211,7 +211,11 @@ func SweepPending(db *sql.DB, grace time.Duration) (int, error) {
 	for _, id := range ids {
 		args = append(args, id)
 	}
-	res, err := db.Exec(`UPDATE rounds SET status='void', updated_at=? WHERE id IN (`+ph+`)`, args...)
+	// 审查 F-64（21/22 轮复核收敛）：UPDATE 补回状态条件——收集与执行之间若用户
+	// 恰好打卡提交（committed=1），该轮不再被误作废；DELETE 只删实际被置 void 的
+	// 轮的报告，防同一窗口误删已提交轮的报告。
+	res, err := db.Exec(`UPDATE rounds SET status='void', updated_at=?
+		WHERE id IN (`+ph+`) AND status IN ('recorded','reviewed') AND committed=0`, args...)
 	if err != nil {
 		return 0, err
 	}
@@ -219,7 +223,8 @@ func SweepPending(db *sql.DB, grace time.Duration) (int, error) {
 	if n > 0 {
 		// 报告与录音一并回收：audio_files 留给 SweepAudio 的失败/作废清理，
 		// 报告行直接删除，历史/统计接口本来就只认 committed=1。
-		if _, derr := db.Exec(`DELETE FROM reports WHERE round_id IN (`+ph+")", args[1:]...); derr != nil {
+		if _, derr := db.Exec(`DELETE FROM reports WHERE round_id IN
+			(SELECT id FROM rounds WHERE status='void' AND id IN (`+ph+`))`, args[1:]...); derr != nil {
 			return int(n), derr
 		}
 	}
