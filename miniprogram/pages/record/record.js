@@ -770,14 +770,17 @@ Page({
     this.submitNow()
   },
 
-  /** 免费次数已用完：给「输入激活码」这个下一步 */
+  /** 免费次数已用完：给「输入激活码」这个下一步。
+   *  2026-12-16 严重 bug 修复：confirmText 上限 4 字符（平台硬限制），原「输入激活码」
+   *  5 字在安卓直接 API 失败——不弹窗、无报错、按钮点了没反应（额度 0 的用户必现，
+   *  审核员新号同样撞墙）；iOS 截断显示所以此前未暴露。改「去激活」，正文保留完整引导。 */
   askRedeem() {
     const that = this
     this.setData({ statusText: '可以提交' })
     wx.showModal({
       title: 'AI 点评次数已用完',
       content: '免费次数已用完。输入激活码后，每天可提交 10 次 AI 点评。',
-      confirmText: '输入激活码',
+      confirmText: '去激活',
       cancelText: '稍后再说',
       success: (res) => {
         if (that._unloaded) return
