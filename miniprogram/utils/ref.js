@@ -16,6 +16,17 @@ function parseJsonArray(value) {
   }
 }
 
+// 2026-12-17（龙哥反馈：墨夜主题下自定义标签底色看不清字）：后台自定义底色是绝对色，
+// 字色不能跟主题变量走（墨夜浅字 × 浅底 = 对比度崩）。按底色 YIQ 亮度配字：
+// 亮底配深墨字、暗底配近白字，深浅主题下都自洽。返回 '' 表示用主题默认字色。
+function tagFg(color) {
+  const m = /^#([0-9a-fA-F]{6})$/.exec(color || '')
+  if (!m) return ''
+  const n = parseInt(m[1], 16)
+  const yiq = (((n >> 16) & 255) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000
+  return yiq >= 150 ? '#1E3A2E' : '#F2F7F4'
+}
+
 function normalizeTags(tags) {
   // 去重：tag 列表用 *this 当 wx:key，重复项会触发重复 key 告警
   const uniq = (arr) => arr.filter((t, i) => arr.indexOf(t) === i)
@@ -177,5 +188,6 @@ module.exports = {
   loadRef: loadRef,
   parseJsonArray: parseJsonArray,
   normalizeTags: normalizeTags,
+  tagFg: tagFg,
   customFromRound: customFromRound
 }

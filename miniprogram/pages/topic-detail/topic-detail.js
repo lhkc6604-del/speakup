@@ -18,7 +18,9 @@ function coloredTags(snap) {
   return names.map((name, i) => {
     const c = raw[i]
     const color = c && typeof c === 'object' ? c.color : c
-    return { name: name, color: /^#[0-9a-fA-F]{6}$/.test(color || '') ? color : '' }
+    // 2026-12-17：自定义底色按亮度配字色（与 home tagsOf 同口径），墨夜下浅底不再浅字
+    const bg = /^#[0-9a-fA-F]{6}$/.test(color || '') ? color : ''
+    return { name: name, color: bg, style: bg ? 'background:' + bg + ';color:' + ref.tagFg(bg) : '' }
   })
 }
 

@@ -63,7 +63,10 @@ function tagsOf(daily) {
   return names.map((name, i) => {
     const c = rawColors[i]
     const color = c && typeof c === 'object' ? c.color : c
-    return { name: name, color: /^#[0-9a-fA-F]{6}$/.test(color || '') ? color : '' }
+    // 抖动修复④同批（2026-12-17）：自定义底色是绝对色，字色按底色亮度配（tagFg），
+    // 不再跟主题变量——墨夜浅字 × 后台浅底曾致标签文字不可读。style 一体下发。
+    const bg = /^#[0-9a-fA-F]{6}$/.test(color || '') ? color : ''
+    return { name: name, color: bg, style: bg ? 'background:' + bg + ';color:' + refUtil.tagFg(bg) : '' }
   })
 }
 
@@ -268,7 +271,8 @@ Page({
         // 审查 P1-1：锁只在真量到宫格后才上——骨架期（deck/grid 未渲染）
         // exec 回调 rects[1] 缺失时不上锁，让 apply 的 400ms 实测放行，
         // 防止预算 deckOcc=203 被锁死、实测值永远拿不到
-        if (rects && rects[1] && rects[1].bottom) {
+        const gridOk = rects && rects[1] && rects[1].bottom && rects[1].height > 0
+        if (gridOk) {
           const over = rects[1].bottom - (wh - tabTotal - px(40))
           const prev = this._gridOver || 0
           let adj = 0
@@ -278,6 +282,21 @@ Page({
           this._lastLayoutWH = wh
           this._lastLayoutNav = navBottom
           this._layoutLocked = true
+          this._measureTries = 0
+          clearTimeout(this._measureRetry)
+        } else if (!this._unloaded) {
+          // 抖动修复④（2026-12-17）：骨架期/数据渲染未完成时宫格量不到（含 height=0
+          // 空宫格），校准静默失败且之后再无触发点（onReady 一次性、锁没上、apply
+          // 不再来）——返回首页时 apply 的 400ms 才第一次真量到，tileH 从预算版跳到
+          // 实测版（龙哥反馈「点卡片返回后高度乱跳」根因）。量不到就 300ms 步进重试，
+          // 渲染完成那一刻收敛上锁，之后热返程短路①生效，不再重测。
+          if ((this._measureTries || 0) < 5) {
+            this._measureTries = (this._measureTries || 0) + 1
+            clearTimeout(this._measureRetry)
+            this._measureRetry = setTimeout(() => {
+              if (!this._unloaded) this.measureLayout()
+            }, 300)
+          }
         }
         this.applyLayout(wh, navBottom, deckOcc, hintH, tabTotal)
       })
@@ -327,6 +346,7 @@ Page({
     this._unloaded = true
     this.clearSplashTimers()
     clearTimeout(this._measureT2)
+    clearTimeout(this._measureRetry)
     clearTimeout(this._deckFlyT)
     clearTimeout(this._deckWatchT)
     if (this._onCopyChange) copy.offChange(this._onCopyChange)
@@ -933,8 +953,10 @@ Page({
       // 回看态随重建一并清掉：L1 槽内容即将被覆盖，_reviewFrom 快照作废
       this._reviewFrom = null
       // 抖动修复①配套：牌堆重建（冷启动/跨天换题）后 deck 实高可能变化，
-      // 解除热返程短路锁，让 400ms 重测放行
+      // 解除热返程短路锁，让 400ms 重测放行；重试计数同帧重置（deck 重建后
+      // 渲染同样可能撞上骨架期，重试预算要给足）
       this._layoutLocked = false
+      this._measureTries = 0
       patch.dailyTopic = incoming
       patch.dailyTags = tagsOf(incoming)
       if (this.data.reviewing || this.data.canReview) {
