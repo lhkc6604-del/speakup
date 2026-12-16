@@ -45,6 +45,7 @@ type storyView struct {
 	RefAnswer   string          `json:"ref_answer,omitempty"`
 	CategoryID  int64           `json:"category_id"`        // 小类目（PRD v2 §3/§9，批3）
 	Category    string          `json:"category,omitempty"` // 小类目名称（2026-12-10 对齐审计：复述准备页任务卡 tag，demo 逐字）
+	Emoji       string          `json:"emoji"`              // 阅读页倒计时小图标（2026-12-16：上传随机分配，后台可改）
 }
 
 type sceneView struct {
@@ -141,7 +142,7 @@ func scanTopic(s interface{ Scan(...any) error }) (*topicView, error) {
 func scanStory(s interface{ Scan(...any) error }) (*storyView, error) {
 	var st storyView
 	var content, questions string
-	if err := s.Scan(&st.ID, &st.Title, &st.Level, &st.ReadSeconds, &content, &questions, &st.RefAnswer, &st.CategoryID, &st.Category); err != nil {
+	if err := s.Scan(&st.ID, &st.Title, &st.Level, &st.ReadSeconds, &content, &questions, &st.RefAnswer, &st.CategoryID, &st.Category, &st.Emoji); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, store.ErrNotFound
 		}
@@ -531,15 +532,15 @@ func (s *Server) pickView(module string, refID int64) map[string]any {
 		var st storyView
 		var content, questions string
 		err := s.db.QueryRow(`SELECT id, title, COALESCE(level,'入门'), COALESCE(read_seconds,120),
-			content, COALESCE(questions,'[]'), COALESCE(ref_answer,''), COALESCE(category_id,0)
+			content, COALESCE(questions,'[]'), COALESCE(ref_answer,''), COALESCE(category_id,0), COALESCE(emoji,'')
 			FROM stories WHERE id=? AND enabled=1`, refID).
-			Scan(&st.ID, &st.Title, &st.Level, &st.ReadSeconds, &content, &questions, &st.RefAnswer, &st.CategoryID)
+			Scan(&st.ID, &st.Title, &st.Level, &st.ReadSeconds, &content, &questions, &st.RefAnswer, &st.CategoryID, &st.Emoji)
 		if err != nil {
 			return nil
 		}
 		return map[string]any{
 			"module": "story", "id": st.ID, "title": st.Title, "desc": "读完后合上原文，讲清楚冲突、行动和结局。",
-			"level": st.Level, "read_seconds": st.ReadSeconds, "icon": "📖",
+			"level": st.Level, "read_seconds": st.ReadSeconds, "icon": "📖", "emoji": st.Emoji,
 		}
 	}
 	return nil
@@ -853,7 +854,7 @@ func (s *Server) handleTopicByID(w http.ResponseWriter, r *http.Request, u *stor
 
 func (s *Server) handleStories(w http.ResponseWriter, r *http.Request, u *store.User) {
 	rows, err := s.db.Query(`SELECT s.id, s.title, COALESCE(s.level,'入门'), COALESCE(s.read_seconds,120),
-		COALESCE(s.content,'[]'), COALESCE(s.questions,'[]'), COALESCE(s.ref_answer,''), COALESCE(s.category_id,0), COALESCE(c.name,'')
+		COALESCE(s.content,'[]'), COALESCE(s.questions,'[]'), COALESCE(s.ref_answer,''), COALESCE(s.category_id,0), COALESCE(c.name,''), COALESCE(s.emoji,'')
 		FROM stories s LEFT JOIN categories c ON c.id = s.category_id
 		WHERE s.enabled=1 ORDER BY s.sort, s.id`)
 	if err != nil {
@@ -884,7 +885,7 @@ func (s *Server) handleStoryByID(w http.ResponseWriter, r *http.Request, u *stor
 		return
 	}
 	st, err := scanStory(s.db.QueryRow(`SELECT s.id, s.title, COALESCE(s.level,'入门'), COALESCE(s.read_seconds,120),
-		COALESCE(s.content,'[]'), COALESCE(s.questions,'[]'), COALESCE(s.ref_answer,''), COALESCE(s.category_id,0), COALESCE(c.name,'')
+		COALESCE(s.content,'[]'), COALESCE(s.questions,'[]'), COALESCE(s.ref_answer,''), COALESCE(s.category_id,0), COALESCE(c.name,''), COALESCE(s.emoji,'')
 		FROM stories s LEFT JOIN categories c ON c.id = s.category_id
 		WHERE s.id=? AND s.enabled=1`, id))
 	if errors.Is(err, store.ErrNotFound) {

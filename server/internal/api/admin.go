@@ -358,7 +358,7 @@ func (s *Server) adminList(w http.ResponseWriter, r *http.Request, table string)
 	case "stories":
 		query = `SELECT s.id, s.title, COALESCE(s.level,'入门') AS level, COALESCE(s.read_seconds,120) AS read_seconds, s.content,
 			COALESCE(s.questions,'[]') AS questions, COALESCE(s.ref_answer,'') AS ref_answer, COALESCE(s.category_id,0) AS category_id,
-			COALESCE(c.name,'') AS category,
+			COALESCE(c.name,'') AS category, COALESCE(s.emoji,'') AS emoji,
 			COALESCE(s.enabled,1) AS enabled, COALESCE(s.sort,0) AS sort, COALESCE(s.draft_json,'') AS draft_json, s.created_at
 			FROM stories s LEFT JOIN categories c ON c.id = s.category_id ORDER BY s.sort, s.id`
 	case "scenes":
@@ -407,7 +407,8 @@ var crudColumns = map[string]map[string]string{
 	},
 	"stories": {
 		"title": "title", "level": "level", "read_seconds": "read_seconds", "content": "content",
-		"questions": "questions", "ref_answer": "ref_answer", "category_id": "category_id", "enabled": "enabled", "sort": "sort",
+		"questions": "questions", "ref_answer": "ref_answer", "emoji": "emoji",
+		"category_id": "category_id", "enabled": "enabled", "sort": "sort",
 	},
 	"scenes": {
 		"title": "title", "description": "description", "opener": "opener", "category": "category", "tips": "tips",
@@ -525,6 +526,13 @@ func (s *Server) handleAdminContent(w http.ResponseWriter, r *http.Request, tabl
 	m, ok := decodeMap(w, r)
 	if !ok {
 		return
+	}
+	// 2026-12-16 阅读页小图标：stories 的 emoji 归一——池内值原样收，空/非法/新建缺省一律随机；
+	// PUT 未携带 emoji 时保持原值不动（列表开关等局部更新不重摇图标）。
+	if table == "stories" {
+		if v, present := m["emoji"]; present || r.Method == http.MethodPost {
+			m["emoji"] = store.NormalizeStoryEmoji(v)
+		}
 	}
 	if table == "scenes" {
 		s.resolveSceneCategoryID(m)
@@ -1471,10 +1479,12 @@ func (s *Server) handleStoryQuickPublish(w http.ResponseWriter, r *http.Request)
 	}
 	questions := storyStringArray(m["questions"], 3)
 	refAnswer, _ := mapString(m, "ref_answer")
+	// 2026-12-16 阅读页小图标：缺省/非法值随机分配
+	emoji := store.NormalizeStoryEmoji(m["emoji"])
 	res, err := s.db.Exec(`INSERT INTO stories
-		(title, level, read_seconds, content, questions, ref_answer, enabled, sort, category_id, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, 1, 0, ?, ?)`,
-		title, storyLevel(m), storyReadSeconds(m), content, questions, refAnswer, catID, store.NowUTC())
+		(title, level, read_seconds, content, questions, ref_answer, emoji, enabled, sort, category_id, created_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, 1, 0, ?, ?)`,
+		title, storyLevel(m), storyReadSeconds(m), content, questions, refAnswer, emoji, catID, store.NowUTC())
 	if err != nil {
 		s.writeErr(w, err)
 		return
@@ -1523,8 +1533,16 @@ func (s *Server) updateStoryQuick(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, http.StatusBadRequest, "uncategorized", "请先选择小类目再上架（未归类不能上架）")
 		return
 	}
-	res, err := s.db.Exec(`UPDATE stories SET title=?, level=?, read_seconds=?, content=?, questions=?, ref_answer=?, category_id=? WHERE id=?`,
-		title, storyLevel(m), storyReadSeconds(m), content, questions, refAnswer, catID, id)
+	// 2026-12-16 阅读页小图标：payload 带 emoji 才改（池内收，空/非法随机），不带保持原值
+	setEmoji := ""
+	args := []any{title, storyLevel(m), storyReadSeconds(m), content, questions, refAnswer}
+	if v, present := m["emoji"]; present {
+		setEmoji = ", emoji=?"
+		args = append(args, store.NormalizeStoryEmoji(v))
+	}
+	args = append(args, catID, id)
+	res, err := s.db.Exec(`UPDATE stories SET title=?, level=?, read_seconds=?, content=?, questions=?, ref_answer=?`+setEmoji+`, category_id=? WHERE id=?`,
+		args...)
 	if err != nil {
 		s.writeErr(w, err)
 		return
@@ -1623,15 +1641,16 @@ func (s *Server) handleStoryBatchPublish(w http.ResponseWriter, r *http.Request)
 		}
 		questions := storyStringArray(item["questions"], 3)
 		refAnswer, _ := asString(item["ref_answer"])
+		emoji := store.NormalizeStoryEmoji(item["emoji"]) // 2026-12-16：缺省/非法随机
 		catID, catReason := s.batchStoryCategory(tx, item)
 		if catReason != "" {
 			failed = append(failed, map[string]any{"row": idx + 1, "reason": catReason})
 			continue
 		}
 		if _, err := tx.Exec(`INSERT INTO stories
-			(title, level, read_seconds, content, questions, ref_answer, enabled, sort, category_id, created_at)
-			VALUES (?, ?, ?, ?, ?, ?, 1, 0, ?, ?)`,
-			title, storyLevel(item), storyReadSeconds(item), content, questions, refAnswer, catID, store.NowUTC()); err != nil {
+			(title, level, read_seconds, content, questions, ref_answer, emoji, enabled, sort, category_id, created_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, 1, 0, ?, ?)`,
+			title, storyLevel(item), storyReadSeconds(item), content, questions, refAnswer, emoji, catID, store.NowUTC()); err != nil {
 			failed = append(failed, map[string]any{"row": idx + 1, "reason": "写入失败"})
 			continue
 		}

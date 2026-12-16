@@ -61,7 +61,9 @@ function normalizeStory(data) {
     level: data.level || '入门',
     readSeconds: data.read_seconds || 120,
     // 小类目名称（2026-12-10 对齐审计：复述准备页任务卡 tag，demo 逐字如「团队协作」）
-    category: data.category || ''
+    category: data.category || '',
+    // 阅读页倒计时小图标（2026-12-16：服务端上传时随机分配、后台可改；无值时阅读页兜底书本）
+    emoji: data.emoji || ''
   }
 }
 

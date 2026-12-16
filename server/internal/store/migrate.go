@@ -356,6 +356,13 @@ var migrations = [][]string{
 			('scene_job','职业规划','','面试素材：职业规划与求职动机',4,1,strftime('%Y-%m-%dT%H:%M:%SZ','now')),
 			('scene_job','薪资与反问','','面试素材：薪资沟通与反问环节',5,1,strftime('%Y-%m-%dT%H:%M:%SZ','now'))`,
 	},
+	// v16 (2026-12-16)：复述总结阅读页倒计时小图标——stories.emoji。
+	// 上传时由 API 层随机分配（store.NormalizeStoryEmoji），存量题目在 Open() 里
+	// 由 BackfillStoryEmoji 一次性随机补齐；书本 📖 不入池，保留为「无专属图标」兜底。
+	// 池与 store.StoryEmojiPool / admin.js STORY_EMOJIS 同序同值。
+	{
+		`ALTER TABLE stories ADD COLUMN emoji TEXT NOT NULL DEFAULT ''`,
+	},
 }
 
 // Migrate applies pending migrations transactionally, driven by PRAGMA user_version.

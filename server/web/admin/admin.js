@@ -196,6 +196,10 @@
    * 2. 资源定义（通用 CRUD）
    * ============================================================ */
 
+  // 2026-12-16 复述总结阅读页倒计时小图标池（与 server store.StoryEmojiPool 同序同值）；
+  // 书本 📖 不入池，保留为自选材料等「无专属图标」的兜底。
+  var STORY_EMOJIS = ['🌸', '🐴', '🐢', '🦊', '🐺', '🐦', '🐟', '🌳', '🏮', '🌉', '🌧', '⛰', '🌊', '🐇', '🚶'];
+
   var RESOURCES = {
     topics: {
       name: '随机话题',
@@ -243,6 +247,9 @@
           label: '标题',
           render: function (it) { return '<b>' + esc(it.title) + '</b>'; }
         },
+        { label: '图标', cls: 'nowrap', render: function (it) {
+          return it._isDraft ? '<span class="muted">—</span>' : '<span style="font-size:16px">' + esc(it.emoji || '—') + '</span>';
+        } },
         { label: '小类目', cls: 'nowrap', render: function (it) {
           return it.category
             ? '<span class="tag-badge" style="background:#C3DCF2">' + esc(it.category) + '</span>'
@@ -259,6 +266,11 @@
         { name: 'title', label: '标题', type: 'text', required: true, placeholder: '例如：最后一班公交车' },
         { name: 'category_id', label: '小类目 ID', type: 'number', default: 0, hint: '未归类不能上架：填「小类目」页里的故事库类目 ID，ID 为 0 时无法启用' },
         { name: 'level', label: '分级', type: 'select', options: ['入门', '进阶', '高级'], default: '入门' },
+        {
+          name: 'emoji', label: '阅读页小图标', type: 'select', default: '',
+          options: [{ value: '', label: '随机（保存时自动分配）' }].concat(STORY_EMOJIS.map(function (e) { return { value: e, label: e }; })),
+          hint: '学员阅读页倒计时左侧的小图案；选「随机」则保存时自动分配，也可指定固定图标'
+        },
         { name: 'read_seconds', label: '阅读秒数', type: 'number', default: 120 },
         { name: 'content', label: '正文（JSON 字符串数组）', type: 'json', rows: 8, required: true, full: true, placeholder: '["第一段", "第二段"]' },
         { name: 'questions', label: '引导讲述关键点（JSON 字符串数组）', type: 'json', rows: 4, full: true, placeholder: '["关键点一", "关键点二"]' },
@@ -3599,7 +3611,10 @@
     } else if (field.type === 'select') {
       input = '<select class="select" id="' + id + '" name="' + esc(field.name) + '">' +
         (field.options || []).map(function (opt) {
-          return '<option value="' + esc(opt) + '"' + (String(value) === String(opt) ? ' selected' : '') + '>' + esc(opt) + '</option>';
+          // 2026-12-16：支持 {value,label} 对象选项（value 与显示文案不同，如图标下拉的「随机」项）
+          var v = (opt && typeof opt === 'object') ? opt.value : opt;
+          var lab = (opt && typeof opt === 'object') ? opt.label : opt;
+          return '<option value="' + esc(v) + '"' + (String(value) === String(v) ? ' selected' : '') + '>' + esc(lab) + '</option>';
         }).join('') + '</select>';
     } else if (field.type === 'checkbox') {
       input = '<span class="switch"><input type="checkbox" id="' + id + '" name="' + esc(field.name) + '"' +

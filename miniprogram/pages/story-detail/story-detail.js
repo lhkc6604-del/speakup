@@ -15,31 +15,6 @@ const theme = require('../../utils/theme')
 
 const READ_COUNTDOWN = 60 // 拍板：阅读倒计时 60 秒，归零自动进录音页
 
-const EMOJI_RULES = [
-  { key: '蝎', emoji: '🚶' },
-  { key: '龟', emoji: '🐢' },
-  { key: '兔', emoji: '🐇' },
-  { key: '狐', emoji: '🦊' },
-  { key: '狼', emoji: '🐺' },
-  { key: '鸟', emoji: '🐦' },
-  { key: '马', emoji: '🐴' },
-  { key: '鱼', emoji: '🐟' },
-  { key: '树', emoji: '🌳' },
-  { key: '花', emoji: '🌸' },
-  { key: '灯', emoji: '🏮' },
-  { key: '桥', emoji: '🌉' },
-  { key: '雨', emoji: '🌧' },
-  { key: '山', emoji: '⛰' },
-  { key: '海', emoji: '🌊' }
-]
-
-function pickEmoji(title) {
-  for (let i = 0; i < EMOJI_RULES.length; i++) {
-    if (String(title).indexOf(EMOJI_RULES[i].key) >= 0) return EMOJI_RULES[i].emoji
-  }
-  return '📖'
-}
-
 // v0.2.23：删「练习目标/复述骨架」两卡及 GOALS/SKELETON 数据（龙哥已删过的卡，v0.2.18 重接时误接回，本次彻底移除）
 
 Page({
@@ -140,7 +115,8 @@ Page({
       custom: custom,
       paragraphs: snap.paragraphs || [],
       questions: (snap.questions || []).slice(0, 3),
-      emoji: pickEmoji(snap.title),
+      // 2026-12-16：图标改为服务端落库值（上传随机分配、后台可改）；自选材料等无值兜底书本
+      emoji: snap.emoji || '📖',
       countdown: READ_COUNTDOWN
     })
     this.startCountdown()

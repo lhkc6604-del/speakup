@@ -125,6 +125,11 @@ func Open(dataDir string) (*sql.DB, error) {
 		db.Close()
 		return nil, err
 	}
+	// 2026-12-16 图标需求：存量故事一次性随机补齐阅读页小图标（幂等）
+	if err := BackfillStoryEmoji(db); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("store: backfill story emoji: %w", err)
+	}
 	return db, nil
 }
 
