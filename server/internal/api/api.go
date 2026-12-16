@@ -226,6 +226,7 @@ func (s *Server) Router(demoFS, adminFS fs.FS) http.Handler {
 	adminMux.HandleFunc("DELETE /api/templates/{id}", s.withAdmin(s.handleAdminTemplates))
 	adminMux.HandleFunc("POST /api/codes/generate", s.withAdmin(s.handleAdminCodeGenerate))
 	adminMux.HandleFunc("GET /api/codes", s.withAdmin(s.handleAdminCodes))
+	adminMux.HandleFunc("DELETE /api/codes/{code}", s.withAdmin(s.handleAdminCodeDelete))
 
 	// 批次D：审核与门禁面板——三开关 + 免费试用次数（D1/D3/D4）
 	adminMux.HandleFunc("GET /api/settings", s.withAdmin(s.handleAdminSettingsGet))

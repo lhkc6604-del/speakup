@@ -4225,7 +4225,7 @@
       html += '<div class="empty"><b>还没有兑换码</b>在上方按天数批量生成。</div>';
     } else {
       html += '<div class="table-wrap"><table class="data"><thead><tr>' +
-        '<th>兑换码</th><th>天数</th><th>批次</th><th>状态</th><th>使用人</th><th>使用时间</th><th>创建时间</th>' +
+        '<th>兑换码</th><th>天数</th><th>批次</th><th>状态</th><th>使用人</th><th>使用时间</th><th>创建时间</th><th style="width:64px">操作</th>' +
         '</tr></thead><tbody>' +
         codes.map(function (c) {
           var statusMap = { unused: ['未使用', 'green'], used: ['已使用', 'orange'], void: ['已作废', 'gray'] };
@@ -4237,7 +4237,8 @@
             '<td><span class="pill ' + st[1] + '">' + esc(st[0]) + '</span></td>' +
             '<td class="nowrap">' + (c.used_by ? esc(c.used_by) : '<span class="muted">—</span>') + '</td>' +
             '<td class="nowrap muted">' + esc(c.used_at ? fmtTime(c.used_at) : '—') + '</td>' +
-            '<td class="nowrap muted">' + esc(fmtTime(c.created_at)) + '</td></tr>';
+            '<td class="nowrap muted">' + esc(fmtTime(c.created_at)) + '</td>' +
+            '<td class="nowrap"><button class="btn sm danger" data-action="delete-code" data-code="' + esc(c.code) + '" title="删除兑换码">删除</button></td></tr>';
         }).join('') +
         '</tbody></table></div>';
     }
@@ -4295,6 +4296,34 @@
       }).catch(fallback);
     } else {
       fallback();
+    }
+  }
+
+  // 删除单个兑换码：未使用的直接删；已使用的弹框二次确认，提醒有用户正在使用。
+  var _deletingCode = false;
+  async function deleteCode(code) {
+    if (_deletingCode) return;
+    var item = (state.codes || []).filter(function (c) { return c.code === code; })[0] || {};
+    var isUsed = item.status === 'used' || !!item.used_by || !!item.used_at;
+    if (isUsed) {
+      var who = item.used_by ? ('用户 #' + esc(item.used_by)) : '某用户';
+      var when = item.used_at ? esc(fmtTime(item.used_at)) : '时间未知';
+      var ok = await confirmDialog({
+        title: '兑换码已被使用 · 确认删除',
+        message: '该兑换码已被 ' + who + ' 于 ' + when + ' 使用。删除后记录将永久移除、无法恢复（已发放的会员权益不受影响）。确认仍要删除吗？',
+        confirmText: '确认删除'
+      });
+      if (!ok) return;
+    }
+    _deletingCode = true;
+    try {
+      await api('/admin/api/codes/' + encodeURIComponent(code), { method: 'DELETE' });
+      showToast('已删除兑换码：' + code);
+      reloadView();
+    } catch (err) {
+      showToast(err.message || '删除失败', true);
+    } finally {
+      _deletingCode = false;
     }
   }
 
@@ -5636,6 +5665,10 @@
     }
     if (action === 'purge-item') {
       purgeItem(el.getAttribute('data-key'), el.getAttribute('data-id'));
+      return;
+    }
+    if (action === 'delete-code') {
+      deleteCode(el.getAttribute('data-code'));
       return;
     }
     if (action === 'draft-view') {
