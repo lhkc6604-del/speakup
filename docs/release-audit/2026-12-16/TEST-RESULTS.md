@@ -31,3 +31,4 @@
 | 22 | B 子代理攻击者视角复查（限流键/门禁/快照/兑换/打卡/janitor/认证/通用 8 区） | 完成 | 无新可利用漏洞；新增 F-63/F-64/F-65；F-22 精确化（nginx 必须覆写 X-Real-IP，部署核验强制项）；攻击面较修复前显著收敛 |
 | 修复批 7 | go test ./...（9/9 ok）/ dev_smoke 163 例 | 通过 | aaf53b3；janitor.go+member.go；F-64 UPDATE 补状态条件+DELETE 只删 void 轮；F-63 订阅 accepted 升级 |
 | 25（最终回归） | go test ./... / dev_smoke 163 / ui_gate / node --check 全量 JS | 全绿 | go test 9 包 ok；dev_smoke PASS=163 FAIL=0；ui_gate 零外链/类名/变量/对比度全绿；全部 JS 语法 OK。审计分支最终基线 @aaf53b3 |
+| 23 | A 子代理核心失败场景复查（登录/内容/录音/提交/轮询/报告/打卡/兑换/中断 9 链路 + 3 组新分支组合） | 完成 | 全链路兜底完整（401 重登重放、finish 失败自愈链、轮询超时三出路、报告 _visible/_alive 守卫、打卡幂等）；新增 F-66/F-67 两个 P3 边缘 GAP 记录不修；结论：可上架 |
