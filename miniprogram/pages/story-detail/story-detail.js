@@ -181,7 +181,7 @@ Page({
     this.clearTimer()
     this.setData({ leaving: true })
     session.setPractice(snap)
-    nav.redirect('/pages/record/record?module=' + snap.module + '&ref_id=' + snap.refId, (ok) => {
+    nav.redirect('/pages/record/record?module=' + snap.module + '&ref_id=' + snap.refId + '&autostart=1', (ok) => {
       // 真跳不过去就复位闩锁，否则页面会卡成「按钮全灭」
       if (!ok && !that._unloaded) that.setData({ leaving: false })
     })

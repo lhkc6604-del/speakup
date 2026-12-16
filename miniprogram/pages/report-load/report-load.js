@@ -25,10 +25,10 @@ function redoUrlOf(round) {
     // 审查 F-11：自选材料 ref_id=0：能从轮次快照恢复就直达录音，否则回导入入口
     if (mod !== 'story') return ''
     return refUtil.customFromRound(round)
-      ? '/pages/record/record?module=story&ref_id=0'
+      ? '/pages/record/record?module=story&ref_id=0&autostart=1'
       : '/pages/stories/stories'
   }
-  return '/pages/record/record?module=' + mod + '&ref_id=' + refId
+  return '/pages/record/record?module=' + mod + '&ref_id=' + refId + '&autostart=1'
 }
 
 Page({

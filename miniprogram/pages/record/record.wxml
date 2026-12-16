@@ -12,7 +12,7 @@
 
   <view class="page-head">
     <view class="head-left">{{moduleLabel}} · 第 {{roundNo}} 轮</view>
-    <view class="pill {{recording ? 'pill-live' : ''}}">{{statusText}}</view>
+    <view class="pill {{recording ? 'pill-live' : ''}}" wx:if="{{statusText}}">{{statusText}}</view>
   </view>
 
   <!-- 题目卡：紧凑题卡（PRD v2）。复述总结录音页掩藏原文正文——只留标题，复述才有意义 -->
@@ -68,7 +68,6 @@
       <view class="mic-ico">{{hasRecord && !recording ? '✓' : '🎙'}}</view>
       <view class="mic-ring" wx:if="{{recording}}"></view>
     </view>
-    <view class="mic-tip">{{recording ? '正在录音，点「结束并提交」收尾' : (hasRecord ? '录音已就绪，点下方按钮提交' : '点击麦克风开始录音')}}</view>
   </view>
 
   <!-- 录音说明：原生录音不实时出字，转写在提交后由服务端完成 -->

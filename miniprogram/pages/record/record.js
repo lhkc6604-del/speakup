@@ -4,9 +4,10 @@
  * 录音一律走 utils/recorder.js（原生 RecorderManager 单例，60s 自动分段，最多 3 段），
  * 识别在服务端完成。2026-12-07 拍板：独立试听页退役——停止后本页直接走提交链路
  * finish → review → redirectTo report-load（提交链路自愈逻辑自 listen 页迁入）。
- * 状态机（拍板补齐）：点击开始 → 正在连接麦克风 → 录音中 → 正在处理录音 → 报告。
- * 合规（审查 F-46）：声纹属敏感个人信息，必须由用户主动点击开始，并在录音前单独勾选同意
- * 《声纹授权协议》（同意版本持久化到 storage）；进页不再自动开录，未同意前不请求麦克风。
+ * 状态机（拍板补齐）：待命（右上胶囊隐藏） → 正在连接麦克风 → 录音中 → 正在处理录音 → 报告。
+ * 合规（审查 F-46 · 2026-12-16 五章需求修订口径）：声纹属敏感个人信息，未单独同意《声纹授权协议》
+ * （同意版本持久化到 storage）前只弹授权卡、不请求麦克风；已同意且已授权麦克风的用户，
+ * 练习入口进页等 0.5s 自动开录（scheduleAutoStart，一道练习只点一次火），不再点麦克风。
  * 提交门槛（PRD v2）：10s 为可提交硬门槛（建议表达 30–90s 只是文案口径，需求 14 统一）；未满 10s 点「结束并提交」
  * 不停止录音，只提示「录制时间太短，建议十秒以上」；满 10s 停录即上传进报告；3 分钟自动停止但
  * 不自动提交，等用户手动点「结束并提交」。
@@ -99,7 +100,7 @@ Page({
     hero: copy.HERO_COPY.topic,
     snapshot: null,
     roundNo: 1,
-    statusText: '点击开始',
+    statusText: '', // §二：idle 态不显示右上胶囊（录音状态只在有状态时出现）
     recording: false,
     started: false,
     elapsed: 0,
@@ -139,6 +140,9 @@ Page({
   onLoad(options) {
     const module = (options && options.module) || 'topic'
     const refId = Number((options && options.ref_id) || 0)
+    // §一（2026-12-16 五章需求）：练习入口带 autostart=1 → 进页自动点火。
+    // 只有练习链路带参（prep/story-detail/report 再练/report-load 重录）；E2E、分享等直连不带不点火
+    this._autoStartParam = (options && options.autostart) === '1'
     // 来源路由（PRD v2 §10）：今日推荐入口链路带 src=daily，建轮次时随请求上送。
     // 龙哥需求 1（2026-12-10）：prep.goRecord 不再透传 src，从练习快照 snap.source 补判——
     // topic-detail.start() 已在 setPractice 前注入 source='daily'，链路不再断。
@@ -155,6 +159,8 @@ Page({
     this._navigated = false
     this._paused = false
     this._unloaded = false
+    this._autoStartFired = false // 自动点火一次性闩锁：一道练习只点一次火（§一）
+    this._autoStartTimer = null
     this._roundSeq = 0
     this._roundId = 0
     this._roundPending = false
@@ -197,6 +203,7 @@ Page({
   },
 
   onHide() {
+    this.cancelAutoStart() // 未点火的自动开录定时器随隐藏取消：人不在页面不该突然出声
     // 2026-12-10 晚批（龙哥 bug）：录音中点右上角菜单再点「小程序名称」进小程序主页也会触发
     // onHide——原实现 cancel + navigateBack，返回后掉回上一级（准备页），录音白录。
     // 改为：隐藏时把当前录音 stop 收尾，已录片段保留不丢弃，也**不退出本页**；
@@ -213,6 +220,7 @@ Page({
 
   onUnload() {
     this._unloaded = true
+    this.cancelAutoStart() // 未点火的定时器随销毁取消
     this._roundSeq += 1 // 在途的建轮次回调作废（孤儿轮次交给服务端 / 下次建轮次时回收）
     // ⚠️ 快照必须在 cancel 之前（对抗审查 P1-1）：cancel 同步换新 st（segments 清空），
     // 之后再取就是空——录音中误触系统返回会什么都暂存不到
@@ -337,6 +345,7 @@ Page({
     const cached = session.getPractice()
     if (cached && cached.module === this.data.module && Number(cached.refId) === this.refId) {
       this.setData({ snapshot: cached, loading: false, failed: false })
+      this.scheduleAutoStart()
       this.ensureRound()
       return
     }
@@ -354,6 +363,7 @@ Page({
         }
         session.setPractice(snap)
         that.setData({ snapshot: snap, loading: false, failed: false })
+        that.scheduleAutoStart()
         that.ensureRound()
       })
       .catch(() => {
@@ -476,6 +486,30 @@ Page({
 
   /* ---------------- 录音 ---------------- */
 
+  /** §一（2026-12-16 五章需求）自动点火：练习入口进页后授权过的用户等 0.5s 直接开录，不再点麦克风。
+   *  首次用户仍走声纹授权卡（F-46 合规不能省，requestStart 内分流）；一道练习只点一次火；
+   *  等待期零提示（按需求文档）；onHide/onUnload 取消未点火的定时器。 */
+  scheduleAutoStart() {
+    if (!this._autoStartParam || this._autoStartFired) return
+    this._autoStartFired = true
+    this._autoStartTimer = setTimeout(() => {
+      this._autoStartTimer = null
+      if (this._unloaded) return
+      if (this.data.loading || this.data.failed) return
+      if (this.data.recording || this.data.hasRecord || this.data.submitting) return
+      if (this.data.voiceAsk || this.data.privacyAsk || this.data.exitAsk) return
+      this.requestStart()
+    }, 500)
+  },
+
+  /** 取消未点火的自动开录定时器（onHide / onUnload 用） */
+  cancelAutoStart() {
+    if (this._autoStartTimer) {
+      clearTimeout(this._autoStartTimer)
+      this._autoStartTimer = null
+    }
+  },
+
   /** 计时下方的进度提示（PRD v2：删「说满 X 秒才能提交」倒计时口径，固定建议文案） */
   hintText(recording, hasAudio, elapsedMs) {
     if (!recording && hasAudio) return '已停止录音，点「结束并提交」生成 AI 点评'
@@ -544,7 +578,7 @@ Page({
       if (that._unloaded) return
       // 审查 F-45：只有明确 granted 才开录；未知失败不放行（原逻辑非 denied/unavailable 即开录）
       if (state !== 'granted') {
-        that.setData({ statusText: '点击开始' })
+        that.setData({ statusText: '' })
         if (state === 'unavailable') {
           // 平台侧拦下了授权（多半是后台隐私指引没声明麦克风）：去设置里也开不了，别误导用户
           wx.showToast({ title: '录音功能暂不可用，请稍后再试', icon: 'none', duration: 2400 })
@@ -570,7 +604,7 @@ Page({
           if (!that._unloaded) that.startRecord()
         },
         (err) => {
-          that.setData({ statusText: '点击开始' })
+          that.setData({ statusText: '' })
           that.handleRoundError(err)
         }
       )
@@ -677,7 +711,7 @@ Page({
     this.setData({
       recording: false,
       hasRecord: hasAudio,
-      statusText: !hasAudio ? '点击开始' : this._navigated || paused || maxStop ? '可以提交' : '正在处理录音',
+      statusText: !hasAudio ? '' : this._navigated || paused || maxStop ? '可以提交' : '正在处理录音',
       ctaText: '结束并提交',
       silentHint: false // 收尾后提示条随波形一起收（全程静音另有提交拦截）
     })
@@ -1253,7 +1287,7 @@ Page({
       submitting: false,
       ctaText: '结束并提交',
       remainText: SUGGEST_TEXT,
-      statusText: '点击开始'
+      statusText: ''
     })
     // 被作废的那段录音，本地文件也要一起清掉
     recorder.removeFiles(draftFiles())

@@ -471,14 +471,14 @@ Page({
       }
       session.cacheRef('story:0', snap)
       session.setPractice(snap)
-      url = '/pages/record/record?module=story&ref_id=0'
+      url = '/pages/record/record?module=story&ref_id=0&autostart=1'
     } else {
       // 今日推荐轮「再练一遍」保持 daily 链路（审查 B3：prep 带 src=daily →
       // 30 秒/今日推荐名/rounds.source 都不丢；story 不回阅读页直达录音，无 prep）
       const dailyQ = round.source === 'daily' ? '&src=daily' : ''
       url =
         mod === 'story'
-          ? '/pages/record/record?module=story&ref_id=' + refId + dailyQ
+          ? '/pages/record/record?module=story&ref_id=' + refId + dailyQ + '&autostart=1'
           : '/pages/prep/prep?module=' + mod + '&ref_id=' + refId + dailyQ
     }
     // 审查 F-48：跳转前停止回听并复位播放态，避免 onHide 前还在响

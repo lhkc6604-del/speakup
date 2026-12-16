@@ -264,12 +264,6 @@
   100% { transform: scale(1.12); opacity: 0; }
 }
 
-.mic-tip {
-  margin-top: var(--sp-3);
-  font-size: var(--fs-caption);
-  color: var(--text-secondary);
-}
-
 /* 识别结果 */
 .transcript-card { margin-top: var(--sp-4); }
 
