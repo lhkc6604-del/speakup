@@ -3845,6 +3845,8 @@
       groups[n].rows.push(it);
     });
     var dups = order.map(function (n) { return groups[n]; }).filter(function (g) { return g.rows.length >= 2; });
+    // 2026-12-16：快照本次检测结果，供「一键清除所有重复」复用同一份分组，保证「看到的」与「清除的」口径一致
+    state.dupSnapshot = { key: key, dups: dups };
 
     var root = $('#modalRoot');
     if (!dups.length) {
@@ -3887,10 +3889,12 @@
       '<div class="modal-head"><h3>🔍 重复标题检测结果</h3><span class="spacer"></span>' +
       '<button class="close" data-action="close-modal" aria-label="关闭">×</button></div>' +
       '<div class="modal-body">' +
-      '<p class="qt-foot" style="margin:0 0 10px">检测到 <b>' + esc(dups.length) + '</b> 组重复标题，涉及 <b>' + esc(dupCount) + '</b> 条题目。标题忽略空格与大小写差异后判定重复；已下架题目不计入。每条可直接「编辑」或「删除」，删除后界面会自动刷新剩余重复。</p>' +
+      '<p class="qt-foot" style="margin:0 0 10px">检测到 <b>' + esc(dups.length) + '</b> 组重复标题，涉及 <b>' + esc(dupCount) + '</b> 条题目。标题忽略空格与大小写差异后判定重复；已下架题目不计入。每条可直接「编辑」或「删除」，也可点「一键清除所有重复」批量处理（每组保留第一条）。</p>' +
       rowsHTML +
       '</div>' +
-      '<div class="modal-foot"><button class="btn primary" data-action="close-modal">关闭</button></div>' +
+      '<div class="modal-foot">' +
+      '<button class="btn danger" type="button" data-action="dup-clear-all" title="每组保留第一条，清除其余重复（所有板块通用）">一键清除所有重复</button>' +
+      '<button class="btn primary" data-action="close-modal">关闭</button></div>' +
       '</div></div>';
   }
 
@@ -3975,6 +3979,56 @@
       showToast('操作失败：' + (err.message || '未知错误'), true);
       setTimeout(function () { showDuplicateModal(); }, 200);
     }
+  }
+
+  // 一键清除所有重复（2026-12-16，所有板块通用）：每组保留第一条（列表首条），清除该组其余重复。
+  // 与单条删除完全同口径：草稿本地物理移除、题池物理移出、正式条目逻辑下架（可在后台恢复）。
+  async function dupClearAll() {
+    var snap = state.dupSnapshot;
+    if (!snap || !snap.dups || !snap.dups.length) { showToast('当前没有可清除的重复', true); return; }
+    var key = snap.key;
+    // 每组保留 rows[0]，其余为待清除目标
+    var victims = [];
+    snap.dups.forEach(function (g) {
+      g.rows.slice(1).forEach(function (r) { victims.push(r); });
+    });
+    if (!victims.length) { showToast('当前没有可清除的重复', true); return; }
+
+    var isPool = key === 'daily_pool';
+    var draftCnt = victims.filter(function (r) { return !!r._isDraft; }).length;
+    var formalCnt = victims.length - draftCnt;
+    var ok = await confirmDialog({
+      title: '一键清除所有重复',
+      message: '检测到 ' + snap.dups.length + ' 组重复，将保留每组第一条（共 ' +
+        snap.dups.length + ' 条），清除其余 ' + victims.length + ' 条（草稿 ' + draftCnt +
+        ' 条、正式 ' + formalCnt + ' 条）。' +
+        (isPool ? '正式条目将移出题池并物理删除。' : '正式条目为下架（记录保留、可重新启用），草稿物理删除不可恢复。') +
+        '确定继续吗？',
+      confirmText: '确认清除 ' + victims.length + ' 条'
+    });
+    if (!ok) { showDuplicateModal(); return; }
+
+    var done = 0, failed = 0;
+    for (var i = 0; i < victims.length; i++) {
+      var r = victims[i];
+      var rid = String(r.id || '');
+      var isDraft = !!r._isDraft;
+      try {
+        if (isDraft) {
+          var drafts = loadQuickDrafts(key).filter(function (x) { return String(x.id) !== String(rid); });
+          saveQuickDrafts(key, drafts);
+          var single = loadSingleQuickDraft(key);
+          if (single && String(single.id) === String(rid)) clearSingleQuickDraft(key);
+        } else {
+          var cfg = resourceCfg(key);
+          await api(cfg.api + '/' + encodeURIComponent(rid), { method: 'DELETE' });
+        }
+        done++;
+      } catch (err) { failed++; }
+    }
+    await reloadView();
+    showToast('已清除 ' + done + ' 条' + (failed ? '，失败 ' + failed + ' 条' : '') + '，保留每组第一条');
+    if (state.dupSnapshot && state.dupSnapshot.dups && state.dupSnapshot.dups.length) showDuplicateModal();
   }
 
   function confirmDialog(options) {
@@ -5292,6 +5346,11 @@
     }
     if (action === 'dup-delete') {
       dupDeleteRow(el.getAttribute('data-key'), el.getAttribute('data-rid'), el.getAttribute('data-draft') === '1');
+      return;
+    }
+    // 一键清除所有重复（所有板块通用）
+    if (action === 'dup-clear-all') {
+      dupClearAll();
       return;
     }
     // 复述总结筛选按钮：全部题目 / 小类目 / 已上架 / 草稿（互斥单选，再点一次取消回全部）
