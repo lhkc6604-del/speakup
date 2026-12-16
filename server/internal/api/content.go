@@ -231,9 +231,9 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request, u *store.Use
 	case q.IsMember:
 		banner = "会员每天 10 次 AI 点评，今天还剩 " + strconv.Itoa(q.MemberTodayLeft) + " 次"
 	case q.FreeRemaining > 0:
-		banner = "免费体验 1 次 AI 点评，录音和重录都不扣次数"
+		banner = "免费体验 " + strconv.Itoa(q.FreeRemaining) + " 次 AI 点评，录音和重录都不扣次数"
 	default:
-		banner = "免费次数已用完，开通会员每天 10 次 AI 点评"
+		banner = "输入会员兑换码，解锁 AI 点评（有效期内不限次）"
 	}
 
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{

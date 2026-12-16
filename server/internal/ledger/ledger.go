@@ -207,21 +207,14 @@ func Charge(tx *sql.Tx, userID, roundID int64, today string, freeTotal int) (*Ch
 			bucket = "bonus"
 		}
 	} else {
-		// 非会员：先扣一次性试用，再扣管理员赠送（bonus 永不过期）。
+		// 强制兑换码模式（2026-12-16）：非会员只能用一次性试用次数，
+		// 用完即拒绝，不再转扣管理员赠送（bonus 赠送功能已取消）。
+		// 通常 free_trial_total=0，即非会员无码直接拒绝。
 		if freeUsed < freeTotal {
 			freeUsed++
 			bucket = "free"
 		} else {
-			var err2 error
-			bonusLeft, err2 = bonusLeftFromLedger(tx, userID)
-			if err2 != nil {
-				return nil, false, err2
-			}
-			if bonusLeft <= 0 {
-				return nil, false, nil
-			}
-			bonusLeft--
-			bucket = "bonus"
+			return nil, false, nil
 		}
 	}
 	if bucket == "" {
