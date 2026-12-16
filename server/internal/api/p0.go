@@ -327,8 +327,9 @@ func (s *Server) handleAdminUserByID(w http.ResponseWriter, r *http.Request) {
 //   - member_days: N（1–3650）追加会员天数，非会员从今天起算，已是会员从现有到期日叠加续期；
 //   - member_set: "YYYY-MM-DD" 直接指定到期日（与 member_days 互斥）；
 //   - member_revoke: true 撤销会员（member_until 清空）；
-//   - grant_quota: N（1–9999）赠送次数，落 quota_ledger（bucket=bonus, reason=admin_grant），
-//     永久不过期，扣次顺序 member → free → bonus。
+//   - grant_quota: 已退役（轮3迁移+轮4契约双审 P1 同源确认）——PR#23 起 ledger.Charge
+//     永不消费 bonus，赠送落账即死账（显示有余量却永远用不了）；非 0 值直接 400 拒绝，
+//     字段保留解析是为了给出明确的 quota_retired 错误。
 type adminUserUpdateReq struct {
 	MemberDays   int64  `json:"member_days"`
 	MemberSet    string `json:"member_set"`
@@ -367,12 +368,13 @@ func (s *Server) handleAdminUserUpdate(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if req.GrantQuota < 0 || req.GrantQuota > 9999 {
-		s.err(w, http.StatusBadRequest, "invalid_quota", "赠送次数需在 1–9999 之间")
+	// 【轮3迁移 P1 + 轮4契约 P1】grant_quota 退役拒绝：直调 API 造不出死账
+	if req.GrantQuota != 0 {
+		s.err(w, http.StatusBadRequest, "quota_retired", "赠送次数功能已下线，请改用会员天数/到期日")
 		return
 	}
-	if req.MemberDays == 0 && req.MemberSet == "" && !req.MemberRevoke && req.GrantQuota == 0 {
-		s.err(w, http.StatusBadRequest, "empty_request", "至少提供一个操作：member_days / member_set / member_revoke / grant_quota")
+	if req.MemberDays == 0 && req.MemberSet == "" && !req.MemberRevoke {
+		s.err(w, http.StatusBadRequest, "empty_request", "至少提供一个操作：member_days / member_set / member_revoke")
 		return
 	}
 
@@ -431,28 +433,8 @@ func (s *Server) handleAdminUserUpdate(w http.ResponseWriter, r *http.Request) {
 		current = ""
 	}
 
-	// 赠送次数：一条 ledger 行落账（bucket=bonus, reason=admin_grant, delta=N）。
-	var grantTotal, bonusUsed int
-	if req.GrantQuota > 0 {
-		if _, err := tx.Exec(`INSERT INTO quota_ledger
-			(user_id, round_id, bucket, delta, reason, free_left, member_left_today, local_date, created_at)
-			VALUES (?, NULL, 'bonus', ?, 'admin_grant', 0, 0, ?, ?)`,
-			id, req.GrantQuota, today, store.NowUTC()); err != nil {
-			s.writeErr(w, err)
-			return
-		}
-	}
-	if err := tx.QueryRow(`SELECT
-			COALESCE(SUM(CASE WHEN reason='admin_grant' THEN delta ELSE 0 END),0),
-			COALESCE(SUM(CASE WHEN reason!='admin_grant' THEN delta ELSE 0 END),0)
-		FROM quota_ledger WHERE user_id=? AND bucket='bonus'`, id).Scan(&grantTotal, &bonusUsed); err != nil {
-		s.writeErr(w, err)
-		return
-	}
-	grantLeft := grantTotal - bonusUsed
-	if grantLeft < 0 {
-		grantLeft = 0
-	}
+	// 【轮3迁移 P1】赠送次数落账块随 grant_quota 退役一并删除；历史 bonus 流水
+	// 仍在响应 quota.bonus_remaining（ledger.Quota 口径）可见存量。
 	if err := tx.Commit(); err != nil {
 		s.writeErr(w, err)
 		return
@@ -577,6 +559,7 @@ func (s *Server) handleAdminUserDelete(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := tx.Commit(); err != nil {
+		os.Remove(snapPath) // 【轮4 P2】commit 失败不留孤儿 PII 快照文件
 		s.writeErr(w, err)
 		return
 	}

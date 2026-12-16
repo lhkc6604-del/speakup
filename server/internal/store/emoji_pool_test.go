@@ -13,7 +13,7 @@ import (
 // openRawStoreDB 与 store.Open 同 DSN 开原始连接（测试手工控制迁移版本用）。
 func openRawStoreDB(dir string) (*sql.DB, error) {
 	dsn := "file:" + filepath.Join(dir, "speakup.db") +
-		"?_pragma=busy_timeout(5000)" +
+		"?_pragma=busy_timeout(15000)" +
 		"&_pragma=journal_mode(WAL)" +
 		"&_pragma=foreign_keys(1)" +
 		"&_txlock=immediate"

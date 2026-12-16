@@ -153,7 +153,10 @@ Page({
         .catch(() => {
           // 抽题接口是静默的：不补一句 toast，断网 / 只有一道题时点了就像没反应
           wx.showToast({ title: '换题失败，请稍后再试', icon: 'none' })
-          that.setData({ switching: false })
+          // 【轮3回归 P2】换题失败=留在当前题：放弃在途 load（代际失配）并复位
+          // loading/failed，防止 load 在途时点换题失败后 loading 状态悬空
+          that._loadSeq = (that._loadSeq || 0) + 1
+          that.setData({ switching: false, loading: false, failed: false })
         })
       return
     }
@@ -180,7 +183,9 @@ Page({
       .catch(() => {
         // 抽题接口是静默的：不补一句 toast，断网 / 只有一道题时点了就像没反应
         wx.showToast({ title: '换题失败，请稍后再试', icon: 'none' })
-        that.setData({ switching: false })
+        // 【轮3回归 P2】换题失败=留在当前题：放弃在途 load（代际失配）并复位
+        that._loadSeq = (that._loadSeq || 0) + 1
+        that.setData({ switching: false, loading: false, failed: false })
       })
   },
 

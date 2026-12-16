@@ -6,9 +6,12 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"math/big"
 	"net/http"
+	"os"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -153,9 +156,12 @@ func (s *Server) handleAdminUsers(w http.ResponseWriter, r *http.Request) {
 	var rows *sql.Rows
 	var err error
 	if q != "" {
-		like := "%" + q + "%"
-		rows, err = s.db.Query(base+` WHERE COALESCE(nickname,'') LIKE ? OR COALESCE(device_id,'') LIKE ?
-			OR COALESCE(openid,'') LIKE ? OR CAST(id AS TEXT)=?
+		// 【轮4 P2】LIKE 元字符转义：q 含 %/_/\ 时会意外全表匹配（"%" 等价无条件）。
+		// ESCAPE '\\' 字面化；CAST(id AS TEXT)=? 精确匹配用原串不转义。
+		esc := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(q)
+		like := "%" + esc + "%"
+		rows, err = s.db.Query(base+` WHERE COALESCE(nickname,'') LIKE ? ESCAPE '\\' OR COALESCE(device_id,'') LIKE ? ESCAPE '\\'
+			OR COALESCE(openid,'') LIKE ? ESCAPE '\\' OR CAST(id AS TEXT)=?
 			ORDER BY id DESC LIMIT ? OFFSET ?`, like, like, like, q, limit, offset)
 	} else {
 		rows, err = s.db.Query(base+` ORDER BY id DESC LIMIT ? OFFSET ?`, limit, offset)
@@ -2102,11 +2108,20 @@ func (s *Server) handleAdminCodeDelete(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, http.StatusBadRequest, "bad_code", "兑换码不能为空")
 		return
 	}
-	var status, usedAt string
+	// 【轮3迁移 P2】SELECT+DELETE 包进同一事务：消除「查到存在但删除时已被并发
+	// 核销/删除」的窗口；核销审计随快照保留（原裸删已用码致 used_by/used_at 丢失）。
+	tx, err := s.db.Begin()
+	if err != nil {
+		s.writeErr(w, err)
+		return
+	}
+	defer tx.Rollback()
+	var days int64
+	var batchID, expires, status, usedAt string
 	var usedBy int64
-	err := s.db.QueryRow(`SELECT status, COALESCE(used_by,0), COALESCE(used_at,'') FROM codes WHERE code=?`, code).
-		Scan(&status, &usedBy, &usedAt)
-	if err == sql.ErrNoRows {
+	err = tx.QueryRow(`SELECT days, COALESCE(batch_id,''), COALESCE(expires_at,''), status, COALESCE(used_by,0), COALESCE(used_at,'') FROM codes WHERE code=?`, code).
+		Scan(&days, &batchID, &expires, &status, &usedBy, &usedAt)
+	if errors.Is(err, sql.ErrNoRows) {
 		httpx.Error(w, http.StatusNotFound, "code_not_found", "兑换码不存在或已被删除")
 		return
 	}
@@ -2114,13 +2129,51 @@ func (s *Server) handleAdminCodeDelete(w http.ResponseWriter, r *http.Request) {
 		s.writeErr(w, err)
 		return
 	}
-	res, err := s.db.Exec(`DELETE FROM codes WHERE code=?`, code)
+	// 快照落盘（写失败即中止删除，与用户物理删除同加固口径）：整行 + 删除时间戳。
+	snap, err := json.Marshal(map[string]any{
+		"deleted_at": store.NowUTC(),
+		"code":       code,
+		"days":       days,
+		"batch_id":   batchID,
+		"expires_at": expires,
+		"status":     status,
+		"used_by":    usedBy,
+		"used_at":    usedAt,
+	})
+	if err != nil {
+		s.writeErr(w, err)
+		return
+	}
+	snapDir := filepath.Join(filepath.Dir(s.audioDir), "deleted-codes")
+	if err := os.MkdirAll(snapDir, 0o700); err != nil {
+		s.writeErr(w, err)
+		return
+	}
+	// code 来自 URL path（任意串）：文件名只留安全字符，其余压成 _；纳秒时间戳防同秒覆盖
+	safe := strings.Map(func(rn rune) rune {
+		if (rn >= '0' && rn <= '9') || (rn >= 'a' && rn <= 'z') || (rn >= 'A' && rn <= 'Z') || rn == '-' || rn == '_' {
+			return rn
+		}
+		return '_'
+	}, code)
+	snapPath := filepath.Join(snapDir, fmt.Sprintf("%s-%s.json", safe, time.Now().UTC().Format("20060102T150405.000000000Z")))
+	if err := os.WriteFile(snapPath, snap, 0o600); err != nil {
+		s.writeErr(w, err)
+		return
+	}
+	res, err := tx.Exec(`DELETE FROM codes WHERE code=?`, code)
 	if err != nil {
 		s.writeErr(w, err)
 		return
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
+		os.Remove(snapPath) // 并发已删：不留孤儿快照
 		httpx.Error(w, http.StatusNotFound, "code_not_found", "兑换码不存在或已被删除")
+		return
+	}
+	if err := tx.Commit(); err != nil {
+		os.Remove(snapPath) // 【轮4 P2】commit 失败不留孤儿快照
+		s.writeErr(w, err)
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{

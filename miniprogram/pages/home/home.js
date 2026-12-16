@@ -174,9 +174,10 @@ Page({
     if (this._iconsTheme === key) return
     this._iconsTheme = key
     const map = themedIcons()
-    this.setData({ icons: map })
     // 列表里的模块/场景图标也是同一张表，一并换掉
-    const patch = {
+    // 【轮3回归 P2】icons 与列表 patch 合并单包（原两包，渲染两次）
+    this.setData({
+      icons: map,
       modules: (this.data.modules || []).map((m) => ({
         ...m,
         iconSvg: tileIcons()[m.iconKey || (copy.MODULE_META[m.key] || {}).icon || 'book'] || m.iconSvg
@@ -185,8 +186,7 @@ Page({
         ...c,
         iconSvg: tileIcons()[c.iconKey || (CAT_META[c.name] || {}).icon || 'book'] || c.iconSvg
       }))
-    }
-    this.setData(patch)
+    })
   },
 
   onLoad() {

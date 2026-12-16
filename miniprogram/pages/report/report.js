@@ -152,6 +152,7 @@ Page({
     // 审查 F-48：push 到再练页/切后台只是 onHide，不停播会跨页继续放；在途下载回调也要失效
     this._visible = false
     this._playSeq = (this._playSeq || 0) + 1
+    clearTimeout(this._radarT) // 【轮3回归 P2】雷达图节点重试一并停（回前台 onShow 会重画）
     audio.stop()
     if (this.data.playing || this.data.audioLoading) {
       this.setData({ playing: false, audioLoading: false })
@@ -362,12 +363,15 @@ Page({
           // 【轮2时序 P1】canvas 未就绪（调用点已不依赖 setData 回调，节点可能晚
           // 一拍渲染）：短延时重试直到出现即画；_radarT 在 onUnload 清理
           clearTimeout(this._radarT)
+          if ((this._radarTries || 0) >= 8) return // 【轮3回归 P2】上限约 1s，防无限重试
+          this._radarTries = (this._radarTries || 0) + 1
           this._radarT = setTimeout(() => {
             if (!this._unloaded) this.drawRadar(dims)
           }, 120)
           return
         }
         clearTimeout(this._radarT)
+        this._radarTries = 0
         const node = res[0].node
         const width = res[0].width
         const height = res[0].height

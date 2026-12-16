@@ -388,6 +388,17 @@ func applyMigration(db *sql.DB, version int, stmts []string) error {
 		return fmt.Errorf("store: begin migration v%d: %w", version, err)
 	}
 	defer tx.Rollback()
+	// 【轮3迁移 P2】多进程并发冷启动竞态：外层版本判定（Migrate）在事务外读
+	// user_version，两进程可同时读到旧版本各自重放。DSN _txlock=immediate 使
+	// Begin 即拿写锁串行化——拿锁后在事务内重读：已被并发进程推进则 no-op
+	// 返回，不再重放已应用版本（否则 duplicate column / UNIQUE 炸启动）。
+	var cur int
+	if err := tx.QueryRow(`PRAGMA user_version`).Scan(&cur); err != nil {
+		return fmt.Errorf("store: read user_version (in v%d tx): %w", version, err)
+	}
+	if cur >= version {
+		return nil // 并发进程已应用：defer 回滚，no-op
+	}
 	for i, stmt := range stmts {
 		if _, err := tx.Exec(stmt); err != nil {
 			return fmt.Errorf("store: migration v%d stmt %d: %w", version, i+1, err)

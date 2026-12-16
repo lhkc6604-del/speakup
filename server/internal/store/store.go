@@ -105,7 +105,9 @@ func Open(dataDir string) (*sql.DB, error) {
 	}
 	dbPath := filepath.Join(abs, "speakup.db")
 	dsn := "file:" + dbPath +
-		"?_pragma=busy_timeout(5000)" +
+		// 【轮3迁移 P2】5s→15s：v11/v15 表重建 + backfill 长事务占锁，5s 内拿不到锁
+		// 即启动失败；放宽给慢盘/升级场景留余量
+		"?_pragma=busy_timeout(15000)" +
 		"&_pragma=journal_mode(WAL)" +
 		"&_pragma=foreign_keys(1)" +
 		"&_txlock=immediate"
