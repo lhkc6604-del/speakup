@@ -37,7 +37,9 @@
     generated: null,
     users: { limit: 50, offset: 0, q: '' },
       audit: { flag: 'none' },
-    rounds: { limit: 50, userId: '' }
+    rounds: { limit: 50, userId: '' },
+    // 批量勾选（2026-12-16）：按板块存选中 id 集合，草稿 id 带 draft_ 前缀天然区分
+    selected: {}
   };
 
   function esc(value) {
@@ -785,6 +787,8 @@
       el.innerHTML = out.html;
       if (out.mount) out.mount();
       wireView(key);
+      // 2026-12-16 批量勾选：列表重绘后回填选中态（函数声明已提升，可安全调用）
+      if ($('#resourceBody')) syncSelectionUI(key);
     } catch (err) {
       if (seq !== state.seq) return;
       var box = $('#content');
@@ -1441,7 +1445,7 @@
   }
 
   // ============ 今日推荐 · 批量上传 Excel ============
-  var BATCH_COLORS = ['#BFE3D0', '#C3DCF2', '#F5E3A9', '#F4CCC2', '#D9CDEC', '#F4CBA4'];
+  var BATCH_COLORS = ['#EAF7EF', '#F8F3E3', '#E5EFF5', '#F8EBDF', '#EEEAF5', '#F7E6E7'];
   var batchRows = []; // 当前解析出的待上架行
 
   // ===== 批量预览：标签「按列配色」=====
@@ -2309,9 +2313,9 @@
 
   // 彩色标签色板（今日推荐 / 随机话题共用）
   var TAG_COLOR_PALETTE = [
-    { name: '薄荷绿', value: '#BFE3D0' }, { name: '天空蓝', value: '#C3DCF2' },
-    { name: '奶油黄', value: '#F5E3A9' }, { name: '蜜桃粉', value: '#F4CCC2' },
-    { name: '薰衣草紫', value: '#D9CDEC' }, { name: '珊瑚橙', value: '#F4CBA4' }
+    { name: '薄荷白', value: '#EAF7EF' }, { name: '燕麦奶', value: '#F8F3E3' },
+    { name: '雾霾蓝', value: '#E5EFF5' }, { name: '杏仁桃', value: '#F8EBDF' },
+    { name: '丁香灰', value: '#EEEAF5' }, { name: '淡蔷薇', value: '#F7E6E7' }
   ];
   // 3 行「标签名 + 颜色下拉 + 圆点」，今日推荐与随机话题表单共用
   function tagRowsHTML(savedTags) {
@@ -3170,7 +3174,7 @@
 
   // 今日推荐题目下方彩色标签徽章：tags 为逗号分隔文本，note 为颜色 JSON（[{color:'#xxx'}...]）
   // 老数据无颜色时按默认色板顺序兜底，保证每个题目标签都有颜色。
-  var POOL_BADGE_COLORS = ['#BFE3D0', '#C3DCF2', '#F5E3A9', '#F6D2C4', '#E2D4F0', '#F2D9C0'];
+  var POOL_BADGE_COLORS = ['#EAF7EF', '#F8F3E3', '#E5EFF5', '#F8EBDF', '#EEEAF5', '#F7E6E7'];
   function poolBadgesHTML(tags, note) {
     var names = String(tags || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean);
     if (!names.length) return '';
@@ -3238,6 +3242,7 @@
         ? ' data-status="draft" data-cat="' + esc(isStoryLikeKey(key) ? storyCatLabelOf(it) : '') + '"'
         : '';
       return '<tr data-row data-filter="' + esc(filterText) + '"' + rowAttrs + '>' +
+        '<td><input type="checkbox" class="sel-row" data-action="sel-row" data-key="' + esc(key) + '" data-sid="' + esc(String(it.id)) + '"></td>' +
         '<td class="mono nowrap muted">草稿</td>' + draftCells +
         '<td class="nowrap"><span class="pill blue">草稿 · 未上架</span></td>' +
         '<td class="actions"><div class="cell-actions">' +
@@ -3256,6 +3261,7 @@
       ? ' data-status="pub" data-cat="' + esc(isStoryLikeKey(key) ? storyCatLabelOf(it) : '') + '"'
       : '';
     return '<tr data-row data-filter="' + esc(filter.toLowerCase()) + '"' + stAttrs + '>' +
+      '<td><input type="checkbox" class="sel-row" data-action="sel-row" data-key="' + esc(key) + '" data-sid="' + esc(String(it.id)) + '"></td>' +
       '<td class="mono nowrap">' + esc(it.id) + '</td>' + cells +
       '<td class="nowrap"><label class="switch">' +
       '<input type="checkbox" data-action="toggle-enabled" data-key="' + esc(key) + '" data-id="' + esc(it.id) + '"' + (enabled ? ' checked' : '') + '>' +
@@ -3473,7 +3479,9 @@
     state.lists[key] = items;
 
     var enabledCount = items.filter(enabledOf).length;
-    var head = '<th style="width:52px">ID</th>' +
+    // 2026-12-16 批量勾选：所有题库板块表格加首列勾选框，表头全选（含草稿）
+    var head = '<th style="width:36px"><input type="checkbox" class="sel-all" data-action="sel-all" data-key="' + esc(key) + '" title="全选本板块全部题目"></th>' +
+      '<th style="width:52px">ID</th>' +
       cfg.columns.map(function (c) { return '<th' + (c.cls === 'nowrap' ? ' class="nowrap"' : '') + '>' + esc(c.label) + '</th>'; }).join('') +
       '<th style="width:110px" class="nowrap">状态</th><th style="width:210px" class="actions">操作</th>';
 
@@ -3526,6 +3534,7 @@
           (isStory || isTopic ? '已上架' : '已入池') + ' <b>' + esc(pubCount) + '</b></button>' +
         '<button class="fbtn" type="button" data-action="list-filter" data-kind="status" data-value="draft">草稿 <b>' + esc(draftCount) + '</b></button>';
       listFilterBar = '<div class="filter-bar">' +
+        '<span class="sel-all-wrap"><input type="checkbox" class="sel-all" data-action="sel-all" data-key="' + esc(key) + '" title="全选本板块全部题目"><span data-action="sel-all-text" data-key="' + esc(key) + '">全选</span></span>' +
         '<button class="fbtn on" type="button" data-action="list-filter" data-kind="status" data-value="all">' +
           (hasCat || isTopic ? '全部题目' : '全部') + ' <b>' + esc(items.length) + '</b></button>' +
         // 小类目紧随「全部题目」，已上架/草稿排在最后；今日推荐只有三个按钮
@@ -3542,6 +3551,9 @@
           ? '已入池 ' + esc(items.filter(function (x) { return !x._isDraft; }).length) + ' 条 · 草稿 ' + esc(items.filter(function (x) { return !!x._isDraft; }).length) + ' 条'
           : '共 ' + esc(items.length) + ' 条 · 启用 ' + esc(enabledCount) + ' 条') + '</h3>') +
       '<span class="spacer"></span>' +
+      // 一键清除下架题目（2026-12-16）：物理删除本板块所有 enabled=0 的正式题目，所有题库板块通用
+      '<button class="btn sm danger" type="button" data-action="purge-offline" title="永久删除本板块全部已下架题目（不可恢复）">' +
+        '🗑 一键清除下架题目</button>' +
       // 一键检测重复标题（2026-12-12）：所有题库板块通用，含上架+草稿
       '<button class="btn sm" type="button" data-action="detect-dups" title="检测本板块标题重复">' +
         '🔍 一键检测重复</button>' +
@@ -3558,6 +3570,14 @@
           : '点击右上角「新建' + esc(cfg.name) + '」添加第一条。') +
         '</div>';
     } else {
+      // 2026-12-16 批量操作条：勾选后显示，一键下架（所有板块）+ 改标签颜色（仅今日推荐/随机话题）
+      var canColor = (key === 'daily_pool' || key === 'topics');
+      html += '<div class="bulk-bar" id="bulkBar" hidden>' +
+        '<span class="bulk-count">已选 <b id="bulkSelCount">0</b> 条</span>' +
+        '<button class="btn sm danger" type="button" data-action="bulk-delete">🗑 一键下架</button>' +
+        (canColor ? '<button class="btn sm" type="button" data-action="bulk-color">🎨 修改标签颜色</button>' : '') +
+        '<button class="btn sm ghost" type="button" data-action="bulk-clear">取消选择</button>' +
+        '</div>';
       html += '<div class="table-wrap"><table class="data"><thead><tr>' + head + '</tr></thead>' +
         '<tbody id="resourceBody">' + resourceRows(key, items) + '</tbody></table></div>' +
         '<div class="filter-empty" id="filterEmpty" hidden>当前筛选下没有题目，点「<b>全部题目</b>」看全部。</div>';
@@ -3697,9 +3717,9 @@
   // 今日推荐「编辑」弹窗：用图2样式（题目标题 + 最多3个带颜色标签）替换通用表单
   function openPoolEditForm(item) {
     var TAG_COLORS = [
-      { name: '薄荷绿', value: '#BFE3D0' }, { name: '天空蓝', value: '#C3DCF2' },
-      { name: '奶油黄', value: '#F5E3A9' }, { name: '蜜桃粉', value: '#F4CCC2' },
-      { name: '薰衣草紫', value: '#D9CDEC' }, { name: '珊瑚橙', value: '#F4CBA4' }
+      { name: '薄荷白', value: '#EAF7EF' }, { name: '燕麦奶', value: '#F8F3E3' },
+      { name: '雾霾蓝', value: '#E5EFF5' }, { name: '杏仁桃', value: '#F8EBDF' },
+      { name: '丁香灰', value: '#EEEAF5' }, { name: '淡蔷薇', value: '#F7E6E7' }
     ];
     var title = item.title || '';
     // 标签从 topics 列表按 ref_id 取（item.tags 已由后端 daily-pool GET 补齐）
@@ -3845,6 +3865,8 @@
       groups[n].rows.push(it);
     });
     var dups = order.map(function (n) { return groups[n]; }).filter(function (g) { return g.rows.length >= 2; });
+    // 2026-12-16：快照本次检测结果，供「一键清除所有重复」复用同一份分组，保证「看到的」与「清除的」口径一致
+    state.dupSnapshot = { key: key, dups: dups };
 
     var root = $('#modalRoot');
     if (!dups.length) {
@@ -3887,10 +3909,12 @@
       '<div class="modal-head"><h3>🔍 重复标题检测结果</h3><span class="spacer"></span>' +
       '<button class="close" data-action="close-modal" aria-label="关闭">×</button></div>' +
       '<div class="modal-body">' +
-      '<p class="qt-foot" style="margin:0 0 10px">检测到 <b>' + esc(dups.length) + '</b> 组重复标题，涉及 <b>' + esc(dupCount) + '</b> 条题目。标题忽略空格与大小写差异后判定重复；已下架题目不计入。每条可直接「编辑」或「删除」，删除后界面会自动刷新剩余重复。</p>' +
+      '<p class="qt-foot" style="margin:0 0 10px">检测到 <b>' + esc(dups.length) + '</b> 组重复标题，涉及 <b>' + esc(dupCount) + '</b> 条题目。标题忽略空格与大小写差异后判定重复；已下架题目不计入。每条可直接「编辑」或「删除」，也可点「一键清除所有重复」批量处理（每组保留第一条）。</p>' +
       rowsHTML +
       '</div>' +
-      '<div class="modal-foot"><button class="btn primary" data-action="close-modal">关闭</button></div>' +
+      '<div class="modal-foot">' +
+      '<button class="btn danger" type="button" data-action="dup-clear-all" title="每组保留第一条，清除其余重复（所有板块通用）">一键清除所有重复</button>' +
+      '<button class="btn primary" data-action="close-modal">关闭</button></div>' +
       '</div></div>';
   }
 
@@ -3975,6 +3999,299 @@
       showToast('操作失败：' + (err.message || '未知错误'), true);
       setTimeout(function () { showDuplicateModal(); }, 200);
     }
+  }
+
+  // 一键清除所有重复（2026-12-16，所有板块通用）：每组保留第一条（列表首条），清除该组其余重复。
+  // 与单条删除完全同口径：草稿本地物理移除、题池物理移出、正式条目逻辑下架（可在后台恢复）。
+  async function dupClearAll() {
+    var snap = state.dupSnapshot;
+    if (!snap || !snap.dups || !snap.dups.length) { showToast('当前没有可清除的重复', true); return; }
+    var key = snap.key;
+    // 每组保留 rows[0]，其余为待清除目标
+    var victims = [];
+    snap.dups.forEach(function (g) {
+      g.rows.slice(1).forEach(function (r) { victims.push(r); });
+    });
+    if (!victims.length) { showToast('当前没有可清除的重复', true); return; }
+
+    var isPool = key === 'daily_pool';
+    var draftCnt = victims.filter(function (r) { return !!r._isDraft; }).length;
+    var formalCnt = victims.length - draftCnt;
+    var ok = await confirmDialog({
+      title: '一键清除所有重复',
+      message: '检测到 ' + snap.dups.length + ' 组重复，将保留每组第一条（共 ' +
+        snap.dups.length + ' 条），清除其余 ' + victims.length + ' 条（草稿 ' + draftCnt +
+        ' 条、正式 ' + formalCnt + ' 条）。' +
+        (isPool ? '正式条目将移出题池并物理删除。' : '正式条目为下架（记录保留、可重新启用），草稿物理删除不可恢复。') +
+        '确定继续吗？',
+      confirmText: '确认清除 ' + victims.length + ' 条'
+    });
+    if (!ok) { showDuplicateModal(); return; }
+
+    var done = 0, failed = 0;
+    for (var i = 0; i < victims.length; i++) {
+      var r = victims[i];
+      var rid = String(r.id || '');
+      var isDraft = !!r._isDraft;
+      try {
+        if (isDraft) {
+          var drafts = loadQuickDrafts(key).filter(function (x) { return String(x.id) !== String(rid); });
+          saveQuickDrafts(key, drafts);
+          var single = loadSingleQuickDraft(key);
+          if (single && String(single.id) === String(rid)) clearSingleQuickDraft(key);
+        } else {
+          var cfg = resourceCfg(key);
+          await api(cfg.api + '/' + encodeURIComponent(rid), { method: 'DELETE' });
+        }
+        done++;
+      } catch (err) { failed++; }
+    }
+    await reloadView();
+    showToast('已清除 ' + done + ' 条' + (failed ? '，失败 ' + failed + ' 条' : '') + '，保留每组第一条');
+    if (state.dupSnapshot && state.dupSnapshot.dups && state.dupSnapshot.dups.length) showDuplicateModal();
+  }
+
+  // ===== 批量勾选 / 一键下架 / 批量改标签颜色（2026-12-16，所有题库板块通用） =====
+  function selSet(key) {
+    if (!state.selected[key]) state.selected[key] = [];
+    return state.selected[key];
+  }
+  function selHas(key, sid) {
+    return selSet(key).indexOf(String(sid)) >= 0;
+  }
+  // 渲染后回填勾选态（每次列表重绘后调用）
+  function syncSelectionUI(key) {
+    var rows = document.querySelectorAll('#resourceBody .sel-row');
+    rows.forEach(function (cb) {
+      cb.checked = selHas(key, cb.getAttribute('data-sid'));
+      var tr = cb.closest ? cb.closest('tr') : null;
+      if (tr) tr.classList.toggle('row-selected', cb.checked);
+    });
+    var all = document.querySelectorAll('.sel-all[data-key="' + (key + '').replace(/"/g, '') + '"]');
+    var total = rows.length;
+    var selectedVisible = 0;
+    rows.forEach(function (cb) { if (cb.checked) selectedVisible++; });
+    all.forEach(function (cb) { cb.checked = total > 0 && selectedVisible === total; cb.indeterminate = selectedVisible > 0 && selectedVisible < total; });
+    updateBulkBar(key);
+  }
+  function updateBulkBar(key) {
+    var bar = $('#bulkBar');
+    if (!bar) return;
+    var n = selSet(key).length;
+    var cnt = $('#bulkSelCount'); if (cnt) cnt.textContent = String(n);
+    bar.hidden = n === 0;
+  }
+  function toggleRowSelect(key, sid, checked) {
+    var set = selSet(key);
+    var s = String(sid);
+    var i = set.indexOf(s);
+    if (checked && i < 0) set.push(s);
+    else if (!checked && i >= 0) set.splice(i, 1);
+    var cb = document.querySelector('#resourceBody .sel-row[data-sid="' + s.replace(/"/g, '') + '"]');
+    if (cb) {
+      var tr = cb.closest ? cb.closest('tr') : null;
+      if (tr) tr.classList.toggle('row-selected', checked);
+    }
+    syncSelectionUI(key);
+  }
+  function toggleSelectAll(key, checked) {
+    var set = selSet(key);
+    // 全选 = 本板块当前列表全部 id（含草稿）；取消 = 清空
+    var ids = [];
+    document.querySelectorAll('#resourceBody .sel-row').forEach(function (cb) { ids.push(cb.getAttribute('data-sid')); });
+    if (checked) {
+      ids.forEach(function (id) { if (set.indexOf(String(id)) < 0) set.push(String(id)); });
+    } else {
+      ids.forEach(function (id) {
+        var i = set.indexOf(String(id));
+        if (i >= 0) set.splice(i, 1);
+      });
+    }
+    syncSelectionUI(key);
+  }
+  function clearSelection(key) {
+    state.selected[key] = [];
+    syncSelectionUI(key);
+  }
+  // 批量一键下架：草稿物理删、正式下架、今日推荐移出池——与单条删除完全同口径
+  async function bulkDelete() {
+    var key = state.view;
+    var ids = selSet(key).slice();
+    if (!ids.length) { showToast('请先勾选要下架的题目', true); return; }
+    var isPool = key === 'daily_pool';
+    var all = state.lists[key] || [];
+    var draftIds = ids.filter(function (sid) {
+      return all.some(function (it) { return String(it.id) === String(sid) && !!it._isDraft; });
+    });
+    var formalCnt = ids.length - draftIds.length;
+    var ok = await confirmDialog({
+      title: '一键下架（批量）',
+      message: '将下架勾选的 ' + ids.length + ' 条题目（草稿 ' + draftIds.length + ' 条、正式 ' + formalCnt + ' 条）。' +
+        (isPool
+          ? '今日推荐池条目将物理移出题池，不可恢复。'
+          : '正式题目为下架（记录保留、可重新启用），草稿物理删除不可恢复。') +
+        '确定继续吗？',
+      confirmText: '确认下架 ' + ids.length + ' 条'
+    });
+    if (!ok) return;
+    var done = 0, failed = 0;
+    var cfg = resourceCfg(key);
+    for (var i = 0; i < ids.length; i++) {
+      var sid = String(ids[i]);
+      var row = all.filter(function (it) { return String(it.id) === sid; })[0] || {};
+      try {
+        if (row._isDraft) {
+          var drafts = loadQuickDrafts(key).filter(function (x) { return String(x.id) !== sid; });
+          saveQuickDrafts(key, drafts);
+          var single = loadSingleQuickDraft(key);
+          if (single && String(single.id) === sid) clearSingleQuickDraft(key);
+        } else {
+          await api(cfg.api + '/' + encodeURIComponent(sid), { method: 'DELETE' });
+        }
+        done++;
+      } catch (err) { failed++; }
+    }
+    clearSelection(key);
+    await reloadView();
+    showToast('已下架 ' + done + ' 条' + (failed ? '，失败 ' + failed + ' 条' : ''));
+  }
+
+  // 一键清除下架题目（2026-12-16，所有题库板块通用）：
+  // 物理删除本板块所有「已下架」的正式题目（enabled=0、非草稿），走 /purge 接口（后端有 enabled=0 护栏）。
+  // 上架题、草稿都不动。今日推荐池无「下架」概念，跳过并提示。
+  var _purgingOffline = false;
+  async function purgeAllOffline() {
+    if (_purgingOffline) return;
+    var key = state.view;
+    var cfg = resourceCfg(key);
+    if (!cfg) return;
+    if (key === 'daily_pool') {
+      showToast('今日推荐题池没有「下架」状态，请到对应题库板块清除', true);
+      return;
+    }
+    var all = state.lists[key] || [];
+    // 下架 = 正式题目（非草稿）且 enabled=0
+    var victims = all.filter(function (it) { return !it._isDraft && !enabledOf(it); });
+    if (!victims.length) { showToast('本板块没有已下架的题目', true); return; }
+    var ok = await confirmDialog({
+      title: '一键清除下架题目',
+      message: '将【永久删除】本板块全部 <b>' + victims.length + '</b> 条已下架题目。' +
+        '这是物理删除：记录会从数据库永久移除、不可恢复。<br>上架题目和草稿不受影响。确定继续吗？',
+      confirmText: '确认永久删除 ' + victims.length + ' 条'
+    });
+    if (!ok) return;
+    _purgingOffline = true;
+    var done = 0, failed = 0;
+    try {
+      for (var i = 0; i < victims.length; i++) {
+        try {
+          await api(cfg.api + '/' + encodeURIComponent(victims[i].id) + '/purge', { method: 'DELETE' });
+          done++;
+        } catch (err) { failed++; }
+      }
+      clearSelection(key);
+      await reloadView();
+      showToast('已永久删除 ' + done + ' 条下架题目' + (failed ? '，失败 ' + failed + ' 条' : ''));
+    } finally {
+      _purgingOffline = false;
+    }
+  }
+
+  // 批量修改标签颜色：一列一列统一改（标签1/2/3），留空的列不动。仅今日推荐/随机话题。
+  var BULK_TAG_COLORS = [
+    { name: '薄荷白', value: '#EAF7EF' }, { name: '燕麦奶', value: '#F8F3E3' },
+    { name: '雾霾蓝', value: '#E5EFF5' }, { name: '杏仁桃', value: '#F8EBDF' },
+    { name: '丁香灰', value: '#EEEAF5' }, { name: '淡蔷薇', value: '#F7E6E7' }
+  ];
+  function openBulkColorModal() {
+    var key = state.view;
+    var ids = selSet(key).slice();
+    if (!ids.length) { showToast('请先勾选要改色的题目', true); return; }
+    var all = state.lists[key] || [];
+    function colorOf(row, ci) {
+      var raw = row.note || row.tag_colors || '[]';
+      if (typeof raw === 'string') { try { raw = JSON.parse(raw); } catch (e) { raw = []; } }
+      if (!Array.isArray(raw)) raw = [];
+      var c = raw[ci];
+      return c && typeof c === 'object' ? (c.color || '') : (typeof c === 'string' ? c : '');
+    }
+    function colOpts(cur) {
+      var html = '<option value="">— 不改这一列 —</option>';
+      BULK_TAG_COLORS.forEach(function (c) {
+        html += '<option value="' + c.value + '"' + (c.value === cur ? ' selected' : '') + '>' + c.name + '</option>';
+      });
+      if (cur && !BULK_TAG_COLORS.some(function (c) { return c.value === cur; })) {
+        html += '<option value="' + esc(cur) + '" selected>当前色 ' + esc(cur) + '</option>';
+      }
+      return html;
+    }
+    // 每列默认取第一条选中题的现有色，作为参考
+    var first = all.filter(function (it) { return ids.indexOf(String(it.id)) >= 0; })[0] || {};
+    var rows = '';
+    for (var ci = 0; ci < 3; ci++) {
+      rows += '<label class="field"><span>标签 ' + (ci + 1) + ' 的颜色</span>' +
+        '<select class="select bulk-color-sel" data-col="' + ci + '">' + colOpts(colorOf(first, ci)) + '</select></label>';
+    }
+    var root = $('#modalRoot');
+    root.innerHTML = '<div class="overlay" data-overlay><div class="modal small" role="dialog" aria-modal="true">' +
+      '<div class="modal-head"><h3>🎨 批量修改标签颜色</h3><span class="spacer"></span>' +
+      '<button class="close" type="button" data-action="close-modal" aria-label="关闭">×</button></div>' +
+      '<div class="modal-body"><p class="qt-foot" style="margin:0 0 10px">将对选中的 <b>' + ids.length + '</b> 条题目按列统一改色。某一列选「— 不改这一列 —」则保持原样；没有该标签的题目不受影响。</p>' +
+      rows + '</div>' +
+      '<div class="modal-foot"><button class="btn ghost" type="button" data-action="close-modal">取消</button>' +
+      '<button class="btn primary" type="button" id="bulkColorSave">应用到 ' + ids.length + ' 条</button></div>' +
+      '</div></div>';
+    $('#bulkColorSave').addEventListener('click', async function () {
+      var changes = [];
+      document.querySelectorAll('.bulk-color-sel').forEach(function (sel) {
+        if (sel.value) changes.push({ col: Number(sel.getAttribute('data-col')), color: sel.value });
+      });
+      if (!changes.length) { showToast('没有选择要修改的颜色列', true); return; }
+      var btn = $('#bulkColorSave'); btn.disabled = true; btn.textContent = '处理中…';
+      var done = 0, failed = 0;
+      try {
+        for (var k = 0; k < ids.length; k++) {
+          var sid = String(ids[k]);
+          var row = all.filter(function (it) { return String(it.id) === sid; })[0] || {};
+          if (row._isDraft) { failed++; continue; } // 草稿尚无正式记录，跳过颜色修改
+          // 读现有颜色数组，只覆盖选中的列，其它列与标签名不动
+          var raw = row.note || row.tag_colors || '[]';
+          if (typeof raw === 'string') { try { raw = JSON.parse(raw); } catch (e) { raw = []; } }
+          if (!Array.isArray(raw)) raw = [];
+          var colors = raw.map(function (x) {
+            return (x && typeof x === 'object') ? { color: x.color || '' } : { color: typeof x === 'string' ? x : '' };
+          });
+          changes.forEach(function (ch) {
+            while (colors.length <= ch.col) colors.push({ color: '' });
+            colors[ch.col] = { color: ch.color };
+          });
+          var tagColorsJSON = JSON.stringify(colors);
+          try {
+            if (key === 'daily_pool') {
+              var title = row.title || '';
+              var tags = String(row.tags || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean).join(',');
+              await api('/admin/api/daily-pool/publish', {
+                method: 'PUT',
+                body: { pool_id: Number(sid), title: title, body: title, tags: tags, tag_colors: tagColorsJSON }
+              });
+            } else {
+              // 随机话题颜色存在 topics.note，必须走 publish 接口（通用 PUT /topics/{id} 会把改色存成草稿不生效）
+              await api('/admin/api/topics/publish', {
+                method: 'PUT',
+                body: { id: Number(sid), title: row.title || '', tag_colors: tagColorsJSON }
+              });
+            }
+            done++;
+          } catch (e) { failed++; }
+        }
+        closeModal();
+        await reloadView();
+        showToast('已改色 ' + done + ' 条' + (failed ? '，跳过/失败 ' + failed + ' 条' : ''));
+      } catch (err) {
+        showToast(err.message || '改色失败', true);
+        btn.disabled = false; btn.textContent = '应用到 ' + ids.length + ' 条';
+      }
+    });
   }
 
   function confirmDialog(options) {
@@ -5280,6 +5597,11 @@
       reloadView();
       return;
     }
+    // 一键清除下架题目：物理删除本板块全部 enabled=0 的正式题目（所有题库板块通用）
+    if (action === 'purge-offline') {
+      purgeAllOffline();
+      return;
+    }
     // 一键检测重复标题：所有题库板块通用，只读检测不改数据
     if (action === 'detect-dups') {
       showDuplicateModal();
@@ -5292,6 +5614,39 @@
     }
     if (action === 'dup-delete') {
       dupDeleteRow(el.getAttribute('data-key'), el.getAttribute('data-rid'), el.getAttribute('data-draft') === '1');
+      return;
+    }
+    // 一键清除所有重复（所有板块通用）
+    if (action === 'dup-clear-all') {
+      dupClearAll();
+      return;
+    }
+    // 批量勾选 / 全选 / 一键下架 / 批量改色（2026-12-16，所有题库板块通用）
+    if (action === 'sel-row') {
+      toggleRowSelect(el.getAttribute('data-key'), el.getAttribute('data-sid'), el.checked);
+      return;
+    }
+    if (action === 'sel-all') {
+      toggleSelectAll(el.getAttribute('data-key'), el.checked);
+      return;
+    }
+    // 点「全选」文字：切换筛选栏对应 checkbox 的勾选态（避免 label 转发导致点文字无反应）
+    if (action === 'sel-all-text') {
+      var k = el.getAttribute('data-key');
+      var cb = document.querySelector('.filter-bar .sel-all[data-key="' + (k + '').replace(/"/g, '') + '"]');
+      if (cb) { cb.checked = !cb.checked; toggleSelectAll(k, cb.checked); }
+      return;
+    }
+    if (action === 'bulk-delete') {
+      bulkDelete();
+      return;
+    }
+    if (action === 'bulk-color') {
+      openBulkColorModal();
+      return;
+    }
+    if (action === 'bulk-clear') {
+      clearSelection(state.view);
       return;
     }
     // 复述总结筛选按钮：全部题目 / 小类目 / 已上架 / 草稿（互斥单选，再点一次取消回全部）
