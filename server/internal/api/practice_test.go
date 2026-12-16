@@ -21,6 +21,7 @@ import (
 	"github.com/speakup/server/internal/auth"
 	"github.com/speakup/server/internal/config"
 	"github.com/speakup/server/internal/review"
+	"github.com/speakup/server/internal/settings"
 	"github.com/speakup/server/internal/store"
 )
 
@@ -276,6 +277,8 @@ func TestGrowthSummaryCheckinDays(t *testing.T) {
 
 func TestReviewReplayConflictsAndChargesOnce(t *testing.T) {
 	e := newTestEnv(t)
+	// 免费额度默认已清零（2026-12-16 五章 D1）：显式给 1 次以测「扣一次」路径
+	setSwitch(t, e, settings.KeyFreeTrialTotal, "1")
 	rd := e.createRound(t)
 	roundID := int64(rd["id"].(float64))
 	if _, err := e.db.Exec(`UPDATE rounds SET status='recorded', transcript=?, duration_sec=65 WHERE id=?`,
@@ -983,6 +986,8 @@ func makeStaleRecorded(t *testing.T, e *testEnv, staleMinutesAgo int) int64 {
 
 func TestStaleRecordedRoundIsAutoKickedOnGet(t *testing.T) {
 	e := newTestEnv(t)
+	// 免费额度默认已清零（2026-12-16 五章 D1）：kick 扣费路径需显式给 1 次
+	setSwitch(t, e, settings.KeyFreeTrialTotal, "1")
 	roundID := makeStaleRecorded(t, e, 10)
 
 	// GET 轮次（report-load 2s 轮询同款请求）→ 触发 auto-kick，响应里已是 reviewing
@@ -1070,6 +1075,8 @@ func TestKickSkippedWhenQuotaExhausted(t *testing.T) {
 
 func TestKickOnSameTopicReuseReturnsRoundPayload(t *testing.T) {
 	e := newTestEnv(t)
+	// 免费额度默认已清零（2026-12-16 五章 D1）：kick 扣费路径需显式给 1 次
+	setSwitch(t, e, settings.KeyFreeTrialTotal, "1")
 	roundID := makeStaleRecorded(t, e, 10)
 
 	// 同题再次 createRound → kick 转 reviewing → 200 带 round payload
@@ -1097,6 +1104,8 @@ func TestKickOnSameTopicReuseReturnsRoundPayload(t *testing.T) {
 
 func TestKickConcurrentWithReviewChargesOnce(t *testing.T) {
 	e := newTestEnv(t)
+	// 免费额度默认已清零（2026-12-16 五章 D1）：kick 扣费路径需显式给 1 次
+	setSwitch(t, e, settings.KeyFreeTrialTotal, "1")
 	roundID := makeStaleRecorded(t, e, 10)
 
 	// 并发：一半 GET（触发 kick），一半 POST review——条件 UPDATE 唯一转移，

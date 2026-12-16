@@ -83,7 +83,7 @@ func doReqJSON(t *testing.T, req *http.Request) (int, map[string]any) {
 }
 
 func TestGateDisabledByDefault(t *testing.T) {
-	env := newTestEnv(t) // 新库：三键默认关/1/关
+	env := newTestEnv(t) // 新库：三键默认关/0/关（2026-12-16 五章 D1 免费额度清零）
 	status, body := doJSON(t, http.MethodGet, env.srv.URL+"/v1/gate", env.token, nil)
 	if status != http.StatusOK {
 		t.Fatalf("GET /v1/gate status = %d body = %v", status, body)
@@ -91,8 +91,8 @@ func TestGateDisabledByDefault(t *testing.T) {
 	if body["gate_enabled"].(bool) {
 		t.Fatal("gate_enabled 默认应为 false")
 	}
-	if body["free_trial_total"].(float64) != 1 {
-		t.Fatalf("free_trial_total 默认应为 1，实际 %v", body["free_trial_total"])
+	if body["free_trial_total"].(float64) != 0 {
+		t.Fatalf("free_trial_total 默认应为 0，实际 %v", body["free_trial_total"])
 	}
 	if body["activated"].(bool) {
 		t.Fatal("新用户不应视为已激活")
@@ -108,7 +108,8 @@ func TestGateLockedBlocksContentButNotQuota(t *testing.T) {
 	env := newTestEnv(t)
 	setSwitch(t, env, settings.KeyGateEnabled, "true")
 
-	// /v1/gate 本身不受限，且能看到试用余量
+	// /v1/gate 本身不受限，且能看到试用余量（默认 0，先显式给 1 验「有余量可读」路径）
+	setSwitch(t, env, settings.KeyFreeTrialTotal, "1")
 	status, body := doJSON(t, http.MethodGet, env.srv.URL+"/v1/gate", env.token, nil)
 	if status != http.StatusOK || !body["gate_enabled"].(bool) {
 		t.Fatalf("GET /v1/gate = %d %v", status, body)

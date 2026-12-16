@@ -21,7 +21,7 @@
         <view class="user-sub member-badge" wx:elif="{{isMember && memberPermanent && !(gate && gate.memberUiHidden)}}">会员有效期永久</view>
         <view class="user-sub member-badge" wx:elif="{{isMember && !(gate && gate.memberUiHidden)}}">会员有效期至 {{memberUntil}}</view>
         <view class="user-sub" wx:elif="{{quotaPill}}" bindtap="onTapQuota">{{quotaPill}}</view>
-        <view class="user-sub" wx:else>正在加载…</view>
+        <view class="user-sub" wx:elif="{{loading}}">正在加载…</view>
       </view>
     </view>
   </view>

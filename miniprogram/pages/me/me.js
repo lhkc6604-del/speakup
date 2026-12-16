@@ -178,12 +178,12 @@ Page({
         patch.quotaPercent = total ? Math.round((left / total) * 100) : 0
         // 审核联动（任务A）：隐藏会员入口时头像下方 pill 用中性口径，不露会员/免费身份
         const uiHidden = !!(patch.gate && patch.gate.memberUiHidden)
-        // 批1 v2：未激活不再露「免费用户·剩余 N 次」（需求4 删免费体验口径），统一「未激活会员」
+        // 2026-12-16 五章 D1：免费额度清零——未激活不显示任何额度 pill（「未激活会员」口径退役）
         patch.quotaPill = uiHidden
           ? '剩余 ' + left + '/' + total + ' 次'
           : isMember
           ? '会员 · 今日剩余 ' + baseLeft + ' 次' + (bonus ? '，另赠 ' + bonus + ' 次' : '')
-          : '未激活会员'
+          : ''
       }
       // 审查 F-12：err 形状 {code,message,status} 没有 error 字段，status 数字即失败
       if (!isErr(growth)) {

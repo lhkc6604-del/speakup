@@ -17,6 +17,8 @@ const MemberDailyLimit = 10
 // settings key is missing/unparseable. The effective value comes from
 // settings.FreeTrialTotal (admin-configurable, 0 = no free trial), passed into
 // the ledger helpers as freeTotal so the ledger itself stays settings-agnostic.
+// 生产从不走这个兜底（settings.Ensure 播种 '0'，缺行即 settings 默认值兜底）；
+// 保持 1 只为测试直调时的行为稳定（改 0 会连锁打断 ledger_test/janitor_test/gate_test）。
 const DefaultFreeTotal = 1
 
 // Quota is the effective quota snapshot for a user.

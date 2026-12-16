@@ -203,7 +203,7 @@ var migrations = [][]string{
 	// 运行时由 internal/settings 读写缓存，后台「审核与门禁」面板维护。
 	{
 		`INSERT OR IGNORE INTO settings (key, value) VALUES ('gate_enabled','false')`,
-		`INSERT OR IGNORE INTO settings (key, value) VALUES ('free_trial_total','1')`,
+		`INSERT OR IGNORE INTO settings (key, value) VALUES ('free_trial_total','0')`,
 		`INSERT OR IGNORE INTO settings (key, value) VALUES ('review_mode','false')`,
 	},
 	// v7: PRD v2 批2（2026-12-08）——① rounds.committed 打卡保存语义：只有「完成打卡」成功

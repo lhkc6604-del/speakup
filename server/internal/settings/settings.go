@@ -36,10 +36,11 @@ const (
 	KeyAnnouncement       = "announcement"          // 公告 JSON：{version,title,body,enabled}
 )
 
-// Defaults match the current production behaviour (gate off, one free trial).
+// Defaults match the current production behaviour (gate off, no free trial —
+// 2026-12-16 五章需求 D1：免费额度默认清零，存量用户由清零脚本另行处理).
 const (
 	defaultGateEnabled     = false
-	defaultFreeTrialTotal  = 1
+	defaultFreeTrialTotal  = 0
 	defaultReviewMode      = false
 	defaultMemberUIVisible = true
 
@@ -132,7 +133,7 @@ func loadReportShow(db Store, key string) bool {
 func Ensure(db *sql.DB) error {
 	for _, kv := range []struct{ k, v string }{
 		{KeyGateEnabled, "false"},
-		{KeyFreeTrialTotal, "1"},
+		{KeyFreeTrialTotal, "0"},
 		{KeyReviewMode, "false"},
 		{KeyMemberUIVisible, "true"},
 		{KeyReportShowPraise, "true"},

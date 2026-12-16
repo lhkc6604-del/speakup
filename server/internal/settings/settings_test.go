@@ -28,8 +28,8 @@ func TestDefaults(t *testing.T) {
 	if GateEnabled() {
 		t.Fatal("gate_enabled 默认应为 false")
 	}
-	if FreeTrialTotal() != 1 {
-		t.Fatalf("free_trial_total 默认应为 1，实际 %d", FreeTrialTotal())
+	if FreeTrialTotal() != 0 {
+		t.Fatalf("free_trial_total 默认应为 0（2026-12-16 五章 D1 清零），实际 %d", FreeTrialTotal())
 	}
 	if ReviewMode() {
 		t.Fatal("review_mode 默认应为 false")
