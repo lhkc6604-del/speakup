@@ -120,11 +120,12 @@
   line-height: 1.65;
 }
 
-/* 龙哥需求②（2026-12-16）：靶心图标右侧提示文字增大 10% 且三条全部加粗（字重 600
- * 与 quote-box 加粗正文同档）；颜色、行高与靶心图标大小位置不变 */
+/* 龙哥需求②（2026-12-16）：靶心图标右侧提示文字增大 10% → 26.4rpx 且三条全部
+ * 加粗（字重 600 与 quote-box 加粗正文同档）；颜色、行高与靶心图标大小位置不变。
+ * 2026-12-17 iOS 兼容修复：calc(var()) iOS 静默失效，改静态 rpx */
 .tip-lines {
   flex: 1;
-  font-size: calc(var(--fs-caption) * 1.1);
+  font-size: 26.4rpx; /* = --fs-caption(24rpx) × 1.10 */
   line-height: 1.7;
   font-weight: 600;
 }
@@ -181,11 +182,13 @@
 
 /* 龙哥 2026-12-11（阶段一）：场景描述正文与提问正文字体样式对调——
  * 描述正文用原提问样式（28rpx/400/1.8，颜色按文档改黑色） */
-/* 龙哥需求②（2026-12-16）：场景描述正文在修改前字号（--fs-caption）基础上增大 15%，
- * 字重、颜色、行高不变；卡片高度随内容自适应 */
+/* 龙哥需求②（2026-12-16）：场景描述正文在修改前字号（--fs-caption 24rpx）基础上
+ * 增大 15% → 27.6rpx，字重、颜色、行高不变；卡片高度随内容自适应。
+ * 2026-12-17 iOS 兼容修复（龙哥验收）：font-size 用 calc(var()) 在微信 iOS 渲染层
+ * 静默失效（Android 正常），改静态 rpx；--fs-caption 调整时此处需同步换算 */
 .page-scene .topic-card-scene .topic-title {
   margin-top: 16rpx;
-  font-size: calc(var(--fs-caption) * 1.15);
+  font-size: 27.6rpx; /* = --fs-caption(24rpx) × 1.15 */
   line-height: 1.8;
   font-weight: 400;
   color: var(--text-primary);
@@ -271,11 +274,12 @@
   color: var(--text-primary);
 }
 
-/* 龙哥需求②（2026-12-16）：参考回应展开正文在修改前字号基础上增大 15%，
- * 字重、颜色、行高不变 */
+/* 龙哥需求②（2026-12-16）：参考回应展开正文在修改前字号基础上增大 15%
+ * → 27.6rpx，字重、颜色、行高不变。2026-12-17 iOS 兼容修复：
+ * calc(var()) iOS 静默失效，改静态 rpx */
 .ref-body {
   margin-top: 18rpx;
-  font-size: calc(var(--fs-caption) * 1.15);
+  font-size: 27.6rpx; /* = --fs-caption(24rpx) × 1.15 */
   line-height: 1.7;
   color: var(--text-secondary);
   white-space: pre-line;
