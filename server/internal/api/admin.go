@@ -2054,6 +2054,40 @@ func (s *Server) handleAdminCodes(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"codes": out, "limit": limit, "offset": offset})
 }
 
+// handleAdminCodeDelete 物理删除单个兑换码。
+// 已使用的码也允许删除（管理员二次确认后）：删除只移除兑换码记录，不影响已核销用户已有的会员权益。
+func (s *Server) handleAdminCodeDelete(w http.ResponseWriter, r *http.Request) {
+	code := strings.TrimSpace(r.PathValue("code"))
+	if code == "" {
+		httpx.Error(w, http.StatusBadRequest, "bad_code", "兑换码不能为空")
+		return
+	}
+	var status, usedAt string
+	var usedBy int64
+	err := s.db.QueryRow(`SELECT status, COALESCE(used_by,0), COALESCE(used_at,'') FROM codes WHERE code=?`, code).
+		Scan(&status, &usedBy, &usedAt)
+	if err == sql.ErrNoRows {
+		httpx.Error(w, http.StatusNotFound, "code_not_found", "兑换码不存在或已被删除")
+		return
+	}
+	if err != nil {
+		s.writeErr(w, err)
+		return
+	}
+	res, err := s.db.Exec(`DELETE FROM codes WHERE code=?`, code)
+	if err != nil {
+		s.writeErr(w, err)
+		return
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		httpx.Error(w, http.StatusNotFound, "code_not_found", "兑换码不存在或已被删除")
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"ok": true, "code": code, "status": status, "used_by": usedBy, "used_at": usedAt,
+	})
+}
+
 // ===== 随机话题（topics）页内快捷上架 =====
 // 与「今日推荐 / 复述总结」同一套页内表单：标题 + 正文 + 小类目 + 最多 3 个彩色标签。
 // 随机话题是内容库本体（不像今日推荐是指针池），因此直接建 topics 记录，上架即可被抽题使用。
