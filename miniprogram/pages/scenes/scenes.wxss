@@ -175,6 +175,28 @@ page {
   color: var(--brand-strong);
   font-weight: 700;
 }
+/* 2026-12-17：仅「小类目行」按钮对齐复述总结 .filter-chip 的尺寸与字体。
+ * 主类目行(.cat-row，非 .cat-row-sub)继续用上面的 .cat-pill，保持现状不变。
+ * 文案绑定在 wxml，一行未动。 */
+.cat-row-sub .cat-pill {
+  min-height: 60rpx;
+  padding: 0 30rpx;
+  box-sizing: border-box;
+  display: flex;
+  justify-content: center;
+  border: 2rpx solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+  line-height: normal;
+}
+.cat-row-sub .cat-pill-on {
+  border-color: var(--brand-strong);
+  background: var(--brand-soft);
+  color: var(--brand-strong);
+  font-weight: 700;
+}
 
 /* ---------- 深翠绿介绍卡（需求 16 改版：单行统计替代双方框，总高约 176rpx） ---------- */
 .bank-hero {
