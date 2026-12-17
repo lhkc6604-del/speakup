@@ -1280,8 +1280,9 @@ func (s *Server) handleDailyPoolPublish(w http.ResponseWriter, r *http.Request) 
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "id": topicID})
 }
 
-// handleDailyPoolBatchPublish 批量上架：接收 items:[{title,tags,tag_colors,...}]，
-// 逐条建无小类目 topic + 入池。单条失败不阻断其它，返回成功数与失败明细。
+// handleDailyPoolBatchPublish 批量上架：接收 items:[{title,hint,tags,tag_colors,...}]，
+// 逐条建无小类目 topic + 入池。hint 为今日推荐方向提示（最多 4 行，选填）。
+// 单条失败不阻断其它，返回成功数与失败明细。
 func (s *Server) handleDailyPoolBatchPublish(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		httpx.Error(w, http.StatusMethodNotAllowed, "method_not_allowed", "不支持的方法")
@@ -1331,8 +1332,13 @@ func (s *Server) handleDailyPoolBatchPublish(w http.ResponseWriter, r *http.Requ
 		}
 		tags, _ := asString(item["tags"])
 		tagColors, _ := asString(item["tag_colors"])
+		hint, _ := asString(item["hint"])
+		// 今日推荐方向提示最多 4 行（与手动表单/随机话题一致），超出截断
+		if hs := strings.Split(strings.ReplaceAll(hint, "\r\n", "\n"), "\n"); len(hs) > 4 {
+			hint = strings.Join(hs[:4], "\n")
+		}
 		res, err := tx.Exec(`INSERT INTO topics (title, body, tags, hint, ref_answer, enabled, sort, category_id, created_at)
-			VALUES (?, ?, ?, ?, ?, 1, 0, 0, ?)`, title, body, tags, "", "", store.NowUTC())
+			VALUES (?, ?, ?, ?, ?, 1, 0, 0, ?)`, title, body, tags, hint, "", store.NowUTC())
 		if err != nil {
 			failed = append(failed, map[string]any{"row": idx + 1, "reason": "建题失败"})
 			continue
@@ -1743,7 +1749,18 @@ func (s *Server) updateDailyPoolTopic(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, http.StatusBadRequest, "bad_module", "不支持的题目类型")
 		return
 	}
-	if _, err := s.db.Exec(`UPDATE `+table+` SET title=?, body=?, tags=? WHERE id=?`,
+	if module == "topic" {
+		// 今日推荐新增 4 个方向提示（2026-12-17）：hint 写回 topics.hint；未提交则保持原值
+		hint, hasHint := mapString(m, "hint")
+		if !hasHint {
+			_ = s.db.QueryRow(`SELECT COALESCE(hint,'') FROM topics WHERE id=?`, refID).Scan(&hint)
+		}
+		if _, err := s.db.Exec(`UPDATE topics SET title=?, body=?, tags=?, hint=? WHERE id=?`,
+			title, body, tags, hint, refID); err != nil {
+			s.writeErr(w, err)
+			return
+		}
+	} else if _, err := s.db.Exec(`UPDATE `+table+` SET title=?, body=?, tags=? WHERE id=?`,
 		title, body, tags, refID); err != nil {
 		s.writeErr(w, err)
 		return
@@ -1761,6 +1778,7 @@ func (s *Server) handleAdminDailyPool(w http.ResponseWriter, r *http.Request) {
 		items, err := s.adminListQuery(`SELECT p.id, p.module, p.ref_id, COALESCE(p.note,'') AS note, p.created_at,
 			COALESCE(tp.title, sp.title, stp.title, '') AS title,
 			COALESCE(tp.tags,'') AS tags,
+			COALESCE(tp.hint,'') AS hint,
 			COALESCE(tp.enabled, sp.enabled, stp.enabled, 0) AS enabled
 			FROM daily_pool p
 			LEFT JOIN topics tp ON p.module='topic' AND tp.id=p.ref_id
