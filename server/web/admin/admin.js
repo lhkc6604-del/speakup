@@ -2651,9 +2651,12 @@
       body =
         '<label class="field"><span>题目标题<i class="req-star">*</i></span>' +
         '<input class="input" id="qtTitle" placeholder="请输入题目标题" value="' + esc(saved ? saved.title : '') + '"></label>' +
-        '<div class="field"><span>方向提示 <em class="qt-hint">(最多 4 行，选填；对应小程序准备页「脑袋空白时的展开方向」的 4 行文字，不填则用默认 4 条)</em></span>' +
-        '<div class="qt-hint-rows">' + poolHintRows + '</div></div>' +
-        '<div class="field"><span>题目标签<i class="req-star">*</i> <em class="qt-hint">(最多 3 个，至少填 1 个)</em></span>' + tagRowsHTML(saved && saved.tags) + '</div>' +
+        '<div class="qt-dual">' +
+        '<div class="qt-dual-col qt-dual-hint"><div class="field"><span>方向提示 <em class="qt-hint">(最多 4 行，选填；对应小程序准备页「脑袋空白时的展开方向」的 4 行文字，不填则用默认 4 条)</em></span>' +
+        '<div class="qt-hint-rows">' + poolHintRows + '</div></div></div>' +
+        '<div class="qt-dual-col qt-dual-tags"><div class="field"><span>题目标签<i class="req-star">*</i> <em class="qt-hint">(最多 3 个，至少填 1 个)</em></span>' +
+        tagRowsHTML(saved && saved.tags) + '</div></div>' +
+        '</div>' +
         '<div class="qt-actions">' + actions + '</div>' +
         '<p class="qt-foot">今日推荐进入专属题池。带 <i class="req-star">*</i> 的字段全部必填：题目标题、题目标签（至少 1 个），缺一项都无法保存或上架；方向提示选填（最多 4 行）。修改已上架题目时，先保存为待更新草稿，预览确认后再发布新版。</p>';
     }
@@ -3890,10 +3893,12 @@
       '<div class="modal-body"><div class="form-error" id="poolEditError" hidden></div>' +
       '<label class="field"><span>题目标题<i class="req-star">*</i></span>' +
       '<input class="input" id="poolEditTitle" placeholder="请输入题目标题" value="' + esc(title) + '"></label>' +
-      '<div class="field"><span>方向提示 <em class="qt-hint">(最多 4 行，选填；对应小程序准备页「脑袋空白时的展开方向」的 4 行文字)</em></span>' +
-      '<div class="qt-hint-rows">' + poolEditHintRows + '</div></div>' +
-      '<div class="field"><span>题目标签<i class="req-star">*</i> <em class="qt-hint">(最多 3 个，至少填 1 个)</em></span>' +
+      '<div class="qt-dual">' +
+      '<div class="qt-dual-col qt-dual-hint"><div class="field"><span>方向提示 <em class="qt-hint">(最多 4 行，选填；对应小程序准备页「脑袋空白时的展开方向」的 4 行文字)</em></span>' +
+      '<div class="qt-hint-rows">' + poolEditHintRows + '</div></div></div>' +
+      '<div class="qt-dual-col qt-dual-tags"><div class="field"><span>题目标签<i class="req-star">*</i> <em class="qt-hint">(最多 3 个，至少填 1 个)</em></span>' +
       tagRows + '</div></div>' +
+      '</div></div>' +
       '<div class="modal-foot">' +
       '<button class="btn ghost" type="button" data-action="close-modal">取消</button>' +
       '<button class="btn primary" type="submit" id="poolEditSave">保存修改</button>' +
