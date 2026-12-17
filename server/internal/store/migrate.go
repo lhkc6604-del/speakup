@@ -363,6 +363,61 @@ var migrations = [][]string{
 	{
 		`ALTER TABLE stories ADD COLUMN emoji TEXT NOT NULL DEFAULT ''`,
 	},
+	// v17 (2026-12-17)：六大场景板块小类目彻底独立。
+	// 原 scene_job 库被六板块共用，改一处全体受影响。加 board 列标记类目归属板块，
+	// 唯一键从 (module,name) 改为 (module,board,name) 允许同名类目分属不同板块。
+	// 数据迁移：原类目归到引用它最多的板块（主板块），其余在用板块插同名副本，
+	// 并把题目 category_id 改指向本板块副本。幂等可重跑。
+	{
+		`CREATE TABLE categories_v17 (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  module TEXT NOT NULL CHECK(module IN ('topic','scene','story','scene_job')),
+  name TEXT NOT NULL,
+  emoji TEXT DEFAULT '',
+  description TEXT DEFAULT '',
+  sort INTEGER DEFAULT 0,
+  enabled INTEGER DEFAULT 1,
+  created_at TEXT NOT NULL,
+  parent_id INTEGER NOT NULL DEFAULT 0,
+  board TEXT NOT NULL DEFAULT '',
+  UNIQUE(module, board, name)
+)`,
+		`INSERT INTO categories_v17 (id, module, name, emoji, description, sort, enabled, created_at, parent_id)
+   SELECT id, module, name, emoji, description, sort, enabled, created_at, parent_id FROM categories`,
+		`DROP TABLE categories`,
+		`ALTER TABLE categories_v17 RENAME TO categories`,
+		// 原类目归主板块（引用最多者），无引用归求职面试
+		`UPDATE categories SET board = COALESCE((
+   SELECT s.category FROM scenes s
+   WHERE s.category_id = categories.id AND s.enabled=1 AND s.category<>''
+   GROUP BY s.category ORDER BY COUNT(*) DESC, s.category LIMIT 1
+ ), '求职面试') WHERE module='scene_job'`,
+		// 非主板块但在用该类目的板块：插同名副本
+		`INSERT INTO categories (module, name, emoji, description, sort, enabled, created_at, parent_id, board)
+   SELECT 'scene_job', c.name, c.emoji, c.description, c.sort, c.enabled, c.created_at, c.parent_id, pair.category
+   FROM (
+     SELECT s.category AS category, s.category_id AS cat_id
+     FROM scenes s JOIN categories c0 ON c0.id=s.category_id
+     WHERE c0.module='scene_job' AND s.enabled=1 AND s.category<>'' AND s.category<>c0.board
+     GROUP BY s.category, s.category_id
+   ) pair
+   JOIN categories c ON c.id=pair.cat_id
+   WHERE NOT EXISTS (
+     SELECT 1 FROM categories x
+     WHERE x.module='scene_job' AND x.name=c.name AND x.board=pair.category
+   )
+   GROUP BY pair.category, c.name`,
+		// 题目 category_id 改指向本板块副本
+		`UPDATE scenes
+   SET category_id = (
+     SELECT x.id FROM categories x
+     WHERE x.module='scene_job' AND x.board=scenes.category
+       AND x.name=(SELECT c.name FROM categories c WHERE c.id=scenes.category_id)
+     LIMIT 1
+   )
+   WHERE enabled=1 AND category<>''
+     AND category_id IN (SELECT id FROM categories WHERE module='scene_job')`,
+	},
 }
 
 // Migrate applies pending migrations transactionally, driven by PRAGMA user_version.

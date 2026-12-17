@@ -428,7 +428,7 @@ var crudColumns = map[string]map[string]string{
 	// PRD v2 批3/批4：小类目通用表（三库各自 ≤10 个，稳定 ID，删前先迁移题目；parent_id 两级化）
 	"categories": {
 		"module": "module", "name": "name", "emoji": "emoji", "description": "description",
-		"parent_id": "parent_id", "enabled": "enabled", "sort": "sort",
+		"parent_id": "parent_id", "enabled": "enabled", "sort": "sort", "board": "board",
 	},
 	"templates": {
 		"name": "name", "formula": "formula", "steps": "steps", "enabled": "enabled",
@@ -654,6 +654,34 @@ func (s *Server) handleAdminContent(w http.ResponseWriter, r *http.Request, tabl
 		if table != "categories" && s.rejectUncategorized(w, table, effCat, effEnabled) {
 			return
 		}
+		if table == "categories" {
+			var cm, cb string
+			_ = s.db.QueryRow(`SELECT module, COALESCE(board,'') FROM categories WHERE id=?`, id).Scan(&cm, &cb)
+			// board 归属校验：body 或 query 带了 board 时必须匹配类目当前归属，防跨板块改名/改属性
+			reqBoard := ""
+			if v, ok := mapString(m, "board"); ok {
+				reqBoard = strings.TrimSpace(v)
+			}
+			if reqBoard == "" {
+				if b := strings.TrimSpace(r.URL.Query().Get("board")); b != "" {
+					reqBoard = b
+				}
+			}
+			if reqBoard != "" && reqBoard != cb {
+				httpx.Error(w, http.StatusForbidden, "board_mismatch", "小类目不属于当前板块")
+				return
+			}
+			// 改名不能与同库同板块下另一类目重名（唯一键 module,board,name 的友好校验）
+			if nv, ok := mapString(m, "name"); ok && strings.TrimSpace(nv) != "" {
+				var dup int64
+				_ = s.db.QueryRow(`SELECT id FROM categories WHERE module=? AND COALESCE(board,'')=? AND name=? AND id<>?`,
+					cm, cb, strings.TrimSpace(nv), id).Scan(&dup)
+				if dup > 0 {
+					httpx.Error(w, http.StatusConflict, "duplicate_name", "本板块已有同名小类目")
+					return
+				}
+			}
+		}
 		if table == "scenes" {
 			effSub := curSub
 			if v, ok := mapInt(m, "sub_category_id"); ok {
@@ -772,6 +800,9 @@ func (s *Server) handleAdminContent(w http.ResponseWriter, r *http.Request, tabl
 			httpx.Error(w, http.StatusBadRequest, "invalid_module", "module 必须是 topic/story/scene/scene_job")
 			return
 		}
+		// board（可选）：scene_job 小类目按板块隔离，查重与限额都限定在同一 board 内
+		board, _ := mapString(m, "board")
+		board = strings.TrimSpace(board)
 		if name, _ := mapString(m, "name"); name == "" {
 			httpx.Error(w, http.StatusBadRequest, "missing_name", "name 必填")
 			return
@@ -781,7 +812,7 @@ func (s *Server) handleAdminContent(w http.ResponseWriter, r *http.Request, tabl
 			name = strings.TrimSpace(name)
 			var existID int64
 			var existEnabled int
-			err := s.db.QueryRow(`SELECT id, COALESCE(enabled,1) FROM categories WHERE module=? AND name=?`, mod, name).
+			err := s.db.QueryRow(`SELECT id, COALESCE(enabled,1) FROM categories WHERE module=? AND name=? AND COALESCE(board,'')=?`, mod, name, board).
 				Scan(&existID, &existEnabled)
 			if err == nil {
 				if existEnabled == 1 {
@@ -800,7 +831,7 @@ func (s *Server) handleAdminContent(w http.ResponseWriter, r *http.Request, tabl
 		}
 		var n int
 		// 只统计启用中的小类目：删掉（停用）的小类目不再占名额，删了就能加新的
-		if err := s.db.QueryRow(`SELECT COUNT(1) FROM categories WHERE module=? AND COALESCE(enabled,1)=1`, mod).Scan(&n); err == nil && n >= 10 {
+		if err := s.db.QueryRow(`SELECT COUNT(1) FROM categories WHERE module=? AND COALESCE(board,'')=? AND COALESCE(enabled,1)=1`, mod, board).Scan(&n); err == nil && n >= 10 {
 			httpx.Error(w, http.StatusConflict, "category_limit", "每个板块最多 10 个启用中的小类目，可先删除不用的再加（PRD v2 §3）")
 			return
 		}
@@ -1864,9 +1895,18 @@ func (s *Server) handleAdminCategories(w http.ResponseWriter, r *http.Request) {
 		if mod := strings.TrimSpace(r.URL.Query().Get("module")); mod != "" {
 			switch mod {
 			case "topic", "scene", "story", "scene_job":
-				items, lerr := s.adminListQuery(`SELECT id, module, name, COALESCE(emoji,'') AS emoji, COALESCE(description,'') AS description,
-					COALESCE(parent_id,0) AS parent_id, COALESCE(enabled,1) AS enabled, COALESCE(sort,0) AS sort, created_at FROM categories
-					WHERE module=? ORDER BY parent_id, sort, id`, mod)
+				// board 参数（可选）：六场景板块小类目按 board 隔离；不传则返回该库全部。
+				q := `SELECT id, module, name, COALESCE(emoji,'') AS emoji, COALESCE(description,'') AS description,
+					COALESCE(parent_id,0) AS parent_id, COALESCE(enabled,1) AS enabled, COALESCE(sort,0) AS sort,
+					COALESCE(board,'') AS board, created_at FROM categories
+					WHERE module=?`
+				args := []any{mod}
+				if b, ok := r.URL.Query()["board"]; ok {
+					q += ` AND COALESCE(board,'')=?`
+					args = append(args, strings.TrimSpace(b[0]))
+				}
+				q += ` ORDER BY parent_id, sort, id`
+				items, lerr := s.adminListQuery(q, args...)
 				s.adminWriteList(w, "categories", items, lerr)
 				return
 			default:
@@ -1886,9 +1926,14 @@ func (s *Server) handleAdminCategoryDelete(w http.ResponseWriter, r *http.Reques
 		httpx.Error(w, http.StatusBadRequest, "bad_id", "无效的 id")
 		return
 	}
-	var module string
-	if err := s.db.QueryRow(`SELECT module FROM categories WHERE id=?`, id).Scan(&module); err != nil {
+	var module, curBoard string
+	if err := s.db.QueryRow(`SELECT module, COALESCE(board,'') FROM categories WHERE id=?`, id).Scan(&module, &curBoard); err != nil {
 		httpx.Error(w, http.StatusNotFound, "not_found", "记录不存在")
+		return
+	}
+	// board 归属校验（可选）：传了 board 时必须匹配，防止跨板块删除
+	if b, ok := r.URL.Query()["board"]; ok && strings.TrimSpace(b[0]) != curBoard {
+		httpx.Error(w, http.StatusForbidden, "board_mismatch", "小类目不属于当前板块")
 		return
 	}
 	inUse := map[string]string{
@@ -2477,13 +2522,17 @@ func sceneBoardOf(m map[string]any) string {
 	return name
 }
 
-// sceneJobCategoryFrom 解析求职面试小类目：category_id 优先，其次 category 名称（只认 scene_job 库）。
-// (id, "") 可用；(0, "") 表示未带；(0, msg) 表示不合法。
-func (s *Server) sceneJobCategoryFrom(m map[string]any) (int64, string) {
+// sceneJobCategoryFrom 解析场景板块小类目：category_id 优先，其次 category 名称（只认 scene_job 库、指定板块）。
+// board 为空时兼容旧调用（不按板块过滤）。(id, "") 可用；(0, "") 表示未带；(0, msg) 表示不合法。
+func (s *Server) sceneJobCategoryFrom(m map[string]any, board string) (int64, string) {
+	board = strings.TrimSpace(board)
 	if v, ok := mapInt(m, "category_id"); ok && v > 0 {
-		var mod string
-		if err := s.db.QueryRow(`SELECT module FROM categories WHERE id=?`, v).Scan(&mod); err != nil || mod != "scene_job" {
-			return 0, "小类目不存在或不属于求职面试"
+		var mod, catBoard string
+		if err := s.db.QueryRow(`SELECT module, COALESCE(board,'') FROM categories WHERE id=?`, v).Scan(&mod, &catBoard); err != nil || mod != "scene_job" {
+			return 0, "小类目不存在或不属于场景板块"
+		}
+		if board != "" && catBoard != board {
+			return 0, "小类目不属于当前板块"
 		}
 		return int64(v), ""
 	}
@@ -2496,18 +2545,28 @@ func (s *Server) sceneJobCategoryFrom(m map[string]any) (int64, string) {
 		return 0, ""
 	}
 	var id int64
-	if err := s.db.QueryRow(`SELECT id FROM categories WHERE module='scene_job' AND name=? ORDER BY enabled DESC LIMIT 1`, name).Scan(&id); err != nil {
+	var err error
+	if board != "" {
+		err = s.db.QueryRow(`SELECT id FROM categories WHERE module='scene_job' AND name=? AND COALESCE(board,'')=? ORDER BY enabled DESC LIMIT 1`, name, board).Scan(&id)
+	} else {
+		err = s.db.QueryRow(`SELECT id FROM categories WHERE module='scene_job' AND name=? ORDER BY enabled DESC LIMIT 1`, name).Scan(&id)
+	}
+	if err != nil {
 		return 0, "小类目「" + name + "」不存在"
 	}
 	return id, ""
 }
 
-// batchSceneJobCategory 批量上架用：名称未收录时自动建类目（scene_job 库上限 10 个启用）。
-func (s *Server) batchSceneJobCategory(tx *sql.Tx, item map[string]any) (int64, string) {
+// batchSceneJobCategory 批量上架用：名称未收录时自动建类目（每板块上限 10 个启用）。
+func (s *Server) batchSceneJobCategory(tx *sql.Tx, item map[string]any, board string) (int64, string) {
+	board = strings.TrimSpace(board)
 	if v, ok := mapInt(item, "category_id"); ok && v > 0 {
-		var mod string
-		if err := tx.QueryRow(`SELECT module FROM categories WHERE id=?`, v).Scan(&mod); err != nil || mod != "scene_job" {
+		var mod, catBoard string
+		if err := tx.QueryRow(`SELECT module, COALESCE(board,'') FROM categories WHERE id=?`, v).Scan(&mod, &catBoard); err != nil || mod != "scene_job" {
 			return 0, "小类目不存在"
+		}
+		if board != "" && catBoard != board {
+			return 0, "小类目不属于当前板块"
 		}
 		return int64(v), ""
 	}
@@ -2520,16 +2579,26 @@ func (s *Server) batchSceneJobCategory(tx *sql.Tx, item map[string]any) (int64, 
 		return 0, "未选择小类目"
 	}
 	var id int64
-	if err := tx.QueryRow(`SELECT id FROM categories WHERE module='scene_job' AND name=? ORDER BY enabled DESC LIMIT 1`, name).Scan(&id); err == nil {
+	var err error
+	if board != "" {
+		err = tx.QueryRow(`SELECT id FROM categories WHERE module='scene_job' AND name=? AND COALESCE(board,'')=? ORDER BY enabled DESC LIMIT 1`, name, board).Scan(&id)
+	} else {
+		err = tx.QueryRow(`SELECT id FROM categories WHERE module='scene_job' AND name=? ORDER BY enabled DESC LIMIT 1`, name).Scan(&id)
+	}
+	if err == nil {
 		return id, ""
 	}
 	var n int
-	_ = tx.QueryRow(`SELECT COUNT(1) FROM categories WHERE module='scene_job' AND COALESCE(enabled,1)=1`).Scan(&n)
+	if board != "" {
+		_ = tx.QueryRow(`SELECT COUNT(1) FROM categories WHERE module='scene_job' AND COALESCE(board,'')=? AND COALESCE(enabled,1)=1`, board).Scan(&n)
+	} else {
+		_ = tx.QueryRow(`SELECT COUNT(1) FROM categories WHERE module='scene_job' AND COALESCE(enabled,1)=1`).Scan(&n)
+	}
 	if n >= 10 {
 		return 0, "小类目已达上限 10 个"
 	}
-	res, ierr := tx.Exec(`INSERT INTO categories (module, name, emoji, description, sort, enabled, created_at)
-		VALUES ('scene_job', ?, '', '', ?, 1, ?)`, name, n+1, store.NowUTC())
+	res, ierr := tx.Exec(`INSERT INTO categories (module, name, emoji, description, sort, enabled, created_at, board)
+		VALUES ('scene_job', ?, '', '', ?, 1, ?)`, name, n+1, store.NowUTC(), board)
 	if ierr != nil {
 		return 0, "小类目创建失败"
 	}
@@ -2566,7 +2635,7 @@ func (s *Server) handleSceneQuickPublish(w http.ResponseWriter, r *http.Request)
 		httpx.Error(w, http.StatusBadRequest, "bad_body", "正文不能为空")
 		return
 	}
-	catID, catErr := s.sceneJobCategoryFrom(m)
+	catID, catErr := s.sceneJobCategoryFrom(m, sceneBoardOf(m))
 	if catErr != "" {
 		httpx.Error(w, http.StatusBadRequest, "bad_category", catErr)
 		return
@@ -2630,7 +2699,7 @@ func (s *Server) updateSceneQuick(w http.ResponseWriter, r *http.Request) {
 	}
 	var curCat int64
 	_ = s.db.QueryRow(`SELECT COALESCE(category_id,0) FROM scenes WHERE id=?`, id).Scan(&curCat)
-	catID, catErr := s.sceneJobCategoryFrom(m)
+	catID, catErr := s.sceneJobCategoryFrom(m, sceneBoardOf(m))
 	if catErr != "" {
 		httpx.Error(w, http.StatusBadRequest, "bad_category", catErr)
 		return
@@ -2727,7 +2796,7 @@ func (s *Server) handleSceneBatchPublish(w http.ResponseWriter, r *http.Request)
 			failed = append(failed, map[string]any{"row": idx + 1, "reason": "正文为空"})
 			continue
 		}
-		catID, catReason := s.batchSceneJobCategory(tx, item)
+		catID, catReason := s.batchSceneJobCategory(tx, item, board)
 		if catReason != "" {
 			failed = append(failed, map[string]any{"row": idx + 1, "reason": catReason})
 			continue
@@ -2947,6 +3016,8 @@ func (s *Server) handleCategoryReorder(w http.ResponseWriter, r *http.Request) {
 	if parent < 0 {
 		parent = 0
 	}
+	board, _ := mapString(m, "board")
+	board = strings.TrimSpace(board)
 	raw, exists := m["ids"]
 	if !exists {
 		httpx.Error(w, http.StatusBadRequest, "bad_ids", "缺少 ids")
@@ -2991,14 +3062,14 @@ func (s *Server) handleCategoryReorder(w http.ResponseWriter, r *http.Request) {
 		s.writeErr(w, err)
 		return
 	}
-	// 归属校验：所有 id 必须都在同一库、同一层级，避免跨库/跨级调序
+	// 归属校验：所有 id 必须都在同一库、同一层级、同一 board，避免跨库/跨级/跨板块调序
 	for _, id := range ids {
-		var cm string
+		var cm, cb string
 		var cp int64
-		if err := tx.QueryRow(`SELECT module, COALESCE(parent_id,0) FROM categories WHERE id=?`, id).
-			Scan(&cm, &cp); err != nil || cm != module || cp != int64(parent) {
+		if err := tx.QueryRow(`SELECT module, COALESCE(board,''), COALESCE(parent_id,0) FROM categories WHERE id=?`, id).
+			Scan(&cm, &cb, &cp); err != nil || cm != module || cp != int64(parent) || cb != board {
 			tx.Rollback()
-			httpx.Error(w, http.StatusBadRequest, "bad_scope", "类目 id 与库/层级不匹配")
+			httpx.Error(w, http.StatusBadRequest, "bad_scope", "类目 id 与库/层级/板块不匹配")
 			return
 		}
 	}

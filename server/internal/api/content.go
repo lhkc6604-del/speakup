@@ -693,9 +693,10 @@ func (s *Server) enabledSceneCategories() ([]sceneCategoryView, error) {
 
 // enabledCategories 按库返回前台可见的小类目（PRD v2 §3/§9：空类目只在后台可见，前台隐藏）。
 // module ∈ topic/story/scene/scene_job；scene=六大板块（按 scenes.category 名称匹配），
-// scene_job=六场景共用小类目库（按 scenes.category_id 匹配）；parentID>0 取 scene 库二级小类目。
+// scene_job=场景板块小类目库（按 scenes.category_id 匹配，board 隔离各板块）；parentID>0 取 scene 库二级小类目。
 // 可见 = enabled=1 且该层至少有一条已上架题目归属（scene 大类按 scenes.category 名称，scene_job 小类按 scenes.category_id）。
-func (s *Server) enabledCategories(module string, parentID int64) ([]map[string]any, error) {
+// board 非空时（仅对 scene_job 生效）额外按小类目归属板块过滤，实现六板块小类目互不影响。
+func (s *Server) enabledCategories(module string, parentID int64, board string) ([]map[string]any, error) {
 	exists := map[string]string{
 		"topic":     "(SELECT COUNT(1) FROM topics t WHERE t.category_id=c.id AND t.enabled=1) > 0",
 		"scene":     "(SELECT COUNT(1) FROM scenes s WHERE s.category=c.name AND s.enabled=1) > 0",
@@ -708,10 +709,16 @@ func (s *Server) enabledCategories(module string, parentID int64) ([]map[string]
 	if module == "scene" && parentID > 0 {
 		exists = "(SELECT COUNT(1) FROM scenes s WHERE s.sub_category_id=c.id AND s.enabled=1) > 0"
 	}
-	rows, err := s.db.Query(`SELECT c.id, c.name, COALESCE(c.emoji,''), COALESCE(c.description,'')
+	q := `SELECT c.id, c.name, COALESCE(c.emoji,''), COALESCE(c.description,'')
 		FROM categories c
-		WHERE c.module=? AND c.enabled=1 AND c.parent_id=? AND `+exists+`
-		ORDER BY c.sort, c.id`, module, parentID)
+		WHERE c.module=? AND c.enabled=1 AND c.parent_id=? AND `+exists
+	args := []any{module, parentID}
+	if module == "scene_job" && strings.TrimSpace(board) != "" {
+		q += ` AND COALESCE(c.board,'')=?`
+		args = append(args, strings.TrimSpace(board))
+	}
+	q += ` ORDER BY c.sort, c.id`
+	rows, err := s.db.Query(q, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -742,12 +749,13 @@ func (s *Server) handleCategories(w http.ResponseWriter, r *http.Request, u *sto
 	if v, err := parsePositive(r.URL.Query().Get("parent")); err == nil {
 		parent = v
 	}
-	cats, err := s.enabledCategories(module, parent)
+	board := strings.TrimSpace(r.URL.Query().Get("board"))
+	cats, err := s.enabledCategories(module, parent, board)
 	if err != nil {
 		s.writeErr(w, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, map[string]any{"module": module, "parent": parent, "categories": cats})
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"module": module, "parent": parent, "board": board, "categories": cats})
 }
 
 // handleSceneCategories serves the enabled scene-grid categories to the mini-program.
