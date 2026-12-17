@@ -1753,7 +1753,11 @@ func (s *Server) updateDailyPoolTopic(w http.ResponseWriter, r *http.Request) {
 		// 今日推荐新增 4 个方向提示（2026-12-17）：hint 写回 topics.hint；未提交则保持原值
 		hint, hasHint := mapString(m, "hint")
 		if !hasHint {
-			_ = s.db.QueryRow(`SELECT COALESCE(hint,'') FROM topics WHERE id=?`, refID).Scan(&hint)
+			// P2-1（轮前审查）：回读现值出错要报错返回，不能静默丢错后把空 hint 写库
+			if err := s.db.QueryRow(`SELECT COALESCE(hint,'') FROM topics WHERE id=?`, refID).Scan(&hint); err != nil {
+				s.writeErr(w, err)
+				return
+			}
 		}
 		if _, err := s.db.Exec(`UPDATE topics SET title=?, body=?, tags=?, hint=? WHERE id=?`,
 			title, body, tags, hint, refID); err != nil {
