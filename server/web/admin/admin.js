@@ -3376,9 +3376,9 @@
           '<td class="nowrap">' + (dCat
             ? '<span class="tag-badge" style="background:#C3DCF2">' + esc(dCat) + '</span>'
             : '<span class="muted">未归类</span>') + '</td>',
-          // 六个场景板块草稿行同步补「开场白」列，与正式行对齐；复述总结不加，避免列数错位
+          // 六个场景板块草稿行同步补「场景描述」列（草稿的正文存 d.body），与正式行对齐；复述总结不加，避免列数错位
           (isSceneBoardKey(key)
-            ? '<td class="nowrap"><span class="muted">' + (d.opener ? esc(truncate(d.opener, 40)) : '—') + '</span></td>'
+            ? '<td class="nowrap"><span class="muted">' + (d.body ? esc(truncate(d.body, 40)) : '—') + '</span></td>'
             : ''),
           '<td class="nowrap muted">' + esc(qs.filter(Boolean).length) + '</td>',
           '<td class="nowrap muted">—</td>'
@@ -3531,8 +3531,8 @@
     }).join('');
   }
 
-  // 复述总结 / 求职面试 共用的列表列：标题 / 小类目 / 开场白 / 引导讲述关键点数量 / 创建时间
-  // 2026-12-12：六个场景板块列表新增「开场白」列，展示 opener（对方会问的内容）；复述总结走 RESOURCES.stories.columns，不受影响。
+  // 复述总结 / 求职面试 共用的列表列：标题 / 小类目 / 场景描述 / 引导讲述关键点数量 / 创建时间
+  // 2026-12-17：第三列由「开场白」改为「场景描述」，展示 description（草稿为 body）；复述总结走 RESOURCES.stories.columns，不受影响。
   function storyLikeColumns() {
     return [
       { label: '标题', render: function (it) { return '<b>' + esc(it.title) + '</b>'; } },
@@ -3548,9 +3548,10 @@
         }
       },
       {
-        label: '开场白', render: function (it) {
-          return it.opener
-            ? '<span class="muted">' + esc(truncate(it.opener, 40)) + '</span>'
+        // 2026-12-17：这一列由「开场白」改为「场景描述」，展示 description（与小程序题卡小字同口径）
+        label: '场景描述', render: function (it) {
+          return it.description
+            ? '<span class="muted">' + esc(truncate(it.description, 40)) + '</span>'
             : '<span class="muted">—</span>';
         }
       },
