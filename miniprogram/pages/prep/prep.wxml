@@ -68,7 +68,7 @@
 
   <view class="card" wx:if="{{directions.length}}">
     <view class="card-title">脑袋空白时的展开方向</view>
-    <view class="dir" wx:for="{{directions}}" wx:key="*this">
+    <view class="dir" wx:for="{{directions}}" wx:key="index">
       <text class="dir-check">✓</text>
       <text class="dir-text">{{item}}</text>
     </view>
