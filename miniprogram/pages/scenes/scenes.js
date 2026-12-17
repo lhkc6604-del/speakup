@@ -201,12 +201,15 @@ Page({
     })
   },
 
-  /** 六场景共用 scene_job 小类目库：与后台「小类目」下拉同源，按 scenes.category_id 过滤 */
+  /** 场景板块独立小类目：与后台「小类目」下拉同源，按 board(=板块名) 隔离，按 scenes.category_id 过滤 */
   loadJobCats() {
     const that = this
     if (this._unloaded) return
+    const SCENE_BOARDS = ['求职面试', '职场沟通', '公开表达', '日常聊天', '商务对接', '冲突处理']
+    const cat = that.data.catLabel
+    const board = SCENE_BOARDS.indexOf(cat) >= 0 ? cat : ''
     api
-      .categories('scene_job')
+      .categories('scene_job', null, null, board)
       .then((res) => {
         if (that._unloaded) return
         that.setData({ subCats: (res && res.categories) || [], subId: 0 })

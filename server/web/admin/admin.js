@@ -2379,6 +2379,9 @@
   function isSceneJobView() { return isSceneBoardKey(state.view); }
   function isStoryView() { return state.view === 'stories' || isSceneJobView(); }
   function storyCatModule() { return isSceneJobView() ? 'scene_job' : 'story'; }
+  // 场景板块小类目归属：六板块各自独立，board=板块中文名（与 scenes.category 一致）。
+  // 复述总结等其它库返回空串（不按 board 过滤，保持原行为）。
+  function storyCatBoard() { return isSceneJobView() ? storyBoardName() : ''; }
   function storyPublishApi() { return isSceneJobView() ? '/admin/api/scenes/publish' : '/admin/api/stories/publish'; }
   function storyBatchApi() { return isSceneJobView() ? '/admin/api/scenes/batch-publish' : '/admin/api/stories/batch-publish'; }
   function storyLibName() {
@@ -2398,11 +2401,15 @@
   var storyCategories = null;
   var allStoryCategories = null;
   var _storyCatModule = '';
+  var _storyCatBoard = '';
   async function ensureStoryCategories(force) {
     var mod = storyCatModule();
-    if (allStoryCategories && !force && _storyCatModule === mod) return storyCategories;
+    var board = storyCatBoard();
+    if (allStoryCategories && !force && _storyCatModule === mod && _storyCatBoard === board) return storyCategories;
     try {
-      var res = await api('/admin/api/categories?module=' + mod);
+      var qs = '?module=' + encodeURIComponent(mod);
+      if (board) qs += '&board=' + encodeURIComponent(board);
+      var res = await api('/admin/api/categories' + qs);
       var arr = (res && (res.items || res.categories)) || [];
       var sorted = arr.slice().sort(function (a, b) {
         return (Number(a.sort) || 0) - (Number(b.sort) || 0) || Number(a.id) - Number(b.id);
@@ -2414,6 +2421,7 @@
       storyCategories = [];
     }
     _storyCatModule = mod;
+    _storyCatBoard = board;
     return storyCategories;
   }
   function storyCategoryOptions(selectedId) {
@@ -3086,7 +3094,10 @@
     var box = $('#catManageList');
     if (!box) return;
     try {
-      var res = await api('/admin/api/categories?module=' + storyCatModule());
+      var qs = '?module=' + encodeURIComponent(storyCatModule());
+      var bd = storyCatBoard();
+      if (bd) qs += '&board=' + encodeURIComponent(bd);
+      var res = await api('/admin/api/categories' + qs);
       var list = (res && (res.items || res.categories)) || [];
       list.sort(function (a, b) {
         return (Number(a.sort) || 0) - (Number(b.sort) || 0) || Number(a.id) - Number(b.id);
@@ -3116,19 +3127,21 @@
     if (!nv) { showToast('请输入小类目名称', true); return; }
     try {
       var catMod = storyCatModule();
-      var all = await api('/admin/api/categories?module=' + catMod);
+      var catBoard = storyCatBoard();
+      var qs0 = '?module=' + encodeURIComponent(catMod);
+      if (catBoard) qs0 += '&board=' + encodeURIComponent(catBoard);
+      var all = await api('/admin/api/categories' + qs0);
       var list = (all && (all.items || all.categories)) || [];
       var same = list.filter(function (c) { return String(c.name) === nv; })[0];
       var newId = 0;
       if (same) {
-        await api('/admin/api/categories/' + same.id, { method: 'PUT', body: { name: nv, enabled: 1 } });
+        await api('/admin/api/categories/' + same.id + '?board=' + encodeURIComponent(catBoard), { method: 'PUT', body: { name: nv, enabled: 1, board: catBoard } });
         newId = Number(same.id) || 0;
         showToast('该小类目已存在，已启用并选中');
       } else {
-        var created = await api('/admin/api/categories', {
-          method: 'POST',
-          body: { module: catMod, name: nv, sort: list.length + 1, enabled: 1 }
-        });
+        var body0 = { module: catMod, name: nv, sort: list.length + 1, enabled: 1 };
+        if (catBoard) body0.board = catBoard;
+        var created = await api('/admin/api/categories', { method: 'POST', body: body0 });
         newId = Number((created && created.id) || ((created && created.item) || {}).id) || 0;
         showToast('已添加小类目：' + nv);
       }
@@ -5765,20 +5778,21 @@
     var me = all.filter(function (c) { return Number(c.id) === dragId; })[0];
     var mod = me ? me.module : storyCatModule();
     var parent = me ? Number(me.parent_id || 0) : 0;
-    // 只提交同库同层的可拖类目（含停用），按 DOM 当前顺序；已删/别的层不参与，避免后端 bad_scope
+    var board = me ? (me.board || '') : storyCatBoard();
+    // 只提交同库同板块同层的可拖类目（含停用），按 DOM 当前顺序；别的板块/层不参与，避免后端 bad_scope
     var byId = {};
     all.forEach(function (c) { byId[Number(c.id)] = c; });
     var ids = Array.prototype.map.call(document.querySelectorAll('.filter-bar .fbtn-cat[data-cat-id]'), function (el) {
       return Number(el.getAttribute('data-cat-id'));
     }).filter(function (id) {
       var c = byId[id];
-      return c && c.module === mod && Number(c.parent_id || 0) === parent;
+      return c && c.module === mod && Number(c.parent_id || 0) === parent && (c.board || '') === board;
     });
     if (ids.length < 2) return;
     try {
       await api('/admin/api/categories/reorder', {
         method: 'POST',
-        body: { module: mod, parent: parent, ids: ids }
+        body: { module: mod, parent: parent, board: board, ids: ids }
       });
       if (storyCatModule() !== mod) return; // 保存在途切了板块：服务端已落库，跳过内存重排防跨库污染（对抗审查 P1）
       // 同步内存顺序（全量集合），切筛选/重绘后仍保持；再同步派生启用集合
@@ -6227,12 +6241,15 @@
             var inp = row ? row.querySelector('.cat-name') : null;
             var nm = inp ? (inp.value || '').trim() : '';
             if (!nm) { showToast('名称不能为空', true); return; }
-            await api('/admin/api/categories/' + rid, { method: 'PUT', body: { name: nm } });
-            showToast('已改名，相关题目会自动显示新名称');
+            var rBoard = storyCatBoard();
+            await api('/admin/api/categories/' + rid + (rBoard ? '?board=' + encodeURIComponent(rBoard) : ''),
+              { method: 'PUT', body: { name: nm, board: rBoard } });
+            showToast('已改名，本板块相关题目会自动显示新名称');
           } else {
             var did2 = el.getAttribute('data-id');
-            if (!window.confirm('确定删除这个小类目？若还有题目在使用，删除会被拒绝。')) return;
-            await api('/admin/api/categories/' + did2, { method: 'DELETE' });
+            if (!window.confirm('确定删除这个小类目？若本板块还有题目在使用，删除会被拒绝。')) return;
+            var dBoard = storyCatBoard();
+            await api('/admin/api/categories/' + did2 + (dBoard ? '?board=' + encodeURIComponent(dBoard) : ''), { method: 'DELETE' });
             showToast('小类目已删除');
           }
           await refreshStoryCategorySelects(0);

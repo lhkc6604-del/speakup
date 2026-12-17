@@ -720,10 +720,11 @@ const api = {
   },
   // 小类目（PRD v2 §3 批3）：服务端已滤空类目；module ∈ topic/story/scene；
   // 批4 场景库两级化：parent 传大类 ID 拉二级小类目
-  categories(module, parent, opt) {
+  categories(module, parent, opt, board) {
     const q = {}
     if (module) q.module = module
     if (parent) q.parent = String(parent)
+    if (board) q.board = board
     return cachedGet('/v1/categories', Object.keys(q).length ? q : null, TTL_CONTENT, opt)
   },
   nextEncouragement() {
