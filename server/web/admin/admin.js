@@ -3715,11 +3715,16 @@
         (catSrc || []).forEach(function (c) {
           if (c.name && catOrder.indexOf(c.name) < 0) catOrder.push(c.name);
         });
+        // 空类目（没有任何题目归属）不显示在筛选栏；仍保留在「现有小类目」管理面板，可改名/删除/拖动。
+        var catUsed = {};
         items.forEach(function (x) {
           var nm = storyCatLabelOf(x);
+          if (nm) catUsed[nm] = true;
           if (nm && catOrder.indexOf(nm) < 0) catOrder.push(nm);
         });
-        catBtns = '<span class="fdivider"></span>' + catOrder.map(function (nm) {
+        catBtns = '<span class="fdivider"></span>' + catOrder.filter(function (nm) {
+          return !!catUsed[nm];
+        }).map(function (nm) {
           // 拖拽调序：类目表中存在同名项（含停用）即带 id 且可拖；只有题目里出现、类目表已删的名字不可拖
           var hit = (catSrc || []).filter(function (c) { return c.name === nm; })[0];
           var catId = hit ? Number(hit.id) : 0;
