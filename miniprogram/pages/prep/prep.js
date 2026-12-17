@@ -16,6 +16,18 @@ const theme = require('../../utils/theme')
 
 const TOPIC_COUNTDOWN = 60 // 2026-12-07 拍板：随机话题准备 60 秒
 
+// 准备页「脑袋空白时的展开方向」：优先用后台配置的方向提示（最多 4 行），
+// 没配置时回退默认 4 条；✓ 前缀固定，只替换文字（2026-12-17 龙哥需求）
+function directionsOf(snap) {
+  if (!snap || snap.module !== 'topic') return []
+  const lines = String(snap.hint || '')
+    .split(/\r?\n/)
+    .map((x) => x.trim())
+    .filter(Boolean)
+    .slice(0, 4)
+  return lines.length ? lines : copy.PREP_DIRECTIONS
+}
+
 Page({
   data: {
     themeCls: '', // 主题类（竹青/墨夜/日光白）· 首帧快照，避免闪白闪黑
@@ -125,7 +137,7 @@ Page({
         snap = Object.assign({}, snap, { source: 'daily' })
         session.setPractice(snap)
       }
-      this.setData({ snapshot: snap, loading: false, failed: false })
+      this.setData({ snapshot: snap, loading: false, failed: false, directions: directionsOf(snap) })
       this.applySceneMeta(snap)
       this.startCountdown()
       this.loadScenePool()
@@ -151,7 +163,7 @@ Page({
           snapOut = Object.assign({}, snapOut, { source: 'daily' })
         }
         session.setPractice(snapOut)
-        that.setData({ snapshot: snapOut, loading: false, failed: false })
+        that.setData({ snapshot: snapOut, loading: false, failed: false, directions: directionsOf(snapOut) })
         that.applySceneMeta(snapOut)
         that.startCountdown()
         that.loadScenePool()
