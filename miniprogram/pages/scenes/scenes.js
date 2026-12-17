@@ -259,9 +259,11 @@ Page({
   /** 分批渲染窗口（需求 11）：batch 批 × PAGE 条，末批取剩余项；筛选切换从首批重载 */
   _renderBatch(batch) {
     const matched = this._matched || []
-    const rows = matched.slice(0, batch * PAGE).map((s) => ({
+    // 序号按「当前筛选结果」重新从 1 编号：点任意小类目/状态/搜索后都是独立的 1,2,3...，
+    // 不沿用后台全局 sort 序号（避免用户看到 3、7、12 这种跳号影响感官）。题目先后仍按后台顺序。
+    const rows = matched.slice(0, batch * PAGE).map((s, idx) => ({
       id: s.id,
-      no: s.no || 0,
+      no: idx + 1,
       title: s.title,
       preview: s.preview,
       category: s.category,
