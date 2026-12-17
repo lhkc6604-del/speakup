@@ -856,6 +856,21 @@ func (s *Server) handleAdminContent(w http.ResponseWriter, r *http.Request, tabl
 		return
 	}
 	id, _ := res.LastInsertId()
+	// 上架题目（enabled!=0）到某小类目时，若该类目停用则自动启用，避免「有新题却隐藏」。
+	if catID, ok := mapInt(m, "category_id"); ok && catID > 0 {
+		enabled := 1
+		if v, ok := mapInt(m, "enabled"); ok {
+			enabled = v
+		}
+		if enabled != 0 {
+			if mod := categoryModuleOf(table); mod != "" {
+				if table == "scenes" {
+					mod = "scene_job" // 场景板块的小类目库是 scene_job，而非 scene（scene 是板块大类）
+				}
+				s.activateCategoryOnWrite(mod, int64(catID))
+			}
+		}
+	}
 	// scenes 的 category 文本与 category_id 同步（C 端兼容渲染旧字段）
 	if table == "scenes" {
 		if v, ok := mapInt(m, "category_id"); ok && v > 0 {
@@ -1512,6 +1527,7 @@ func (s *Server) handleStoryQuickPublish(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	id, _ := res.LastInsertId()
+	s.activateCategoryOnWrite("story", catID)
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "id": id, "category_id": catID})
 }
 
@@ -1579,6 +1595,7 @@ func (s *Server) updateStoryQuick(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, http.StatusNotFound, "not_found", "故事不存在")
 		return
 	}
+	s.activateCategoryOnWrite("story", catID)
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "id": id})
 }
 
@@ -1687,6 +1704,7 @@ func (s *Server) handleStoryBatchPublish(w http.ResponseWriter, r *http.Request)
 			failed = append(failed, map[string]any{"row": idx + 1, "reason": "写入失败"})
 			continue
 		}
+		_, _ = tx.Exec(`UPDATE categories SET enabled=1 WHERE id=? AND module='story'`, catID)
 		created++
 	}
 	if err := tx.Commit(); err != nil {
@@ -1876,6 +1894,16 @@ func (s *Server) handleAdminCategories(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	s.handleAdminContent(w, r, "categories")
+}
+
+// activateCategoryOnWrite 题目上架到某小类目时，若该类目处于停用态则自动启用。
+// 限定 module 归属，避免 id 误命中其它库的类目。用于根治「停用类目里进了新题却仍隐藏」的问题。
+// 仅在实际写入 enabled=1 的题目成功后调用；草稿/下架路径不调用。
+func (s *Server) activateCategoryOnWrite(module string, categoryID int64) {
+	if categoryID <= 0 {
+		return
+	}
+	_, _ = s.db.Exec(`UPDATE categories SET enabled=1 WHERE id=? AND module=?`, categoryID, module)
 }
 
 // handleAdminCategoryDelete PRD §9：删除含题目的小类目之前，必须先将所有题目迁移到其他小类目。
@@ -2311,6 +2339,7 @@ func (s *Server) handleTopicQuickPublish(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	id, _ := res.LastInsertId()
+	s.activateCategoryOnWrite("topic", catID)
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "id": id, "category_id": catID})
 }
 
@@ -2450,6 +2479,7 @@ func (s *Server) handleTopicBatchPublish(w http.ResponseWriter, r *http.Request)
 			failed = append(failed, map[string]any{"row": idx + 1, "reason": "写入失败"})
 			continue
 		}
+		_, _ = tx.Exec(`UPDATE categories SET enabled=1 WHERE id=? AND module='topic'`, catID)
 		created++
 	}
 	if err := tx.Commit(); err != nil {
@@ -2597,6 +2627,7 @@ func (s *Server) handleSceneQuickPublish(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	id, _ := res.LastInsertId()
+	s.activateCategoryOnWrite("scene_job", catID)
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "id": id, "category_id": catID})
 }
 
@@ -2670,6 +2701,7 @@ func (s *Server) updateSceneQuick(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, http.StatusNotFound, "not_found", "题目不存在")
 		return
 	}
+	s.activateCategoryOnWrite("scene_job", catID)
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "id": id})
 }
 
@@ -2750,6 +2782,7 @@ func (s *Server) handleSceneBatchPublish(w http.ResponseWriter, r *http.Request)
 			failed = append(failed, map[string]any{"row": idx + 1, "reason": "写入失败"})
 			continue
 		}
+		_, _ = tx.Exec(`UPDATE categories SET enabled=1 WHERE id=? AND module='scene_job'`, catID)
 		created++
 	}
 	if err := tx.Commit(); err != nil {
