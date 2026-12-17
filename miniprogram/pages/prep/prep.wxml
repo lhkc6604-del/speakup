@@ -69,7 +69,8 @@
   <view class="card" wx:if="{{directions.length}}">
     <!-- 【v0.2.53 需求一】今日推荐提示卡标题改「回答方向提示」，随机话题保留原文案；样式不变 -->
     <view class="card-title">{{isToday ? '回答方向提示' : '脑袋空白时的展开方向'}}</view>
-    <view class="dir" wx:for="{{directions}}" wx:key="*this">
+    <!-- 【PR#29 收编】后台配置的提示行可能重复，wx:key 从 *this 改 index 防重复 key -->
+    <view class="dir" wx:for="{{directions}}" wx:key="index">
       <text class="dir-check">✓</text>
       <text class="dir-text">{{item}}</text>
     </view>
