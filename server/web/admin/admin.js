@@ -3431,7 +3431,7 @@
       (hasDraft ? '<div class="pill blue" style="margin-top:4px">有草稿</div>' : '') + '</td>' +
       '<td class="actions"><div class="cell-actions">' +
       (canReorder(key)
-        ? '<button class="btn sm" data-action="scene-move" data-key="' + esc(key) + '" data-id="' + esc(it.id) + '" data-dir="-1" title="上移一位">↑</button>' +
+        ? '<button class="btn sm" data-action="scene-move" data-key="' + esc(key) + '" data-id="' + esc(it.id) + '" data-dir="-1" title="置顶到第一道">↑</button>' +
           '<button class="btn sm" data-action="scene-move" data-key="' + esc(key) + '" data-id="' + esc(it.id) + '" data-dir="1" title="下移一位">↓</button>'
         : '') +
       '<button class="btn sm" data-action="edit-item" data-key="' + esc(key) + '" data-id="' + esc(it.id) + '">编辑</button>' +
@@ -3445,23 +3445,32 @@
       '</div></td></tr>';
   }
 
-  // 题库顺序（方案 A）：取当前板块真实题目（排除本地草稿）的 id 顺序，交换相邻两项后提交 reorder。
-  // 列表已按 sort,id 展示，提交整段顺序让后端重排 sort，与小程序 /v1/scenes 顺序对齐。
-  // 成功后只在 DOM 内就地交换两行（不整页刷新），页面滚动位置保持不动。
+  // 题库顺序：取当前板块真实题目（排除本地草稿）的 id 顺序后提交 reorder。
+  // - ↑（dir<0）= 置顶：把目标题直接移到列表第一（小程序题库第一道），其余题目保持原相对顺序。
+  // - ↓（dir>0）= 下移一位：与后一条交换，保持原有行为。
+  // 提交整段顺序让后端重排 sort，与小程序顺序对齐；成功后只在 DOM 内就地移动（不整页刷新），滚动位置不变。
+  // 仅复述总结 + 六个场景板块有此功能；随机话题 / 今日推荐无 ↑↓ 按钮，不受影响。
   async function moveSceneItem(key, id, dir) {
     if (moveSceneItem._busy) return;
     var items = state.lists[key] || [];
     var ids = items.filter(function (x) { return !x._isDraft && x.id; }).map(function (x) { return x.id; });
     var pos = -1;
     for (var i = 0; i < ids.length; i++) { if (String(ids[i]) === String(id)) { pos = i; break; } }
-    var target = pos + dir;
-    if (pos < 0 || target < 0 || target >= ids.length) {
-      showToast(dir < 0 ? '已经是第一条' : '已经是最后一条', true);
-      return;
-    }
-    var a = ids[pos], b = ids[target];
+    if (pos < 0) { showToast('未找到该题', true); return; }
+
+    var a = ids[pos], b = null;
     var nextIds = ids.slice();
-    var tmp = nextIds[pos]; nextIds[pos] = nextIds[target]; nextIds[target] = tmp;
+    if (dir < 0) {
+      // 置顶：已是第一道则无需提交
+      if (pos === 0) { showToast('已经是第一道'); return; }
+      nextIds.splice(pos, 1);
+      nextIds.unshift(a);
+    } else {
+      var target = pos + 1;
+      if (target >= ids.length) { showToast('已经是最后一条'); return; }
+      b = ids[target];
+      nextIds[pos] = b; nextIds[target] = a;   // 下移一位：与相邻后一条交换
+    }
     moveSceneItem._busy = true;
     try {
       if (key === 'stories') {
@@ -3474,40 +3483,53 @@
           body: { category: board ? board.category : storyBoardName(), ids: nextIds }
         });
       }
-      // 同步内存顺序：交换 items 中这两条真实题目的位置（草稿仍在顶部，不动）
-      var itemPos = -1, itemTarget = -1;
+      // 同步内存顺序：草稿仍在顶部不动，真实题目按 nextIds 重排
+      var firstItemPos = -1, itemPos = -1, itemTarget = -1;
       for (var m = 0; m < items.length; m++) {
         if (items[m]._isDraft || !items[m].id) continue;
+        if (firstItemPos < 0) firstItemPos = m;
         if (String(items[m].id) === String(a)) itemPos = m;
-        if (String(items[m].id) === String(b)) itemTarget = m;
+        if (b && String(items[m].id) === String(b)) itemTarget = m;
       }
       var movedTitle = itemPos >= 0 ? String(items[itemPos].title || '') : '';
-      if (itemPos >= 0 && itemTarget >= 0) {
+      if (dir < 0) {
+        if (itemPos >= 0 && firstItemPos >= 0 && itemPos !== firstItemPos) {
+          var moved = items.splice(itemPos, 1)[0];
+          items.splice(firstItemPos, 0, moved);
+        }
+      } else if (itemPos >= 0 && itemTarget >= 0) {
         var swapped = items[itemPos]; items[itemPos] = items[itemTarget]; items[itemTarget] = swapped;
       }
-      // DOM 就地交换两行：找到带 data-id 的排序按钮所在行
+      // DOM 就地移动：找到带 data-key/data-id 的排序按钮所在行
       var tbody = document.getElementById('resourceBody');
-      var rowA = null, rowB = null;
+      var rowA = null, rowB = null, firstRow = null;
       if (tbody) {
-        var movers = tbody.querySelectorAll('[data-action="scene-move"]');
+        var movers = tbody.querySelectorAll('[data-action="scene-move"][data-key="' + key + '"]');
         for (var j = 0; j < movers.length; j++) {
           var mid = String(movers[j].getAttribute('data-id'));
           var row = movers[j].closest ? movers[j].closest('tr') : movers[j].parentNode.parentNode.parentNode.parentNode;
+          if (!firstRow) firstRow = row;
           if (mid === String(a)) rowA = row;
-          if (mid === String(b)) rowB = row;
+          if (b && mid === String(b)) rowB = row;
         }
-        if (rowA && rowB && rowA !== rowB && rowA.parentNode === rowB.parentNode) {
-          if (dir < 0) tbody.insertBefore(rowA, rowB);   // 上移：A 插到 B 前
-          else tbody.insertBefore(rowB, rowA);           // 下移：B 插到 A 前（即 A 到 B 后）
-          [rowA, rowB].forEach(function (r) {
-            r.classList.remove('row-moved');
-            void r.offsetWidth;                          // 触发重排，重启高亮动画
-            r.classList.add('row-moved');
-            setTimeout(function () { r.classList.remove('row-moved'); }, 1300);
-          });
+        var changed = false;
+        if (rowA && dir < 0 && firstRow && rowA !== firstRow) {
+          tbody.insertBefore(rowA, firstRow);        // 置顶：移到第一条真实题目之前
+          changed = true;
+        } else if (rowA && rowB && dir > 0 && rowA !== rowB && rowA.parentNode === rowB.parentNode) {
+          tbody.insertBefore(rowB, rowA);            // 下移：B 插到 A 前（即 A 到 B 后）
+          changed = true;
         }
+        var flashes = changed ? (dir < 0 ? [rowA] : [rowA, rowB]) : [rowA];
+        flashes.forEach(function (r) {
+          if (!r) return;
+          r.classList.remove('row-moved');
+          void r.offsetWidth;                        // 触发重排，重启高亮动画
+          r.classList.add('row-moved');
+          setTimeout(function () { r.classList.remove('row-moved'); }, 1300);
+        });
       }
-      showToast((dir < 0 ? '已上移：' : '已下移：') + truncate(movedTitle, 16) + ' · 小程序约 1 分钟后生效');
+      showToast((dir < 0 ? '已置顶：' : '已下移：') + truncate(movedTitle, 16) + ' · 小程序约 1 分钟后生效');
     } catch (err) {
       showToast(err.message || '排序失败', true);
     } finally {
