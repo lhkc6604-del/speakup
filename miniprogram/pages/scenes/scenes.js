@@ -156,7 +156,10 @@ Page({
       for (let i = 0; i < pool.length; i++) {
         const s = pool[i]
         const tips = Array.isArray(s.tips) ? s.tips : []
-        const preview = s.opener && s.opener !== s.title ? s.opener : (tips[0] || '')
+        // 题卡小字：场景描述（description），格式同复述总结——标题下一行简述；
+        // 空描述回退到首个提示要点，不再显示开场白（opener）
+        const description = String(s.description || '').replace(/<[^>]+>/g, '').trim()
+        const preview = description && description !== s.title ? description : (tips[0] || '')
         rawById[s.id] = s
         list.push({
           id: s.id,
