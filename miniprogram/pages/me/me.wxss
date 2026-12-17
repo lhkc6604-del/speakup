@@ -247,11 +247,24 @@ button.set-btn {
   line-height: 1;
 }
 
+/* 【v0.2.54 修复·龙哥截图 2026-12-17 16:58】行2「意见反馈」(button) 与「关于九言」(view)
+ * 文字不同行：UA button 内在盒模型（行高 2.55/内在高度）使 inline-flex 居中失效。
+ * 改块级 + 显式盒高 88rpx + line-height 顶满单行垂直居中，与兄弟 view 盒高一致，
+ * 两行文字必落同一水平线；open-type=feedback 能力不受影响 */
 button.foot-link {
   margin: 0;
   width: auto;
+  height: 88rpx;
+  line-height: 88rpx;
+  padding: 0 8rpx;
+  box-sizing: border-box;
+  display: block;
+  text-align: center;
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
   background: transparent;
   border-radius: 0;
+  border: none;
   font-weight: normal;
 }
 
