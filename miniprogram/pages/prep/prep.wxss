@@ -107,10 +107,11 @@
 }
 
 /* 【v0.2.53 需求二】今日推荐/随机话题准备页四条展开方向：当前显示字号（继承
- * page --fs-body 28rpx）再增大 15% → 32.2rpx，字重/颜色/行高不变 */
+ * page --fs-body 28rpx）再增大 15% → 32.2rpx，字重/颜色/行高不变
+ * 【v0.2.55 需求五】按当前显示字号缩小 10% → 29rpx（32.2 × 0.9 ≈ 28.98） */
 .dir-text {
   flex: 1;
-  font-size: 32.2rpx; /* = 28rpx × 1.15 */
+  font-size: 29rpx; /* = 32.2rpx × 0.9 */
   line-height: 1.6;
 }
 
@@ -126,10 +127,11 @@
 /* 龙哥需求②（2026-12-16）：靶心图标右侧提示文字增大 10% → 26.4rpx 且三条全部
  * 加粗（字重 600 与 quote-box 加粗正文同档）；颜色、行高与靶心图标大小位置不变。
  * 2026-12-17 iOS 兼容修复：calc(var()) iOS 静默失效，改静态 rpx。
- * 【v0.2.53 需求二】在当前显示字号上再增大 15% → 30.4rpx（26.4 × 1.15 ≈ 30.36） */
+ * 【v0.2.53 需求二】在当前显示字号上再增大 15% → 30.4rpx（26.4 × 1.15 ≈ 30.36）
+ * 【v0.2.55 需求五】按当前显示字号缩小 10% → 27.4rpx（30.4 × 0.9 ≈ 27.36） */
 .tip-lines {
   flex: 1;
-  font-size: 30.4rpx; /* = 26.4rpx × 1.15 */
+  font-size: 27.4rpx; /* = 30.4rpx × 0.9 */
   line-height: 1.7;
   font-weight: 600;
 }
@@ -155,11 +157,55 @@
   color: var(--brand-strong);
   font-size: var(--fs-body);
   font-weight: 750;
+  /* 【v0.2.55 需求六】松开/取消 150ms 恢复原尺寸与背景 */
+  transition: transform 150ms ease, background-color 150ms ease;
 }
 
+/* 【v0.2.55 需求六】按压缩放反馈：以自身中心缩至 97%，背景轻微加深（--brand-soft）；
+ * hover-class 生效期间用 100ms 过渡（松开回落走基类 150ms），布局/点击范围不变 */
 .scene-change-press {
-  opacity: 0.85;
+  transform: scale(0.97);
+  background: var(--brand-soft);
+  transition: transform 100ms ease, background-color 100ms ease;
 }
+
+/* 【v0.2.55 需求六】换题中态（松开后仍换题中）：只保留背景加深不缩放，
+ * 避免与「松开 150ms 恢复原尺寸」冲突 */
+.scene-change-busy {
+  background: var(--brand-soft);
+}
+
+/* 审查 P1-1：下方 .page-scene .scene-change（0-2-0）的 background: var(--surface)
+ * 特异性压过上面两条 0-1-0 按压/换题中规则，场景页背景加深会失效，补同前缀规则 */
+.page-scene .scene-change-press {
+  background: var(--brand-soft);
+}
+.page-scene .scene-change-busy {
+  background: var(--brand-soft);
+}
+
+/* 【v0.2.55 需求六】换一道题按钮刷新图标（双箭头循环，32rpx，色随文字 var(--brand-strong)；
+ * mask 方式上色使两主题自动跟随 token，无需按主题各画一份）+ 有效点击图标原地转 360°/400ms */
+.refresh-ic {
+  flex: 0 0 auto;
+  width: 32rpx;
+  height: 32rpx;
+  margin-right: 12rpx;
+  background-color: var(--brand-strong);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8'/%3E%3Cpath d='M21 3v5h-5'/%3E%3Cpath d='M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16'/%3E%3Cpath d='M8 21H3v-5'/%3E%3C/svg%3E") no-repeat center / contain;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8'/%3E%3Cpath d='M21 3v5h-5'/%3E%3Cpath d='M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16'/%3E%3Cpath d='M8 21H3v-5'/%3E%3C/svg%3E") no-repeat center / contain;
+}
+.refresh-spin-a { animation: refresh-rotate-a 400ms ease; }
+.refresh-spin-b { animation: refresh-rotate-b 400ms ease; }
+@keyframes refresh-rotate-a {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes refresh-rotate-b {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
 
 /* ==================== 场景题目详情「方案一」（批1，2026-12-08） ====================
  * 紧凑白卡 + 银灰底：页面底 var(--bg)（app.wxss 的 .page 已给），卡片 var(--surface) 白、圆角 var(--radius-card)；
@@ -190,10 +236,11 @@
  * 增大 15% → 27.6rpx，字重、颜色、行高不变；卡片高度随内容自适应。
  * 2026-12-17 iOS 兼容修复（龙哥验收）：font-size 用 calc(var()) 在微信 iOS 渲染层
  * 静默失效（Android 正常），改静态 rpx；--fs-caption 调整时此处需同步换算。
- * 【v0.2.53 需求二】在当前显示字号上再增大 15% → 31.7rpx（27.6 × 1.15 ≈ 31.74） */
+ * 【v0.2.53 需求二】在当前显示字号上再增大 15% → 31.7rpx（27.6 × 1.15 ≈ 31.74）
+ * 【v0.2.55 需求五】按当前显示字号缩小 10% → 28.5rpx（31.7 × 0.9 ≈ 28.53） */
 .page-scene .topic-card-scene .topic-title {
   margin-top: 16rpx;
-  font-size: 31.7rpx; /* = 27.6rpx × 1.15 */
+  font-size: 28.5rpx; /* = 31.7rpx × 0.9 */
   line-height: 1.8;
   font-weight: 400;
   color: var(--text-primary);
@@ -282,10 +329,11 @@
 /* 龙哥需求②（2026-12-16）：参考回应展开正文在修改前字号基础上增大 15%
  * → 27.6rpx，字重、颜色、行高不变。2026-12-17 iOS 兼容修复：
  * calc(var()) iOS 静默失效，改静态 rpx。
- * 【v0.2.53 需求二】在当前显示字号上再增大 15% → 31.7rpx（27.6 × 1.15 ≈ 31.74） */
+ * 【v0.2.53 需求二】在当前显示字号上再增大 15% → 31.7rpx（27.6 × 1.15 ≈ 31.74）
+ * 【v0.2.55 需求五】按当前显示字号缩小 10% → 28.5rpx（31.7 × 0.9 ≈ 28.53） */
 .ref-body {
   margin-top: 18rpx;
-  font-size: 31.7rpx; /* = 27.6rpx × 1.15 */
+  font-size: 28.5rpx; /* = 31.7rpx × 0.9 */
   line-height: 1.7;
   color: var(--text-secondary);
   white-space: pre-line;

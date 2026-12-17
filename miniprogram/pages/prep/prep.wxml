@@ -60,11 +60,13 @@
 
   <!-- 换一题（与话题页「换一道题」同款描边按钮；同大类只剩一题时点了给 toast） -->
   <view
-    class="scene-change {{switchingScene ? 'scene-change-press' : ''}}"
+    class="scene-change {{switchingScene ? 'scene-change-busy' : ''}}"
     wx:if="{{module === 'scene' && snapshot}}"
     bindtap="switchScene"
     hover-class="scene-change-press"
-  >{{switchingScene ? '换题中…' : '换一道题'}}</view>
+    hover-start-time="0"
+    hover-stay-time="0"
+  ><text class="refresh-ic {{spinCls}}"></text><text class="refresh-label">{{switchingScene ? '换题中…' : '换一道题'}}</text></view>
 
   <view class="card" wx:if="{{directions.length}}">
     <!-- 【v0.2.53 需求一】今日推荐提示卡标题改「回答方向提示」，随机话题保留原文案；样式不变 -->

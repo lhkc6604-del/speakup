@@ -228,7 +228,10 @@ Page({
       return
     }
     const that = this
-    this.setData({ switchingScene: true })
+    const n = (this._spinN || 0) + 1
+    this._spinN = n
+    // 【v0.2.55 需求六】有效点击立即换题，同时图标顺时针转 360°/400ms；a/b 交替类名保证连点可重播
+    this.setData({ switchingScene: true, spinCls: n % 2 ? 'refresh-spin-a' : 'refresh-spin-b' })
     const pick = pool[Math.floor(Math.random() * pool.length)]
     const snap = ref.normalize('scene', pick)
     if (!snap) {

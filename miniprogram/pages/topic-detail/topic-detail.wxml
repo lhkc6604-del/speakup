@@ -43,7 +43,7 @@
     <button class="btn btn-ghost btn-sm mt16" bindtap="onRetry">重新加载</button>
   </view>
 
-  <view class="topic-change" wx:if="{{topic}}" bindtap="switchTopic" hover-class="topic-change-press">{{switching ? '换题中…' : '换一道题'}}</view>
+  <view class="topic-change" wx:if="{{topic}}" bindtap="switchTopic" hover-class="topic-change-press" hover-start-time="0" hover-stay-time="0"><text class="refresh-ic {{spinCls}}"></text><text class="refresh-label">{{switching ? '换题中…' : '换一道题'}}</text></view>
 
   <view class="topic-tip">💡 不必答得有深度，先说清楚自己的真实想法。</view>
 

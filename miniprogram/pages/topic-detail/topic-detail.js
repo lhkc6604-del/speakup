@@ -116,7 +116,10 @@ Page({
   switchTopic() {
     if (this.data.switching) return
     const that = this
-    this.setData({ switching: true })
+    const n = (this._spinN || 0) + 1
+    this._spinN = n
+    // 【v0.2.55 需求六】有效点击立即换题，同时图标顺时针转 360°/400ms；a/b 交替类名保证连点可重播
+    this.setData({ switching: true, spinCls: n % 2 ? 'refresh-spin-a' : 'refresh-spin-b' })
     if (this.todayMode) {
       // 龙哥需求 1/3：今日推荐换题走专属池（服务端 /v1/content/daily/swap，
       // 与首页「换一题」同源；池里可能换出 scene/story，redirect 分流到对应入口）

@@ -153,11 +153,40 @@ page {
   color: var(--brand-strong);
   font-size: var(--fs-body);
   font-weight: 700;
+  /* 【v0.2.55 需求六】松开/取消 150ms 恢复原尺寸与背景 */
+  transition: transform 150ms ease, background-color 150ms ease;
 }
 
+/* 【v0.2.55 需求六】按压缩放反馈：以自身中心缩至 97%，背景轻微加深（--brand-soft）；
+ * hover-class 生效期间用 100ms 过渡（松开回落走基类 150ms），布局/点击范围不变 */
 .topic-change-press {
-  opacity: 0.85;
+  transform: scale(0.97);
+  background: var(--brand-soft);
+  transition: transform 100ms ease, background-color 100ms ease;
 }
+
+/* 【v0.2.55 需求六】换一道题按钮刷新图标（双箭头循环，32rpx，色随文字 var(--brand-strong)；
+ * mask 方式上色使两主题自动跟随 token，无需按主题各画一份）+ 有效点击图标原地转 360°/400ms */
+.refresh-ic {
+  flex: 0 0 auto;
+  width: 32rpx;
+  height: 32rpx;
+  margin-right: 12rpx;
+  background-color: var(--brand-strong);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8'/%3E%3Cpath d='M21 3v5h-5'/%3E%3Cpath d='M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16'/%3E%3Cpath d='M8 21H3v-5'/%3E%3C/svg%3E") no-repeat center / contain;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8'/%3E%3Cpath d='M21 3v5h-5'/%3E%3Cpath d='M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16'/%3E%3Cpath d='M8 21H3v-5'/%3E%3C/svg%3E") no-repeat center / contain;
+}
+.refresh-spin-a { animation: refresh-rotate-a 400ms ease; }
+.refresh-spin-b { animation: refresh-rotate-b 400ms ease; }
+@keyframes refresh-rotate-a {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes refresh-rotate-b {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
 
 /* ---------- 提示 ---------- */
 .topic-tip {

@@ -247,28 +247,33 @@ button.set-btn {
   line-height: 1;
 }
 
-/* 【v0.2.54 修复·龙哥截图 2026-12-17 16:58】行2「意见反馈」(button) 与「关于九言」(view)
- * 文字不同行：UA button 内在盒模型（行高 2.55/内在高度）使 inline-flex 居中失效。
- * 改块级 + 显式盒高 88rpx + line-height 顶满单行垂直居中，与兄弟 view 盒高一致，
- * 两行文字必落同一水平线；open-type=feedback 能力不受影响 */
-button.foot-link {
-  margin: 0;
-  width: auto;
-  height: 88rpx;
-  line-height: 88rpx;
-  padding: 0 8rpx;
-  box-sizing: border-box;
-  display: block;
-  text-align: center;
-  font-size: var(--fs-caption);
-  color: var(--text-secondary);
-  background: transparent;
-  border-radius: 0;
-  border: none;
-  font-weight: normal;
+/* 【v0.2.55 修复·龙哥截图 2026-12-17 19:40】行2「意见反馈」与「关于九言」文字不同行：
+ * 两轮 CSS（v0.2.53 inline-flex / v0.2.54 cf7d454 block+line-height:88rpx）均被 UA
+ * button 内在度量（自带字体族/行高 2.55/盒模型）压制。改 overlay：文字由 view.foot-link
+ * 渲染（与行1/关于九言同机制必然对齐），button 退化为透明绝对定位覆盖层只接
+ * open-type=feedback 原生反馈面板；button 内无文字，幽灵宽度/行高彻底失活。
+ * 显式四边定位不用 inset（微信内核兼容，同字号 calc(var()) 禁用先例） */
+.foot-cell {
+  position: relative;
 }
 
-button.foot-link::after {
+.foot-feedback-btn {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  font-size: 0;
+}
+
+.foot-feedback-btn::after {
   border: none;
 }
 
