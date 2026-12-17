@@ -323,12 +323,14 @@
           }
         },
         {
-          label: '状态',
+          // 今日推荐：方向提示（与随机话题同款渲染，取首行 + 共 N 条）
+          label: '方向提示',
           cls: 'nowrap',
           render: function (it) {
-            return it.enabled === 0 || it.enabled === '0'
-              ? '<span class="muted">题目已下架（抽题时自动跳过）</span>'
-              : '<span class="muted">在池</span>';
+            var ls = String(it.hint || '').split(/\r?\n/).map(function (x) { return x.trim(); }).filter(Boolean);
+            if (!ls.length) return '<span class="muted">—</span>';
+            return '<span class="muted">' + esc(truncate(ls[0], 26)) + '</span>' +
+              (ls.length > 1 ? ' <em class="qt-hint">共 ' + ls.length + ' 条</em>' : '');
           }
         },
         { label: '入池时间', cls: 'nowrap muted', render: function (it) { return esc(fmtTime(it.created_at)); } }
