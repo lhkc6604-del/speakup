@@ -1743,7 +1743,18 @@ func (s *Server) updateDailyPoolTopic(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, http.StatusBadRequest, "bad_module", "不支持的题目类型")
 		return
 	}
-	if _, err := s.db.Exec(`UPDATE `+table+` SET title=?, body=?, tags=? WHERE id=?`,
+	if module == "topic" {
+		// 今日推荐新增 4 个方向提示（2026-12-17）：hint 写回 topics.hint；未提交则保持原值
+		hint, hasHint := mapString(m, "hint")
+		if !hasHint {
+			_ = s.db.QueryRow(`SELECT COALESCE(hint,'') FROM topics WHERE id=?`, refID).Scan(&hint)
+		}
+		if _, err := s.db.Exec(`UPDATE topics SET title=?, body=?, tags=?, hint=? WHERE id=?`,
+			title, body, tags, hint, refID); err != nil {
+			s.writeErr(w, err)
+			return
+		}
+	} else if _, err := s.db.Exec(`UPDATE `+table+` SET title=?, body=?, tags=? WHERE id=?`,
 		title, body, tags, refID); err != nil {
 		s.writeErr(w, err)
 		return
@@ -1761,6 +1772,7 @@ func (s *Server) handleAdminDailyPool(w http.ResponseWriter, r *http.Request) {
 		items, err := s.adminListQuery(`SELECT p.id, p.module, p.ref_id, COALESCE(p.note,'') AS note, p.created_at,
 			COALESCE(tp.title, sp.title, stp.title, '') AS title,
 			COALESCE(tp.tags,'') AS tags,
+			COALESCE(tp.hint,'') AS hint,
 			COALESCE(tp.enabled, sp.enabled, stp.enabled, 0) AS enabled
 			FROM daily_pool p
 			LEFT JOIN topics tp ON p.module='topic' AND tp.id=p.ref_id
