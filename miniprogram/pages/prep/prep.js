@@ -68,6 +68,8 @@ Page({
     this.setData({
       module: module,
       moduleLabel: isToday ? '今日推荐' : meta.label,
+      // 【v0.2.53 需求一】提示卡标题分支：今日推荐「回答方向提示」/随机话题保留原文案
+      isToday: isToday,
       hero: copy.HERO_COPY[module] || copy.HERO_COPY.topic,
       prepTip: copy.PREP_TIPS[module] || copy.PREP_TIPS.topic,
       // 「我怎么理解这个话题」这组展开方向只对话题成立

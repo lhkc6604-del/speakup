@@ -141,7 +141,8 @@
     <view class="foot-links">
       <button class="foot-link" open-type="feedback" hover-class="none">意见反馈</button>
       <text class="foot-sep">·</text>
-      <view class="foot-link" bindtap="showAbout">关于九言 · {{version}}</view>
+      <!-- 【v0.2.53 需求三】只读组变浅色；点击保留（2026-12-17 拍板：弹窗入口不撤） -->
+      <view class="foot-link foot-mute" bindtap="showAbout">关于九言 · {{version}}</view>
     </view>
   </view>
 

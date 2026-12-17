@@ -225,8 +225,15 @@ button.set-btn {
   display: flex;
   align-items: center;
   justify-content: center;
-  flex-wrap: wrap;
-  gap: 8rpx 4rpx;
+  /* 【v0.2.53 需求三】两行内容确定短：去 flex-wrap（换行是「一高一低」错位根源），
+   * 间距全交给 foot-link padding 与 foot-sep margin，不再用 gap 叠加 */
+  flex-wrap: nowrap;
+  gap: 0;
+}
+
+/* 【v0.2.53 需求三】两行点击区之间 40rpx 不可点空白（行高 88rpx 之外，双行分隔） */
+.foot-links + .foot-links {
+  margin-top: 40rpx;
 }
 
 .foot-link {
@@ -234,7 +241,7 @@ button.set-btn {
   align-items: center;
   justify-content: center;
   min-height: 88rpx;
-  padding: 0 18rpx;
+  padding: 0 8rpx; /* 【v0.2.53 需求三】水平触控垫收窄：分隔符两侧 24rpx 留白由 sep margin 独立承担 */
   font-size: var(--fs-caption);
   color: var(--text-secondary);
   line-height: 1;
@@ -252,6 +259,12 @@ button.foot-link::after {
   border: none;
 }
 
+/* 【v0.2.53 需求三】「关于九言·版本号」只读组颜色比可点文字略浅
+ *（点击保留——2026-12-17 拍板：弹窗入口不撤） */
+.foot-mute {
+  color: var(--text-tertiary);
+}
+
 /* 分隔点与链接同一盒模型（inline-flex + 88rpx 触控高 + line-height 1），
    否则裸 text 的行盒比链接矮，真机上点会浮高（2026-12-16 龙哥截图问题根因） */
 .foot-sep {
@@ -259,7 +272,10 @@ button.foot-link::after {
   align-items: center;
   justify-content: center;
   min-height: 88rpx;
-  padding: 0 2rpx;
+  /* 【v0.2.53 需求三】分隔符左右各 24rpx 且为 margin（不在任何点击区内）——
+   * 分隔符及间隔空白不触发跳转 */
+  margin: 0 24rpx;
+  padding: 0;
   font-size: var(--fs-caption);
   color: var(--text-secondary);
   line-height: 1;

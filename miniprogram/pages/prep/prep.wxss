@@ -106,8 +106,11 @@
   font-weight: 700;
 }
 
+/* 【v0.2.53 需求二】今日推荐/随机话题准备页四条展开方向：当前显示字号（继承
+ * page --fs-body 28rpx）再增大 15% → 32.2rpx，字重/颜色/行高不变 */
 .dir-text {
   flex: 1;
+  font-size: 32.2rpx; /* = 28rpx × 1.15 */
   line-height: 1.6;
 }
 
@@ -122,10 +125,11 @@
 
 /* 龙哥需求②（2026-12-16）：靶心图标右侧提示文字增大 10% → 26.4rpx 且三条全部
  * 加粗（字重 600 与 quote-box 加粗正文同档）；颜色、行高与靶心图标大小位置不变。
- * 2026-12-17 iOS 兼容修复：calc(var()) iOS 静默失效，改静态 rpx */
+ * 2026-12-17 iOS 兼容修复：calc(var()) iOS 静默失效，改静态 rpx。
+ * 【v0.2.53 需求二】在当前显示字号上再增大 15% → 30.4rpx（26.4 × 1.15 ≈ 30.36） */
 .tip-lines {
   flex: 1;
-  font-size: 26.4rpx; /* = --fs-caption(24rpx) × 1.10 */
+  font-size: 30.4rpx; /* = 26.4rpx × 1.15 */
   line-height: 1.7;
   font-weight: 600;
 }
@@ -185,10 +189,11 @@
 /* 龙哥需求②（2026-12-16）：场景描述正文在修改前字号（--fs-caption 24rpx）基础上
  * 增大 15% → 27.6rpx，字重、颜色、行高不变；卡片高度随内容自适应。
  * 2026-12-17 iOS 兼容修复（龙哥验收）：font-size 用 calc(var()) 在微信 iOS 渲染层
- * 静默失效（Android 正常），改静态 rpx；--fs-caption 调整时此处需同步换算 */
+ * 静默失效（Android 正常），改静态 rpx；--fs-caption 调整时此处需同步换算。
+ * 【v0.2.53 需求二】在当前显示字号上再增大 15% → 31.7rpx（27.6 × 1.15 ≈ 31.74） */
 .page-scene .topic-card-scene .topic-title {
   margin-top: 16rpx;
-  font-size: 27.6rpx; /* = --fs-caption(24rpx) × 1.15 */
+  font-size: 31.7rpx; /* = 27.6rpx × 1.15 */
   line-height: 1.8;
   font-weight: 400;
   color: var(--text-primary);
@@ -276,10 +281,11 @@
 
 /* 龙哥需求②（2026-12-16）：参考回应展开正文在修改前字号基础上增大 15%
  * → 27.6rpx，字重、颜色、行高不变。2026-12-17 iOS 兼容修复：
- * calc(var()) iOS 静默失效，改静态 rpx */
+ * calc(var()) iOS 静默失效，改静态 rpx。
+ * 【v0.2.53 需求二】在当前显示字号上再增大 15% → 31.7rpx（27.6 × 1.15 ≈ 31.74） */
 .ref-body {
   margin-top: 18rpx;
-  font-size: 27.6rpx; /* = --fs-caption(24rpx) × 1.15 */
+  font-size: 31.7rpx; /* = 27.6rpx × 1.15 */
   line-height: 1.7;
   color: var(--text-secondary);
   white-space: pre-line;

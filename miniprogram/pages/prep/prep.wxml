@@ -67,7 +67,8 @@
   >{{switchingScene ? '换题中…' : '换一道题'}}</view>
 
   <view class="card" wx:if="{{directions.length}}">
-    <view class="card-title">脑袋空白时的展开方向</view>
+    <!-- 【v0.2.53 需求一】今日推荐提示卡标题改「回答方向提示」，随机话题保留原文案；样式不变 -->
+    <view class="card-title">{{isToday ? '回答方向提示' : '脑袋空白时的展开方向'}}</view>
     <view class="dir" wx:for="{{directions}}" wx:key="*this">
       <text class="dir-check">✓</text>
       <text class="dir-text">{{item}}</text>
