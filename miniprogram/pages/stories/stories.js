@@ -246,7 +246,9 @@ Page({
   /** 分批渲染窗口（需求 11）：batch 批 × PAGE 条，末批取剩余项；筛选/关键词切换从首批重载 */
   _renderBatch(batch) {
     const matched = this._matched || []
-    const rows = matched.slice(0, batch * PAGE)
+    // 序号按「当前筛选结果」重新从 1 编号：点任意小类目/状态/搜索后都是独立的 1,2,3...，
+    // 不沿用后台全局 sort 序号（避免跳号影响感官）。题目先后仍按后台顺序。
+    const rows = matched.slice(0, batch * PAGE).map((s, idx) => Object.assign({}, s, { no: idx + 1 }))
     this.setData({
       shown: rows,
       shownTotal: matched.length,
