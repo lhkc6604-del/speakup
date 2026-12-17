@@ -2392,18 +2392,25 @@
   // 页内表单/草稿按 view 分库，互不干扰
   function isStoryLikeKey(k) { return k === 'stories' || isSceneBoardKey(k); }
 
-  // 小类目：按当前板块的库缓存已启用类目，供表单下拉、编辑弹窗与管理弹窗共用
+  // 小类目：按当前板块的库缓存类目。
+  // - storyCategories：仅启用类目，供表单下拉 / 编辑弹窗 / 自动识别选项使用（停用的不进下拉）。
+  // - allStoryCategories：全量类目（含停用），供筛选栏渲染与拖拽调序使用——停用/新增类目都要能拖动。
   var storyCategories = null;
+  var allStoryCategories = null;
   var _storyCatModule = '';
   async function ensureStoryCategories(force) {
     var mod = storyCatModule();
-    if (storyCategories && !force && _storyCatModule === mod) return storyCategories;
+    if (allStoryCategories && !force && _storyCatModule === mod) return storyCategories;
     try {
       var res = await api('/admin/api/categories?module=' + mod);
       var arr = (res && (res.items || res.categories)) || [];
-      storyCategories = arr.filter(function (c) { return Number(c.enabled) !== 0; })
-        .sort(function (a, b) { return (Number(a.sort) || 0) - (Number(b.sort) || 0) || Number(a.id) - Number(b.id); });
+      var sorted = arr.slice().sort(function (a, b) {
+        return (Number(a.sort) || 0) - (Number(b.sort) || 0) || Number(a.id) - Number(b.id);
+      });
+      allStoryCategories = sorted; // 全量：含 enabled=0 的停用类目与新增类目
+      storyCategories = sorted.filter(function (c) { return Number(c.enabled) !== 0; });
     } catch (e) {
+      allStoryCategories = [];
       storyCategories = [];
     }
     _storyCatModule = mod;
@@ -3666,7 +3673,8 @@
       var hasCat = isStory;
       var catBtns = '';
       if (hasCat) {
-        var catSrc = storyCategories;
+        // 用全量类目（含停用/新增）渲染：所有类目都要能拖动排序，不只启用的。
+        var catSrc = (allStoryCategories && allStoryCategories.length) ? allStoryCategories : (storyCategories || []);
         var catOrder = [];
         (catSrc || []).forEach(function (c) {
           if (c.name && catOrder.indexOf(c.name) < 0) catOrder.push(c.name);
@@ -3676,11 +3684,12 @@
           if (nm && catOrder.indexOf(nm) < 0) catOrder.push(nm);
         });
         catBtns = '<span class="fdivider"></span>' + catOrder.map(function (nm) {
-          // 拖拽调序：真实类目（storyCategories 中有同名项）带 id 且可拖；题目里出现但类目表已删的名字不可拖
+          // 拖拽调序：类目表中存在同名项（含停用）即带 id 且可拖；只有题目里出现、类目表已删的名字不可拖
           var hit = (catSrc || []).filter(function (c) { return c.name === nm; })[0];
           var catId = hit ? Number(hit.id) : 0;
           var draggable = catId ? ' draggable="true" data-cat-id="' + esc(catId) + '"' : '';
-          return '<button class="fbtn fbtn-cat' + (catId ? ' is-draggable' : '') + '" type="button" data-action="list-filter" data-kind="cat" data-value="' + esc(nm) + '"' + draggable + ' title="' + (catId ? '按住拖动可调整小类目顺序' : '该类目已删除') + '">' +
+          var ttl = Number(hit && hit.enabled) === 0 ? '按住拖动可调整小类目顺序（该类目已停用）' : '按住拖动可调整小类目顺序';
+          return '<button class="fbtn fbtn-cat' + (catId ? ' is-draggable' : '') + (Number(hit && hit.enabled) === 0 ? ' is-off' : '') + '" type="button" data-action="list-filter" data-kind="cat" data-value="' + esc(nm) + '"' + draggable + ' title="' + ttl + '">' +
             esc(nm) + ' <b data-cat-count="' + esc(nm) + '">0</b></button>';
         }).join('');
       }
@@ -5728,12 +5737,14 @@
   });
   async function saveCatChipOrder(draggedEl) {
     var dragId = Number(draggedEl.getAttribute('data-cat-id'));
-    var me = (storyCategories || []).filter(function (c) { return Number(c.id) === dragId; })[0];
+    // 用全量集合查找：停用类目也要能参与拖拽归属判定与排序
+    var all = (allStoryCategories && allStoryCategories.length) ? allStoryCategories : (storyCategories || []);
+    var me = all.filter(function (c) { return Number(c.id) === dragId; })[0];
     var mod = me ? me.module : storyCatModule();
     var parent = me ? Number(me.parent_id || 0) : 0;
-    // 只提交同库同层的可拖类目，按 DOM 当前顺序；已删/别的层不参与，避免后端 bad_scope
+    // 只提交同库同层的可拖类目（含停用），按 DOM 当前顺序；已删/别的层不参与，避免后端 bad_scope
     var byId = {};
-    (storyCategories || []).forEach(function (c) { byId[Number(c.id)] = c; });
+    all.forEach(function (c) { byId[Number(c.id)] = c; });
     var ids = Array.prototype.map.call(document.querySelectorAll('.filter-bar .fbtn-cat[data-cat-id]'), function (el) {
       return Number(el.getAttribute('data-cat-id'));
     }).filter(function (id) {
@@ -5747,10 +5758,11 @@
         body: { module: mod, parent: parent, ids: ids }
       });
       if (storyCatModule() !== mod) return; // 保存在途切了板块：服务端已落库，跳过内存重排防跨库污染（对抗审查 P1）
-      // 同步内存顺序，切筛选/重绘后仍保持
-      var rest = (storyCategories || []).filter(function (c) { return ids.indexOf(Number(c.id)) < 0; });
-      storyCategories = ids.map(function (id) { return byId[id]; }).filter(Boolean).concat(rest);
-      storyCategories.forEach(function (c, i) { c.sort = i; });
+      // 同步内存顺序（全量集合），切筛选/重绘后仍保持；再同步派生启用集合
+      var rest = all.filter(function (c) { return ids.indexOf(Number(c.id)) < 0; });
+      allStoryCategories = ids.map(function (id) { return byId[id]; }).filter(Boolean).concat(rest);
+      allStoryCategories.forEach(function (c, i) { c.sort = i; });
+      storyCategories = allStoryCategories.filter(function (c) { return Number(c.enabled) !== 0; });
       showToast('小类目顺序已保存，小程序稍后同步');
     } catch (e) {
       showToast(e.message || '保存失败，请刷新重试', true);
