@@ -52,6 +52,7 @@ Page({
     rootName: '', // 大类名，按 scenes.category 匹配；categoryId 是 scene_job 小类目，不能拿来过滤板块（龙哥 PR#2 v0.2.18 重接）
     subCats: [],
     subId: 0, // 0=全部小类目
+    subName: '', // 选中小类目名（v0.2.57 兜底：过滤按名称，兼容旧版 categoryId 归一化）
     list: [],
     shown: [],
     // 2026-12-10 对齐审计：题库页深绿 hero 大卡（demo sceneHero 逐字：overline/title/sub + 题库数量/表达建议）
@@ -212,10 +213,10 @@ Page({
       .categories('scene_job', null, null, board)
       .then((res) => {
         if (that._unloaded) return
-        that.setData({ subCats: (res && res.categories) || [], subId: 0 })
+        that.setData({ subCats: (res && res.categories) || [], subId: 0, subName: '' })
       })
       .catch(() => {
-        if (!that._unloaded) that.setData({ subCats: [], subId: 0 })
+        if (!that._unloaded) that.setData({ subCats: [], subId: 0, subName: '' })
       })
   },
 
@@ -228,7 +229,7 @@ Page({
     const rootName = id ? (hit && hit.name) || '' : ''
     // 【轮2时序 P1】去掉 setData 回调依赖（部分环境不触发）：同步直调，
     // this.data 已随 setData 同步更新，apply 读到的是新筛选值
-    this.setData({ rootId: id, rootName: rootName, subCats: [], subId: 0 })
+    this.setData({ rootId: id, rootName: rootName, subCats: [], subId: 0, subName: '' })
     this.loadJobCats()
     this.apply()
   },
@@ -237,7 +238,8 @@ Page({
   tapSubCat(e) {
     const id = Number(e.currentTarget.dataset.id) || 0
     if (id === this.data.subId) return
-    this.setData({ subId: id }) // 【轮2时序 P1】去回调依赖
+    const hit = (this.data.subCats || []).find((c) => Number(c.id) === id)
+    this.setData({ subId: id, subName: id ? (hit && hit.name) || '' : '' }) // 【轮2时序 P1】去回调依赖
     this.apply()
   },
 
@@ -248,13 +250,15 @@ Page({
     const status = this.data.status
     const doneReady = Boolean(this._doneLoaded)
     const rootName = this.data.rootName
-    const subId = this.data.subId
     let matched = this.all || []
     // 未练/已练依赖已练集合：集合还没下发（_doneLoaded=false）时不过滤，行为等同「全部」
     if (doneReady && status === 'done') matched = matched.filter((s) => practicedSet.has(String(s.id)))
     if (doneReady && status === 'undone') matched = matched.filter((s) => !practicedSet.has(String(s.id)))
     if (rootName) matched = matched.filter((s) => s.category === rootName)
-    if (subId) matched = matched.filter((s) => String(s.categoryId) === String(subId))
+    // 【v0.2.57 兜底】按名称过滤：后端已把旧版 categoryId 归一化到主副本 id，
+    // 新版按名称匹配不受副本 id 影响（rootName 已先限定板块，跨板块同名不串）
+    const subName = this.data.subName
+    if (subName) matched = matched.filter((s) => s.subCategory === subName)
     this._matched = matched
     this._renderBatch(1)
   },
@@ -298,7 +302,7 @@ Page({
 
   // 无结果页的「清除筛选」：状态、小类目、大类一起清（审查 F-33/F-51）
   onClearFilter() {
-    this.setData({ status: 'all', subId: 0, rootId: 0, rootName: '' }) // 【轮2时序 P1】去回调依赖
+    this.setData({ status: 'all', subId: 0, subName: '', rootId: 0, rootName: '' }) // 【轮2时序 P1】去回调依赖
     this.apply()
   },
 

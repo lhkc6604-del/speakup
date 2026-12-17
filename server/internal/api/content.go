@@ -600,8 +600,16 @@ func (s *Server) sceneCountsByCategory() (map[string]int, error) {
 }
 
 func (s *Server) enabledScenes() ([]sceneView, error) {
+	// 【v0.2.57 兜底·对抗审查 P1】v17 后同名小类目每板块一条副本，旧版已发布小程序
+	// （不带 board 参数）按 categoryId 本地过滤会只命中单板块副本。下发时把
+	// categoryId 归一化到同名类目的主副本 id（最小 id，与 /v1/categories 聚合行
+	// id 同源），旧版点选在全板块语义下全命中；新版小程序过滤已改按名称
+	// （scenes.js apply 用 subCategory 匹配），不依赖该 id。
+	// category_id=0 时 c.name='' 子查询无行，COALESCE 落回原值 0。
 	rows, err := s.db.Query(`SELECT s.id, s.title, s.description, COALESCE(s.opener,''), COALESCE(s.category,''),
-		COALESCE(s.tips,'[]'), COALESCE(s.ref_answer,''), COALESCE(s.category_id,0), COALESCE(s.sub_category_id,0),
+		COALESCE(s.tips,'[]'), COALESCE(s.ref_answer,''),
+		COALESCE((SELECT MIN(c2.id) FROM categories c2 WHERE c2.module='scene_job' AND c2.name=c.name AND c.name<>''), COALESCE(s.category_id,0)),
+		COALESCE(s.sub_category_id,0),
 		COALESCE(c.name,'')
 		FROM scenes s LEFT JOIN categories c ON c.id = s.category_id
 		WHERE s.enabled=1 ORDER BY s.sort, s.id`)
@@ -709,16 +717,33 @@ func (s *Server) enabledCategories(module string, parentID int64, board string) 
 	if module == "scene" && parentID > 0 {
 		exists = "(SELECT COUNT(1) FROM scenes s WHERE s.sub_category_id=c.id AND s.enabled=1) > 0"
 	}
-	q := `SELECT c.id, c.name, COALESCE(c.emoji,''), COALESCE(c.description,'')
-		FROM categories c
-		WHERE c.module=? AND c.enabled=1 AND c.parent_id=? AND `+exists
 	args := []any{module, parentID}
-	if module == "scene_job" && strings.TrimSpace(board) != "" {
-		q += ` AND COALESCE(c.board,'')=?`
-		args = append(args, strings.TrimSpace(board))
+	var rows *sql.Rows
+	var err error
+	switch {
+	case module == "scene_job" && strings.TrimSpace(board) != "":
+		rows, err = s.db.Query(`SELECT c.id, c.name, COALESCE(c.emoji,''), COALESCE(c.description,'')
+			FROM categories c
+			WHERE c.module=? AND c.enabled=1 AND c.parent_id=? AND COALESCE(c.board,'')=? AND `+exists+`
+			ORDER BY c.sort, c.id`, append(args, strings.TrimSpace(board))...)
+	case module == "scene_job":
+		// 【v0.2.57 兜底·对抗审查 P1】旧版客户端不带 board：v17 后同名小类目每板块
+		// 一条副本，原样返回会重名重复且点选只命中单板块副本。按 name 聚合还原
+		// 「六场景共用库」旧语义：一行一个小类目名（id=最小副本 id=主板块副本，
+		// 与 enabledScenes 的 categoryId 归一化同源），归属计数跨同名副本。
+		rows, err = s.db.Query(`SELECT MIN(c.id), c.name, COALESCE(MAX(c.emoji),''), COALESCE(MAX(c.description),'')
+			FROM categories c
+			WHERE c.module=? AND c.enabled=1 AND c.parent_id=?
+			  AND (SELECT COUNT(1) FROM scenes s JOIN categories c2 ON c2.id=s.category_id
+			    WHERE c2.module='scene_job' AND c2.name=c.name AND s.enabled=1) > 0
+			GROUP BY c.name
+			ORDER BY MIN(c.sort), MIN(c.id)`, args...)
+	default:
+		rows, err = s.db.Query(`SELECT c.id, c.name, COALESCE(c.emoji,''), COALESCE(c.description,'')
+			FROM categories c
+			WHERE c.module=? AND c.enabled=1 AND c.parent_id=? AND `+exists+`
+			ORDER BY c.sort, c.id`, args...)
 	}
-	q += ` ORDER BY c.sort, c.id`
-	rows, err := s.db.Query(q, args...)
 	if err != nil {
 		return nil, err
 	}
