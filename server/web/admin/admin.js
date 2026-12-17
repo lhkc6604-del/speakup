@@ -1552,7 +1552,7 @@
 
   // 2026-12-12s：识别结果「要素完整性」检查。以各板块识别预览表格展示的列为准：
   // 求职面试/六场景 = 标题/场景描述/开场白/提示要点/参考回应/小类目；
-  // 复述总结 = 标题/正文/引导关键点/小类目；随机话题 = 标题/方向提示/标签；今日推荐 = 标题/标签。
+  // 复述总结 = 标题/正文/引导关键点/小类目；随机话题 = 标题/方向提示/标签；今日推荐 = 标题/标签（方向提示选填，不拦截）。
   // 返回缺失要素名称数组，空数组表示该行要素齐全、可上架。
   function missingFieldsOf(row) {
     row = row || {};
@@ -1594,24 +1594,24 @@
   function downloadBatchTemplate() {
     if (typeof XLSX === 'undefined') { showToast('Excel 组件未加载，请刷新页面重试', true); return; }
     var wb = XLSX.utils.book_new();
-    var head = ['题目标题', '标签1', '标签2', '标签3'];
-    var demo1 = ['压力最大的时候，你会怎么给自己减压？', '情绪', '观点', ''];
-    var demo2 = ['说说一部你看了不止一遍的电影', '兴趣', '故事', ''];
+    var head = ['题目标题', '方向提示1', '方向提示2', '方向提示3', '方向提示4', '标签1', '标签2', '标签3'];
+    var demo1 = ['压力最大的时候，你会怎么给自己减压？', '先说压力来源', '再讲具体做法', '', '', '情绪', '观点', ''];
+    var demo2 = ['说说一部你看了不止一遍的电影', '先说为什么喜欢', '再举一个印象深的片段', '', '', '兴趣', '故事', ''];
     var wsData = XLSX.utils.aoa_to_sheet([head, demo1, demo2]);
-    wsData['!cols'] = [{ wch: 48 }, { wch: 14 }, { wch: 14 }, { wch: 14 }];
+    wsData['!cols'] = [{ wch: 48 }, { wch: 20 }, { wch: 20 }, { wch: 20 }, { wch: 20 }, { wch: 14 }, { wch: 14 }, { wch: 14 }];
     XLSX.utils.book_append_sheet(wb, wsData, '题目');
     var guide = [
       ['今日推荐 · 批量上传填写说明'],
       [''],
       ['1. 在「题目」工作表逐行填写，一行 = 一道题；第 1 行是表头，不要删除或修改。'],
-      ['2. 「题目标题」必填；标签至少填 1 个、最多 3 个（对应 标签1/2/3）。'],
+      ['2. 「题目标题」必填；「方向提示1-4」选填、最多 4 行（对应小程序准备页展开方向，不填则用默认 4 条）；标签至少 1 个、最多 3 个（对应 标签1/2/3）。'],
       ['3. 标签颜色由管理员在上传后的预览里自行选择，Excel 里不需要填颜色。'],
       ['4. 单次最多 500 行；标题为空的行会自动跳过。'],
       ['5. 填好后保存为 .xlsx / .xls / .csv 均可，回到页面点「选择文件」→「解析预览」→「确认批量上架」。'],
       [''],
       ['示例：'],
-      ['题目标题', '标签1', '标签2', '标签3'],
-      ['压力最大的时候，你会怎么给自己减压？', '情绪', '观点', '']
+      ['题目标题', '方向提示1', '方向提示2', '方向提示3', '方向提示4', '标签1', '标签2', '标签3'],
+      ['压力最大的时候，你会怎么给自己减压？', '先说压力来源', '再讲具体做法', '', '', '情绪', '观点', '']
     ];
     var wsGuide = XLSX.utils.aoa_to_sheet(guide);
     wsGuide['!cols'] = [{ wch: 90 }];
@@ -1632,7 +1632,7 @@
       '<b>填写步骤</b>' +
       '<ol>' +
       '<li>点「下载 Excel 模板」，按模板格式填写（一行一道题）。</li>' +
-      '<li>题目标题必填，标签至少 1 个、最多 3 个，颜色上传后再选。</li>' +
+      '<li>题目标题必填；方向提示 1-4 选填、最多 4 行；标签至少 1 个、最多 3 个，颜色上传后再选。</li>' +
       '<li>保存后点下方「选择文件」载入，核对预览，再「确认批量上架」。</li>' +
       '</ol>' +
       '<button class="btn sm" data-action="batch-template">⬇ 下载 Excel 模板</button>' +
@@ -1666,15 +1666,30 @@
         var wb = XLSX.read(data, { type: 'array' });
         var sheet = wb.Sheets[wb.SheetNames[0]];
         var aoa = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+        // 表头兼容：新模板「题目标题｜方向提示1-4｜标签1-3」；老模板「题目标题｜标签1-3」。
+        var head = (aoa[0] || []).map(function (x) { return String(x || '').trim(); });
+        var hintCols = [], tagCols = [];
+        head.forEach(function (h, hi) {
+          if (/^方向提示\s*[1-4]?$/.test(h)) hintCols.push(hi);
+          else if (/^标签\s*[1-3]?$/.test(h)) tagCols.push(hi);
+        });
+        if (!tagCols.length) {
+          // 老模板/无表头：方向提示从第 2 列起，标签从方向提示之后 3 列取
+          tagCols = hintCols.length ? [hintCols[hintCols.length - 1] + 1, hintCols[hintCols.length - 1] + 2, hintCols[hintCols.length - 1] + 3] : [1, 2, 3];
+        }
         batchRows = [];
         for (var i = 1; i < aoa.length; i++) {
           var row = aoa[i];
           var title = String(row[0] || '').trim();
           if (!title) continue; // 跳过空标题行（含表头重复、示例说明行）
-          var tagNames = [row[1], row[2], row[3]].map(function (x) { return String(x || '').trim(); }).filter(Boolean).slice(0, 3);
+          var hints = hintCols.map(function (ci) { return String(row[ci] || '').trim(); })
+            .filter(Boolean).slice(0, 4);
+          var tagNames = tagCols.map(function (ci) { return String(row[ci] || '').trim(); })
+            .filter(Boolean).slice(0, 3);
           var colors = tagNames.map(function (_, ci) { return BATCH_COLORS[ci % BATCH_COLORS.length]; });
           batchRows.push({
             title: title,
+            hint: hints.join('\n'),
             tags: tagNames.join(','),
             tag_colors: JSON.stringify(colors.map(function (c) { return { color: c }; }))
           });
@@ -1697,12 +1712,15 @@
     var show = batchRows.slice(0, BATCH_PREVIEW_LIMIT);
     var h = '<div class="batch-count">共解析 <b>' + batchRows.length + '</b> 条有效题目' +
       (batchRows.length > BATCH_PREVIEW_LIMIT ? '（下面只预览前 ' + BATCH_PREVIEW_LIMIT + ' 条）' : '') + '</div>' +
-      '<table class="batch-tbl"><thead><tr><th style="width:44px">#</th><th>题目标题</th><th>标签' + colColorButtonsHTML() + '</th></tr></thead><tbody>';
+      '<table class="batch-tbl"><thead><tr><th style="width:44px">#</th><th>题目标题</th><th style="width:220px">方向提示</th><th>标签' + colColorButtonsHTML() + '</th></tr></thead><tbody>';
     show.forEach(function (r, i) {
       var badges = String(r.tags || '').split(',').filter(Boolean).map(function (n, ci) {
         return '<span class="tag-badge" style="background:' + esc(batchBadgeColor(r, ci)) + '">' + esc(n) + '</span>';
       }).join('');
-      h += '<tr><td class="muted">' + (i + 1) + '</td><td>' + esc(r.title) + '</td><td><div class="qt-pv-tags">' + badges + '</div></td></tr>';
+      var hintText = String(r.hint || '').split(/\n+/).filter(Boolean).join(' · ');
+      h += '<tr><td class="muted">' + (i + 1) + '</td><td>' + esc(r.title) + '</td>' +
+        '<td>' + (hintText ? esc(hintText) : '<span class="muted">（未填，用默认 4 条）</span>') + '</td>' +
+        '<td><div class="qt-pv-tags">' + badges + '</div></td></tr>';
     });
     h += '</tbody></table>';
     pv.innerHTML = h;
@@ -1953,9 +1971,79 @@
     }
   }
 
-  // ============ 今日推荐 · 自动识别题目（粘贴文本 → 最多10道） ============
-  // 解析每行「题目 + 标签」：支持多种分隔，容错优先。
+  // ============ 今日推荐 · 自动识别题目（粘贴文本 → 最多10道，方向提示 1-4 选填） ============
+  // 新格式：每道题一个段落（空行分隔），支持「标题：/方向提示：/标签：」标签，
+  // 也支持一行竖线：标题：A｜方向提示：要点1｜方向提示：要点2｜标签：B、C。
+  // 无标签的老格式（每行「题目 + 标签」）由 parseRecognizedTopicsLegacy 兜底，保证历史粘贴不失效。
   function parseRecognizedTopics(text) {
+    var raw = String(text || '').replace(/\r\n/g, '\n').trim();
+    if (!raw) return [];
+    var labeled = /^\s*(?:标题|题目|方向提示|标签)\s*[1-4]?\s*[:：]/m.test(raw);
+    if (!labeled) return parseRecognizedTopicsLegacy(text);
+    var blocks = raw.split(/\n\s*\n+/).map(function (x) { return x.trim(); }).filter(Boolean);
+    var titleHits = (raw.match(/^\s*(?:标题|题目)\s*[:：]/gm) || []).length;
+    if (blocks.length === 1 && titleHits > 1) {
+      blocks = [];
+      var cur = [];
+      raw.split('\n').forEach(function (line) {
+        if (/^\s*(?:标题|题目)\s*[:：]/.test(line) && cur.length) {
+          blocks.push(cur.join('\n').trim());
+          cur = [];
+        }
+        cur.push(line);
+      });
+      if (cur.length) blocks.push(cur.join('\n').trim());
+    }
+    var out = [];
+    blocks.forEach(function (block) {
+      if (out.length >= 10) return;
+      var title = '', tagStr = '', hints = [], mode = '';
+      block.split('\n').forEach(function (rawLine) {
+        var line = rawLine.trim();
+        if (!line) return;
+        var mTitle = line.match(/^(?:标题|题目)\s*[:：]\s*(.*)$/);
+        var mHint = line.match(/^方向提示\s*[1-4]?\s*[:：]\s*(.*)$/);
+        var mTag = line.match(/^标签\s*[:：]\s*(.*)$/);
+        if (mTitle) {
+          var tv = mTitle[1].trim();
+          if (/[|｜]/.test(tv)) {
+            tv.split(/\s*[|｜]\s*/).forEach(function (seg) {
+              var s = seg.trim(); if (!s) return;
+              var sh = s.match(/^方向提示\s*[1-4]?\s*[:：]\s*(.*)$/);
+              var stg = s.match(/^标签\s*[:：]\s*(.*)$/);
+              if (sh) { if (sh[1].trim() && hints.length < 4) hints.push(sh[1].trim()); }
+              else if (stg) { tagStr = stg[1].trim(); }
+              else if (!title) { title = s.replace(/^(?:标题|题目)\s*[:：]\s*/, '').trim(); }
+              else if (hints.length < 4) hints.push(s);
+            });
+            return;
+          }
+          title = tv; mode = ''; return;
+        }
+        if (mHint) { if (mHint[1].trim() && hints.length < 4) hints.push(mHint[1].trim()); mode = 'hint'; return; }
+        if (mTag) { tagStr = mTag[1].trim(); mode = 'tag'; return; }
+        if (!title) { title = line.replace(/^\s*(?:\(?\d+\)?[\.、\)]|[①②③④⑤⑥⑦⑧⑨⑩]|[-—·•])\s*/, '').trim(); return; }
+        if (mode === 'hint' && hints.length < 4) { hints.push(line); return; }
+        if (mode === 'tag') { tagStr = (tagStr ? tagStr + ',' : '') + line; return; }
+        if (!tagStr) { tagStr = line; return; }
+        if (hints.length < 4) { hints.push(line); return; }
+      });
+      title = title.replace(/^\s*\d+[\.、\)]\s*/, '').trim();
+      if (!title) return;
+      var names = String(tagStr || '').split(/[,，、\/;；\s]+/).map(function (x) { return x.trim(); }).filter(Boolean).slice(0, 3);
+      out.push({
+        title: title,
+        hint: hints.slice(0, 4).join('\n'),
+        tags: names.join(','),
+        tag_colors: JSON.stringify(names.map(function (_, ci) { return { color: BATCH_COLORS[ci % BATCH_COLORS.length] }; }))
+      });
+    });
+    return out;
+  }
+
+  // 老格式兜底：解析每行「题目 + 标签」，支持多种分隔，容错优先。
+  // 2026-12-17：兼容行内「方向提示：xxx」片段，最多取 4 行。
+  function parseRecognizedTopicsLegacy(text) {
     var lines = String(text || '').split(/[\r\n]+/);
     var out = [];
     lines.forEach(function (line) {
@@ -1964,6 +2052,13 @@
       if (!s) return;
       // 去行首序号：1. / 1、/ (1) / ① / - 等
       s = s.replace(/^\s*(?:\(?\d+\)?[\.、\)]|[①②③④⑤⑥⑦⑧⑨⑩]|[-—·•])\s*/, '').trim();
+      if (!s) return;
+      // 行内「方向提示：xxx」先抽出（最多 4 行），剩余部分仍按老的「题目 + 标签」解析
+      var inlineHints = [];
+      s = s.replace(/方向提示\s*[1-4]?\s*[:：]\s*([^，,、;；|｜]+)/g, function (full, hv) {
+        if (hv && hv.trim() && inlineHints.length < 4) inlineHints.push(hv.trim());
+        return ' ';
+      }).trim();
       if (!s) return;
       var title = s, tagStr = '';
       // 优先「标签：...」显式标记
@@ -2006,7 +2101,7 @@
       var names = String(tagStr || '').split(/[,，、\/;；\s]+/).map(function (x) { return x.trim(); }).filter(Boolean).slice(0, 3);
       var colors = names.map(function (_, ci) { return BATCH_COLORS[ci % BATCH_COLORS.length]; });
       out.push({
-        title: title, tags: names.join(','),
+        title: title, tags: names.join(','), hint: inlineHints.join('\n'),
         tag_colors: JSON.stringify(colors.map(function (c) { return { color: c }; }))
       });
     });
@@ -2022,7 +2117,7 @@
     var completeCnt = 0;
     batchRows.forEach(function (r) { if (!missingFieldsOf(r).length) completeCnt++; });
     var incompleteCnt = batchRows.length - completeCnt;
-    var showHint = isTopicView(); // 随机话题额外展示方向提示列
+    var showHint = !isStoryView(); // 随机话题 + 今日推荐都展示方向提示列
     var h = '<div class="batch-count">已识别 <b>' + show.length + '</b> 道题（最多 10 道），点彩色标签可换颜色' +
       (recognizeMode && incompleteCnt
         ? '；其中 <b class="bad-miss">' + incompleteCnt + '</b> 道缺少要素、不可上架（标红，请返回修改补齐或移除）'
@@ -2052,7 +2147,7 @@
     if (btn) { btn.disabled = false; btn.textContent = '确认上架 ' + (recognizeMode ? completeCnt : show.length) + ' 道'; }
   }
 
-  // 识别预览渲染分流：复述总结用故事表格，随机话题与今日推荐同为「标题 + 标签」
+  // 识别预览渲染分流：复述总结用故事表格，随机话题与今日推荐同为「标题 + 方向提示 + 标签」
   function renderNowPreview() {
     if (isStoryView()) renderStoryRecognizePreview();
     else renderRecognizePreview();
@@ -2108,9 +2203,12 @@
     } else if (isStoryView()) {
       want = '标题 / 正文 / 小类目 / 引导讲述关键点';
       sample = '标题：最后一班公交车\n正文：深夜末班车，司机等一位迟到乘客…\n小类目：日常沟通\n引导讲述关键点1：这段文字讲了什么？';
+    } else if (isTopicView()) {
+      want = '标题 / 方向提示 / 标签';
+      sample = '标题：压力最大的时候怎么减压？\n方向提示：先说压力来源\n标签：情绪、观点';
     } else {
-      want = '题目标题 / 标签';
-      sample = '压力最大的时候怎么减压？，情绪、观点\n说说一部看了不止一遍的电影，兴趣、故事';
+      want = '标题 / 方向提示（选填）/ 标签';
+      sample = '标题：压力最大的时候怎么减压？\n方向提示：先说压力来源\n标签：情绪、观点';
     }
     var board = isStoryView() ? storyLibName() : (isTopicView() ? '随机话题库' : '今日推荐池');
     return '<div class="format-err-box">' +
@@ -2146,9 +2244,9 @@
         ? '<p class="qt-tip" style="margin:0 0 10px">把复制好的「题目 + 方向提示 + 标签」文本粘贴到下方，每道题之间空一行。点「识别」后自动拆成三段，核对无误再确认上架。<b>一次最多识别 10 道。</b></p>' +
           '<p class="qt-foot" style="margin:0 0 10px;line-height:1.8">推荐格式（标题/方向提示/标签）：<br>· 标题：题目｜方向提示：要点1｜标签：标签1、标签2<br>· 标题：题目<br>　方向提示：要点1<br>　标签：标签1、标签2<br>方向提示至少 1 行、标签至少 1 个，缺任一项会标红拦截。</p>' +
           '<textarea class="input" id="autotagText" rows="8" placeholder="标题：压力最大的时候，你会怎么给自己减压？&#10;方向提示：先说压力来源&#10;方向提示：再讲具体做法&#10;标签：情绪、观点"></textarea>'
-        : '<p class="qt-tip" style="margin:0 0 10px">把复制好的「题目 + 标签」文本粘贴到下方，每行一道题。点「识别」后自动拆成题目和标签，核对无误再确认上架。<b>一次最多识别 10 道。</b></p>' +
-          '<p class="qt-foot" style="margin:0 0 10px;line-height:1.8">推荐格式（每行一道）：<br>· 题目标题，标签1、标签2<br>· 题目标题 | 标签1,标签2<br>· 1. 题目标题（标签1/标签2）<br>· 题目标题 标签：标签1 标签2</p>' +
-          '<textarea class="input" id="autotagText" rows="8" placeholder="压力最大的时候，你会怎么给自己减压？，情绪、观点&#10;说说一部你看了不止一遍的电影，兴趣、故事"></textarea>') +
+        : '<p class="qt-tip" style="margin:0 0 10px">把复制好的「题目 + 方向提示 + 标签」文本粘贴到下方，每道题之间空一行。方向提示最多 4 行、选填；点「识别」后自动拆成三段，核对无误再确认上架。<b>一次最多识别 10 道。</b></p>' +
+          '<p class="qt-foot" style="margin:0 0 10px;line-height:1.8">推荐格式（标题/方向提示/标签）：<br>· 标题：题目｜方向提示：要点1｜方向提示：要点2｜标签：标签1、标签2<br>· 标题：题目<br>　方向提示：要点1<br>　标签：标签1、标签2<br>不填方向提示时，也支持老格式「题目，标签1、标签2」（每行一道）。</p>' +
+          '<textarea class="input" id="autotagText" rows="8" placeholder="标题：压力最大的时候，你会怎么给自己减压？&#10;方向提示：先说压力来源&#10;方向提示：再讲具体做法&#10;标签：情绪、观点"></textarea>') +
         '<p class="qt-foot" style="margin-top:8px">标签间距用逗号/顿号/斜杠/空格均可；每题最多取 3 个标签，颜色在预览里点一下即可更换。</p>';
     root.innerHTML = '<div class="overlay" data-overlay><div class="modal recog-input" role="dialog">' +
       '<div class="modal-head"><h3>⚡ 自动识别题目</h3><span class="spacer"></span>' +
